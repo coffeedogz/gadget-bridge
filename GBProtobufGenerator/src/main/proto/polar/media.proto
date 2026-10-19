@@ -1,0 +1,65 @@
+syntax = "proto2";
+
+package polar;
+
+option java_package = "nodomain.freeyourgadget.gadgetbridge.proto.polar";
+option java_outer_classname = "PolarMediaProto";
+
+enum MediaControlCommand {
+  PLAY = 1;
+  PAUSE = 2;
+  TOGGLER_PLAY_PAUSE = 3;
+  NEXT = 4;
+  PREVIOUS = 5;
+  FAST_FORWARD = 6;
+  FAST_BACKWARD = 7;
+  VOLUME_UP = 8;
+  VOLUME_DOWN = 9;
+}
+
+message PbPFtpHDMediaData {
+  repeated MediaControlCommand commands = 1;
+  optional string playerName = 2;
+  optional string artistName = 3;
+  optional string trackName = 4;
+  optional float track_duration = 5;
+}
+
+enum PlaybackState {
+  STATE_NONE = 1;
+  STATE_STOPPED = 2;
+  STATE_PLAYING = 3;
+  STATE_PAUSED = 4;
+  STATE_FAST_FORWARDING = 5;
+  STATE_REWINDING = 6;
+  STATE_BUFFERING = 7;
+  STATE_ERROR = 8;
+  STATE_CONNECTING = 9;
+  STATE_SKIPPING_TO_PREVIOUS = 10;
+  STATE_SKIPPING_TO_NEXT = 11;
+  STATE_SKIPPING_TO_QUEUE_ITEM = 12;
+}
+
+message PbPFtpHDMediaControlPlaybackState {
+  optional PlaybackState playback_state = 1;
+  optional float playback_rate = 2;
+  optional float elapsed_time = 3;
+  optional uint32 volume_level = 4;
+}
+
+message PbPftpDHMediaControlCommand {
+  optional MediaControlCommand command = 1;
+}
+
+enum MediaControlRequest {
+  GET_MEDIA_DATA = 1;
+  GET_PLAYBACK_STATE = 2;
+}
+
+message PbPftpDHMediaControlRequest {
+  optional MediaControlRequest request = 1;
+}
+
+message PbPftpDHMediaControlEnabled {
+  optional bool enabled = 1;
+}

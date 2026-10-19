@@ -18,6 +18,7 @@ package nodomain.freeyourgadget.gadgetbridge.devices.polar;
 
 import androidx.annotation.NonNull;
 
+import nodomain.freeyourgadget.gadgetbridge.R;
 import nodomain.freeyourgadget.gadgetbridge.devices.AbstractBLEDeviceCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.service.DeviceSupport;
@@ -49,6 +50,23 @@ public abstract class AbstractPolarPftpCoordinator extends AbstractBLEDeviceCoor
     @Override
     public DeviceSupport createDeviceSupport(@NonNull final GBDevice device) {
         return new PolarPftpDeviceSupport();
+    }
+
+    @Override
+    public boolean supportsMusicInfo(@NonNull final GBDevice device) {
+        return true;
+    }
+
+    @Override
+    public int getCannedRepliesSlotCount(final GBDevice device) {
+        return PolarPftpDeviceSupport.CANNED_REPLY_SLOTS;
+    }
+
+    @Override
+    public int[] getSupportedDeviceSpecificSettings(final GBDevice device) {
+        return new int[]{
+                R.xml.devicesettings_canned_reply_16,
+        };
     }
 
     @Override

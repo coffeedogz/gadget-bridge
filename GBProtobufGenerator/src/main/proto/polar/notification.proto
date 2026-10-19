@@ -1,0 +1,85 @@
+syntax = "proto2";
+
+package polar;
+
+import "polar/types.proto";
+
+option java_package = "nodomain.freeyourgadget.gadgetbridge.proto.polar";
+option java_outer_classname = "PolarNotificationProto";
+
+enum Action {
+  CREATED = 0;
+  UPDATED = 1;
+  REMOVED = 2;
+}
+
+enum PbPftpPnsHDAttributeType {
+  TITLE = 0;
+  SUBTITLE = 1;
+  MESSAGE = 2;
+  POSITIVE_ACTION_LABEL = 3;
+  NEGATIVE_ACTION_LABEL = 4;
+  APPLICATION_NAME = 5;
+  CLEAR_ACTION_LABEL = 6;
+  A_ACTION_LABEL = 7;
+  B_ACTION_LABEL = 8;
+  C_ACTION_LABEL = 9;
+  D_ACTION_LABEL = 10;
+}
+
+message PbPftpPnsHDAttribute {
+  optional PbPftpPnsHDAttributeType type = 1;
+  optional string data = 2;
+  optional uint32 attribute_full_size = 3;
+}
+
+enum PbPftpPnsHDCategoryID {
+  CATEGORY_ID_OTHER = 0;
+  CATEGORY_ID_POLAR = 1;
+  CATEGORY_ID_INCOMINGCALL = 2;
+  CATEGORY_ID_MISSEDCALL = 3;
+  CATEGORY_ID_VOICEMAIL = 4;
+  CATEGORY_ID_SOCIAL = 5;
+  CATEGORY_ID_SCHEDULE = 6;
+  CATEGORY_ID_EMAIL = 7;
+  CATEGORY_ID_NEWS = 8;
+  CATEGORY_ID_HEALTHANDFITNESS = 9;
+  CATEGORY_ID_BUSINESSANDFINANCE = 10;
+  CATEGORY_ID_LOCATION = 11;
+  CATEGORY_ID_ENTERTAINMENT = 12;
+  CATEGORY_ID_ALARM = 13;
+  CATEGORY_ID_PROMO = 14;
+  CATEGORY_ID_RECOMMENDATION = 15;
+  CATEGORY_ID_STATUS = 16;
+  CATEGORY_ID_TRANSPORT = 17;
+}
+
+message PbPftpPnsHDNotification {
+  optional uint32 notification_id = 1;
+  optional PbPftpPnsHDCategoryID category_id = 2;
+  optional Action action = 3;
+  optional PbLocalDateTime issue_time = 4;
+  optional uint32 new_same_category_notifications = 5;
+  optional uint32 unread_same_category_notifications = 6;
+  repeated PbPftpPnsHDAttribute attributes = 7;
+}
+
+enum PbPftpPnsDHAttributeType {
+  UNKNOWN_ACTION = 1;
+  POSITIVE_ACTION = 2;
+  NEGATIVE_ACTION = 3;
+  CLEAR_ACTION = 4;
+  A_ACTION = 5;
+  B_ACTION = 6;
+  C_ACTION = 7;
+  D_ACTION = 8;
+}
+
+message PbPftpPnsDHAttribute {
+  optional PbPftpPnsDHAttributeType type = 1;
+}
+
+message PbPftpPnsDHNotificationResponse {
+  optional uint32 notification_id = 1;
+  repeated PbPftpPnsDHAttribute attributes = 2;
+}

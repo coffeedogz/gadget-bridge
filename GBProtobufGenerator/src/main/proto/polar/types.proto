@@ -51,3 +51,10 @@ message PbTrainingSessionTargetId {
   optional uint64 value = 1;
   optional PbSystemDateTime last_modified = 2;
 }
+
+message PbLocalDateTime {
+  optional PbDate date = 1;
+  optional PbTime time = 2;
+  optional bool OBSOLETE_trusted = 3;
+  optional int32 time_zone_offset = 4;
+}
