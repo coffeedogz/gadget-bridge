@@ -1,0 +1,44 @@
+syntax = "proto2";
+
+package polar;
+
+option java_package = "nodomain.freeyourgadget.gadgetbridge.proto.polar";
+option java_outer_classname = "PolarTypesProto";
+
+// Protobuf payloads of Polar's PFTP file transfer protocol (BLE service 0xFEEE),
+// as used by the Polar Ignite 3 and related watches.
+//
+// Message, field and enum numbers were recovered from the field metadata of the
+// official Polar Flow app (7.37.1) and verified against BLE HCI captures of a
+// real Ignite 3 (firmware 6.0.18).
+//
+// All fields are optional on purpose, even those the watch treats as required:
+// firmware versions omit fields and protobuf-lite would otherwise refuse to
+// parse the whole message. Enums whose values could not be recovered are
+// declared as int32.
+
+message PbDate {
+  optional uint32 year = 1;
+  optional uint32 month = 2;
+  optional uint32 day = 3;
+}
+
+message PbTime {
+  optional uint32 hour = 1;
+  optional uint32 minute = 2;
+  optional uint32 seconds = 3;
+  optional uint32 millis = 4;
+}
+
+message PbSystemDateTime {
+  optional PbDate date = 1;
+  optional PbTime time = 2;
+  optional bool trusted = 3;
+}
+
+message PbVersion {
+  optional uint32 major = 1;
+  optional uint32 minor = 2;
+  optional uint32 patch = 3;
+  optional string specifier = 4;
+}
