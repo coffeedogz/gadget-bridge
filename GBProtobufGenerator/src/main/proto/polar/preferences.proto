@@ -1,0 +1,84 @@
+syntax = "proto2";
+
+package polar;
+
+import "polar/types.proto";
+
+option java_package = "nodomain.freeyourgadget.gadgetbridge.proto.polar";
+option java_outer_classname = "PolarPreferencesProto";
+
+message PbActivityCardioLoadSettings {
+  optional bool enabled = 1;
+}
+
+message PbActivityGoalPreferences {
+  optional bool visible = 1;
+}
+
+enum PbDateFormat {
+  DD_MM_YYYY = 1;
+  MM_DD_YYYY = 2;
+  YYYY_MM_DD = 3;
+}
+
+enum PbDateFormatSeparator {
+  DOT = 1;
+  SLASH = 2;
+  HYPHEN = 3;
+}
+
+enum PbStartDayOfWeek {
+  MONDAY = 1;
+  SATURDAY = 2;
+  SUNDAY = 3;
+}
+
+message PbLanguageId {
+  optional string language = 1;
+  optional string region = 2;
+  optional string script = 3;
+}
+
+enum PbTimeFormat {
+  TIME_FORMAT_24H = 1;
+  TIME_FORMAT_12H = 2;
+}
+
+enum PbTimeFormatSeparator {
+  TIME_FORMAT_SEPARATOR_DOT = 1;
+  TIME_FORMAT_SEPARATOR_COLON = 2;
+}
+
+enum PbUnitSystem {
+  METRIC = 1;
+  IMPERIAL = 2;
+}
+
+message PbLocalizationPreferences {
+  optional PbLanguageId language = 1;
+  optional PbUnitSystem unit_system = 2;
+  optional PbTimeFormat time_format = 3;
+  optional PbTimeFormatSeparator time_format_separator = 4;
+  optional PbDateFormat date_format = 5;
+  optional PbDateFormatSeparator date_format_separator = 6;
+  optional PbStartDayOfWeek firstday_of_week = 7;
+}
+
+enum PbHeartRateView {
+  HEART_RATE_VIEW_BPM = 1;
+  HEART_RATE_VIEW_PERCENTS_OF_HR_RESERVE = 2;
+  HEART_RATE_VIEW_PERCENTS_OF_MAX_HR = 3;
+}
+
+message PbTrainingPreferences {
+  optional uint32 OBSOLETE_heart_rate_zone_lock = 1;
+  optional PbHeartRateView OBSOLETE_heart_rate_view = 2;
+}
+
+message PbGeneralPreferences {
+  optional PbLocalizationPreferences localization_preferences = 1;
+  optional PbTrainingPreferences training_preferences = 2;
+  optional PbActivityGoalPreferences activity_goal_preferences = 3;
+  optional PbActivityCardioLoadSettings activity_cardio_load_settings = 4;
+  optional PbSystemDateTime last_modified = 101;
+}

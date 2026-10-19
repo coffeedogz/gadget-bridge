@@ -1,0 +1,158 @@
+syntax = "proto2";
+
+package polar;
+
+import "polar/types.proto";
+
+option java_package = "nodomain.freeyourgadget.gadgetbridge.proto.polar";
+option java_outer_classname = "PolarUserProto";
+
+message PbUserHrAttribute {
+  enum HrSettingSource {
+    SOURCE_DEFAULT = 0;
+    SOURCE_AGE_BASED = 1;
+    SOURCE_USER = 2;
+    SOURCE_MEASURED = 3;
+    SOURCE_KEEP = 4;
+  }
+  optional uint32 value = 1;
+  optional PbSystemDateTime last_modified = 2;
+  optional PbUserHrAttribute.HrSettingSource setting_source = 3;
+}
+
+message PbSpeedCalibrationOffset {
+  optional float value = 1;
+  optional PbSystemDateTime last_modified = 2;
+}
+
+message PbUserBirthday {
+  optional PbDate value = 1;
+  optional PbSystemDateTime last_modified = 2;
+}
+
+message PbUserFunctionalThresholdPower {
+  enum FTPSettingSource {
+    SOURCE_DEFAULT = 0;
+    SOURCE_ESTIMATE = 1;
+    SOURCE_USER = 2;
+  }
+  optional uint32 value = 1;
+  optional PbSystemDateTime last_modified = 2;
+  optional PbUserFunctionalThresholdPower.FTPSettingSource setting_source = 3;
+}
+
+message PbUserGender {
+  enum Gender {
+    MALE = 1;
+    FEMALE = 2;
+  }
+  optional PbUserGender.Gender value = 1;
+  optional PbSystemDateTime last_modified = 2;
+}
+
+message PbUserHeight {
+  optional float value = 1;
+  optional PbSystemDateTime last_modified = 2;
+}
+
+message PbUserMaximumAerobicPower {
+  enum MAPSettingSource {
+    SOURCE_DEFAULT = 0;
+    SOURCE_ESTIMATE = 1;
+    SOURCE_USER = 2;
+  }
+  optional uint32 value = 1;
+  optional PbSystemDateTime last_modified = 2;
+  optional PbUserMaximumAerobicPower.MAPSettingSource setting_source = 3;
+}
+
+message PbUserMaximumAerobicSpeed {
+  enum MASSettingSource {
+    SOURCE_DEFAULT = 0;
+    SOURCE_ESTIMATE = 1;
+    SOURCE_USER = 2;
+  }
+  optional float value = 1;
+  optional PbSystemDateTime last_modified = 2;
+  optional PbUserMaximumAerobicSpeed.MASSettingSource setting_source = 3;
+}
+
+message PbSleepGoal {
+  optional uint32 sleep_goal_minutes = 1;
+  optional PbSystemDateTime last_modified = 2;
+}
+
+message PbUserTrainingBackground {
+  enum TrainingBackground {
+    OCCASIONAL = 10;
+    REGULAR = 20;
+    FREQUENT = 30;
+    HEAVY = 40;
+    SEMI_PRO = 50;
+    PRO = 60;
+  }
+  optional PbUserTrainingBackground.TrainingBackground value = 1;
+  optional PbSystemDateTime last_modified = 2;
+}
+
+message PbUserTypicalDay {
+  enum TypicalDay {
+    MOSTLY_SITTING = 1;
+    MOSTLY_STANDING = 2;
+    MOSTLY_MOVING = 3;
+  }
+  optional PbUserTypicalDay.TypicalDay value = 1;
+  optional PbSystemDateTime last_modified = 2;
+}
+
+message PbUserVo2Max {
+  enum Vo2MaxSettingSource {
+    SOURCE_DEFAULT = 0;
+    SOURCE_ESTIMATE = 1;
+    SOURCE_USER = 2;
+    SOURCE_FITNESSTEST = 3;
+  }
+  optional uint32 value = 1;
+  optional PbSystemDateTime last_modified = 2;
+  optional PbUserVo2Max.Vo2MaxSettingSource setting_source = 3;
+}
+
+message PbWeeklyRecoveryTimeSum {
+  optional float value = 1;
+  optional PbSystemDateTime last_modified = 2;
+}
+
+message PbUserWeight {
+  enum WeightSettingSource {
+    SOURCE_DEFAULT = 0;
+    SOURCE_USER = 2;
+    SOURCE_MEASURED = 3;
+  }
+  optional float value = 1;
+  optional PbSystemDateTime last_modified = 2;
+  optional PbUserWeight.WeightSettingSource setting_source = 3;
+}
+
+message PbUserPhysData {
+  optional PbUserBirthday birthday = 1;
+  optional PbUserGender gender = 2;
+  optional PbUserWeight weight = 3;
+  optional PbUserHeight height = 4;
+  optional PbUserHrAttribute maximum_heartrate = 5;
+  optional PbUserHrAttribute resting_heartrate = 6;
+  optional PbUserHrAttribute OBSOLETE_sitting_heartrate = 7;
+  optional PbUserHrAttribute aerobic_threshold = 8;
+  optional PbUserHrAttribute anaerobic_threshold = 9;
+  optional PbUserVo2Max vo2max = 10;
+  optional PbUserTrainingBackground training_background = 11;
+  optional PbUserTypicalDay typical_day = 12;
+  optional PbWeeklyRecoveryTimeSum weekly_recovery_time_sum = 13;
+  optional PbSpeedCalibrationOffset OBSOLETE_speed_calibration_offset = 14;
+  optional PbUserFunctionalThresholdPower functional_threshold_power = 15;
+  repeated PbSensorCalibrationOffset sensor_calibration_offset = 16;
+  optional PbSleepGoal sleep_goal = 17;
+  optional PbUserMaximumAerobicPower running_maximum_aerobic_power = 18;
+  optional PbUserMaximumAerobicSpeed running_maximum_aerobic_speed = 19;
+  optional PbSystemDateTime last_modified = 100;
+  optional PbLocalDateTime snapshot_start_time = 101;
+}

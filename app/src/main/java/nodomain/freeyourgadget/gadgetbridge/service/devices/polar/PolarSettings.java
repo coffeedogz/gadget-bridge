@@ -1,0 +1,343 @@
+/*  Copyright (C) 2026 Gadgetbridge contributors
+
+    This file is part of Gadgetbridge.
+
+    Gadgetbridge is free software: you can redistribute it and/or modify
+    it under the terms of the GNU Affero General Public License as published
+    by the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Gadgetbridge is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU Affero General Public License for more details.
+
+    You should have received a copy of the GNU Affero General Public License
+    along with this program.  If not, see <https://www.gnu.org/licenses/>. */
+package nodomain.freeyourgadget.gadgetbridge.service.devices.polar;
+
+import static nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSettingsPreferenceConst.PREF_DO_NOT_DISTURB;
+import static nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSettingsPreferenceConst.PREF_DO_NOT_DISTURB_ALWAYS;
+import static nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSettingsPreferenceConst.PREF_DO_NOT_DISTURB_END;
+import static nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSettingsPreferenceConst.PREF_DO_NOT_DISTURB_OFF;
+import static nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSettingsPreferenceConst.PREF_DO_NOT_DISTURB_SCHEDULED;
+import static nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSettingsPreferenceConst.PREF_DO_NOT_DISTURB_START;
+import static nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSettingsPreferenceConst.PREF_INACTIVITY_ENABLE_NOSHED;
+import static nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSettingsPreferenceConst.PREF_TIMEFORMAT_12H;
+
+import android.content.SharedPreferences;
+
+import androidx.annotation.Nullable;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
+import java.time.zone.ZoneOffsetTransition;
+import java.util.Arrays;
+import java.util.Calendar;
+import java.util.GregorianCalendar;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Set;
+import java.util.TimeZone;
+
+import nodomain.freeyourgadget.gadgetbridge.model.ActivityUser;
+import nodomain.freeyourgadget.gadgetbridge.model.DistanceUnit;
+import nodomain.freeyourgadget.gadgetbridge.proto.polar.PolarPreferencesProto;
+import nodomain.freeyourgadget.gadgetbridge.proto.polar.PolarSettingsProto;
+import nodomain.freeyourgadget.gadgetbridge.proto.polar.PolarTypesProto;
+import nodomain.freeyourgadget.gadgetbridge.proto.polar.PolarUserProto;
+import nodomain.freeyourgadget.gadgetbridge.util.Prefs;
+import nodomain.freeyourgadget.gadgetbridge.util.preferences.DevicePrefs;
+
+/**
+ * Maps Gadgetbridge preferences to the watch's settings files and back.
+ *
+ * <ul>
+ *   <li>{@code /U/0/S/UDEVSET.BPB} (PbUserDeviceSettings): watch settings. The watch is the
+ *   source of truth: they are imported into the preferences on connect, and preference changes
+ *   are written back.</li>
+ *   <li>{@code /U/0/S/PREFS.BPB} (PbGeneralPreferences): time format and units, taken from
+ *   Gadgetbridge.</li>
+ *   <li>{@code /U/0/S/PHYSDATA.BPB} (PbUserPhysData): body data from the Gadgetbridge user
+ *   profile, which the watch's calorie and training algorithms rely on. Only values the user
+ *   actually entered are written, the profile defaults would overwrite real data.</li>
+ * </ul>
+ * The apply methods return null when the file would not change, so nothing is written needlessly.
+ */
+final class PolarSettings {
+    static final String PREF_WATCH_NOTIFICATIONS = "polar_watch_notifications";
+    static final String PREF_WATCH_NOTIFICATION_PREVIEW = "polar_watch_notification_preview";
+    static final String PREF_WATCH_NOTIFICATIONS_TRAINING = "polar_watch_notifications_training";
+    static final String PREF_CONTINUOUS_HR = "polar_continuous_hr";
+    private static final String CONTINUOUS_HR_OFF = "off";
+    private static final String CONTINUOUS_HR_ALWAYS = "always";
+    private static final String CONTINUOUS_HR_NIGHT = "night";
+
+    /** Preference keys stored in UDEVSET.BPB */
+    static final Set<String> DEVICE_SETTINGS_KEYS = new HashSet<>(Arrays.asList(
+            PREF_WATCH_NOTIFICATIONS,
+            PREF_WATCH_NOTIFICATION_PREVIEW,
+            PREF_WATCH_NOTIFICATIONS_TRAINING,
+            PREF_DO_NOT_DISTURB,
+            PREF_DO_NOT_DISTURB_START,
+            PREF_DO_NOT_DISTURB_END,
+            PREF_CONTINUOUS_HR,
+            PREF_INACTIVITY_ENABLE_NOSHED
+    ));
+
+    private PolarSettings() {
+    }
+
+    static void importDeviceSettings(final PolarSettingsProto.PbUserDeviceSettings settings, final SharedPreferences.Editor editor) {
+        final PolarSettingsProto.PbUserSmartWatchNotificationSettings notifications = settings.getSmartWatchNotificationSettings();
+        editor.putBoolean(PREF_WATCH_NOTIFICATIONS, notifications.getEnabled());
+        editor.putBoolean(PREF_WATCH_NOTIFICATION_PREVIEW, notifications.getPreviewEnabled());
+        editor.putBoolean(PREF_WATCH_NOTIFICATIONS_TRAINING, notifications.getOnDuringTraining());
+
+        final PolarSettingsProto.PbUserDeviceDoNotDisturbSettings_v2 dnd = settings.getDoNotDisturbSettingsV2();
+        switch (dnd.getState()) {
+            case ON:
+                editor.putString(PREF_DO_NOT_DISTURB, PREF_DO_NOT_DISTURB_ALWAYS);
+                break;
+            case TIMED:
+                editor.putString(PREF_DO_NOT_DISTURB, PREF_DO_NOT_DISTURB_SCHEDULED);
+                break;
+            default:
+                editor.putString(PREF_DO_NOT_DISTURB, PREF_DO_NOT_DISTURB_OFF);
+        }
+        if (dnd.hasTimedSettings()) {
+            editor.putString(PREF_DO_NOT_DISTURB_START, timeString(dnd.getTimedSettings().getStart()));
+            editor.putString(PREF_DO_NOT_DISTURB_END, timeString(dnd.getTimedSettings().getEnd()));
+        }
+
+        final PolarSettingsProto.PbAutomaticMeasurementSettings hr = settings.getAutomaticMeasurementSettings().getAutomaticOhrMeasurement();
+        switch (hr.getState()) {
+            case OFF:
+                editor.putString(PREF_CONTINUOUS_HR, CONTINUOUS_HR_OFF);
+                break;
+            case INTELLIGENT_TIMED:
+            case TIMED:
+                editor.putString(PREF_CONTINUOUS_HR, CONTINUOUS_HR_NIGHT);
+                break;
+            default:
+                editor.putString(PREF_CONTINUOUS_HR, CONTINUOUS_HR_ALWAYS);
+        }
+
+        editor.putBoolean(PREF_INACTIVITY_ENABLE_NOSHED, settings.getGeneralSettings().getInactivityAlert()
+                == PolarSettingsProto.PbUserDeviceGeneralSettings.PbInactivityAlert.INACTIVITY_ALERT_ON);
+    }
+
+    @Nullable
+    static PolarSettingsProto.PbUserDeviceSettings applyDeviceSettings(final PolarSettingsProto.PbUserDeviceSettings current, final DevicePrefs prefs) {
+        final PolarSettingsProto.PbUserDeviceSettings.Builder builder = current.toBuilder();
+
+        final boolean notificationsEnabled = prefs.getBoolean(PREF_WATCH_NOTIFICATIONS, true);
+        final String dndMode = prefs.getString(PREF_DO_NOT_DISTURB, PREF_DO_NOT_DISTURB_OFF);
+        final PolarTypesProto.PbTime dndStart = pbTime(prefs.getLocalTime(PREF_DO_NOT_DISTURB_START, "22:00"));
+        final PolarTypesProto.PbTime dndEnd = pbTime(prefs.getLocalTime(PREF_DO_NOT_DISTURB_END, "07:00"));
+
+        final PolarSettingsProto.PbUserSmartWatchNotificationSettings.Builder notifications = builder.getSmartWatchNotificationSettings().toBuilder()
+                .setEnabled(notificationsEnabled)
+                .setPreviewEnabled(prefs.getBoolean(PREF_WATCH_NOTIFICATION_PREVIEW, true))
+                .setOnDuringTraining(notificationsEnabled && prefs.getBoolean(PREF_WATCH_NOTIFICATIONS_TRAINING, true))
+                .setOnWhenNotTraining(notificationsEnabled);
+        // The do_not_disturb_settings in here are left alone: Polar Flow keeps them independent of
+        // the do_not_disturb_settings_v2 the watch actually uses
+        builder.setSmartWatchNotificationSettings(notifications);
+
+        final PolarSettingsProto.PbUserDeviceDoNotDisturbSettings_v2.PbDoNotDisturbState dndState;
+        switch (dndMode) {
+            case PREF_DO_NOT_DISTURB_ALWAYS:
+                dndState = PolarSettingsProto.PbUserDeviceDoNotDisturbSettings_v2.PbDoNotDisturbState.ON;
+                break;
+            case PREF_DO_NOT_DISTURB_SCHEDULED:
+                dndState = PolarSettingsProto.PbUserDeviceDoNotDisturbSettings_v2.PbDoNotDisturbState.TIMED;
+                break;
+            default:
+                dndState = PolarSettingsProto.PbUserDeviceDoNotDisturbSettings_v2.PbDoNotDisturbState.OFF;
+        }
+        builder.setDoNotDisturbSettingsV2(builder.getDoNotDisturbSettingsV2().toBuilder()
+                .setState(dndState)
+                .setTimedSettings(PolarSettingsProto.PbTimedDoNotDisturbSettings.newBuilder().setStart(dndStart).setEnd(dndEnd)));
+
+        final PolarSettingsProto.PbAutomaticMeasurementSettings.PbAutomaticMeasurementState hrState;
+        switch (prefs.getString(PREF_CONTINUOUS_HR, CONTINUOUS_HR_ALWAYS)) {
+            case CONTINUOUS_HR_OFF:
+                hrState = PolarSettingsProto.PbAutomaticMeasurementSettings.PbAutomaticMeasurementState.OFF;
+                break;
+            case CONTINUOUS_HR_NIGHT:
+                hrState = PolarSettingsProto.PbAutomaticMeasurementSettings.PbAutomaticMeasurementState.INTELLIGENT_TIMED;
+                break;
+            default:
+                hrState = PolarSettingsProto.PbAutomaticMeasurementSettings.PbAutomaticMeasurementState.ALWAYS_ON;
+        }
+        final PolarSettingsProto.PbUserAutomaticMeasurementSettings.Builder measurement = builder.getAutomaticMeasurementSettings().toBuilder();
+        final PolarSettingsProto.PbAutomaticMeasurementSettings.Builder ohr = measurement.getAutomaticOhrMeasurement().toBuilder();
+        // "night time only" is shown for both timed modes, keep the one the watch has
+        if (!(hrState == PolarSettingsProto.PbAutomaticMeasurementSettings.PbAutomaticMeasurementState.INTELLIGENT_TIMED
+                && ohr.getState() == PolarSettingsProto.PbAutomaticMeasurementSettings.PbAutomaticMeasurementState.TIMED)) {
+            ohr.setState(hrState);
+        }
+        if (ohr.getState() == PolarSettingsProto.PbAutomaticMeasurementSettings.PbAutomaticMeasurementState.INTELLIGENT_TIMED
+                && !ohr.hasIntelligentTimedSettings()) {
+            ohr.setIntelligentTimedSettings(PolarSettingsProto.PbIntelligentTimedMeasurementSettings.newBuilder()
+                    .setStartTime(pbTime(LocalTime.of(22, 0))));
+        }
+        builder.setAutomaticMeasurementSettings(measurement.setAutomaticOhrMeasurement(ohr));
+
+        builder.setGeneralSettings(builder.getGeneralSettings().toBuilder()
+                .setInactivityAlert(prefs.getBoolean(PREF_INACTIVITY_ENABLE_NOSHED, true)
+                        ? PolarSettingsProto.PbUserDeviceGeneralSettings.PbInactivityAlert.INACTIVITY_ALERT_ON
+                        : PolarSettingsProto.PbUserDeviceGeneralSettings.PbInactivityAlert.INACTIVITY_ALERT_OFF));
+
+        setNextDaylightSavingTransition(builder);
+
+        if (builder.build().equals(current)) {
+            return null;
+        }
+        return builder.setLastModified(now()).build();
+    }
+
+    /** The watch switches between summer and winter time itself, at the time given here */
+    private static void setNextDaylightSavingTransition(final PolarSettingsProto.PbUserDeviceSettings.Builder builder) {
+        final ZoneOffsetTransition transition = ZoneId.systemDefault().getRules().nextTransition(Instant.now());
+        if (transition == null) {
+            builder.clearDaylightSaving();
+            return;
+        }
+        final ZonedDateTime utc = transition.getInstant().atZone(ZoneOffset.UTC);
+        builder.setDaylightSaving(PolarSettingsProto.PbUserDeviceDaylightSaving.newBuilder()
+                .setNextDaylightSavingTime(PolarTypesProto.PbSystemDateTime.newBuilder()
+                        .setDate(PolarTypesProto.PbDate.newBuilder()
+                                .setYear(utc.getYear())
+                                .setMonth(utc.getMonthValue())
+                                .setDay(utc.getDayOfMonth()))
+                        .setTime(PolarTypesProto.PbTime.newBuilder()
+                                .setHour(utc.getHour())
+                                .setMinute(utc.getMinute())
+                                .setSeconds(utc.getSecond())
+                                .setMillis(0))
+                        .setTrusted(true))
+                .setOffset(transition.getOffsetAfter().getTotalSeconds() - transition.getOffsetBefore().getTotalSeconds()));
+    }
+
+    @Nullable
+    static PolarPreferencesProto.PbGeneralPreferences applyGeneralPreferences(final PolarPreferencesProto.PbGeneralPreferences current,
+                                                                   final DevicePrefs prefs,
+                                                                   final DistanceUnit distanceUnit) {
+        final PolarPreferencesProto.PbLocalizationPreferences localization = current.getLocalizationPreferences().toBuilder()
+                .setTimeFormat(PREF_TIMEFORMAT_12H.equals(prefs.getTimeFormat())
+                        ? PolarPreferencesProto.PbTimeFormat.TIME_FORMAT_12H
+                        : PolarPreferencesProto.PbTimeFormat.TIME_FORMAT_24H)
+                .setUnitSystem(distanceUnit == DistanceUnit.IMPERIAL
+                        ? PolarPreferencesProto.PbUnitSystem.IMPERIAL
+                        : PolarPreferencesProto.PbUnitSystem.METRIC)
+                .build();
+        if (localization.equals(current.getLocalizationPreferences())) {
+            return null;
+        }
+        return current.toBuilder()
+                .setLocalizationPreferences(localization)
+                .setLastModified(now())
+                .build();
+    }
+
+    @Nullable
+    static PolarUserProto.PbUserPhysData applyUserProfile(final PolarUserProto.PbUserPhysData current,
+                                                      final ActivityUser user,
+                                                      final Prefs userPrefs) {
+        final PolarUserProto.PbUserPhysData.Builder builder = current.toBuilder();
+        final PolarTypesProto.PbSystemDateTime now = now();
+        boolean changed = false;
+
+        final LocalDate dateOfBirth = user.getDateOfBirth();
+        final PolarTypesProto.PbDate birthday = PolarTypesProto.PbDate.newBuilder()
+                .setYear(dateOfBirth.getYear())
+                .setMonth(dateOfBirth.getMonthValue())
+                .setDay(dateOfBirth.getDayOfMonth())
+                .build();
+        if (userPrefs.contains(ActivityUser.PREF_USER_DATE_OF_BIRTH) && !birthday.equals(current.getBirthday().getValue())) {
+            builder.setBirthday(PolarUserProto.PbUserBirthday.newBuilder().setValue(birthday).setLastModified(now));
+            changed = true;
+            // An age based maximum heart rate has to follow the birthday
+            if (current.getMaximumHeartrate().getSettingSource() != PolarUserProto.PbUserHrAttribute.HrSettingSource.SOURCE_USER
+                    && current.getMaximumHeartrate().getSettingSource() != PolarUserProto.PbUserHrAttribute.HrSettingSource.SOURCE_MEASURED) {
+                builder.setMaximumHeartrate(PolarUserProto.PbUserHrAttribute.newBuilder()
+                        .setValue(220 - user.getAge())
+                        .setLastModified(now)
+                        .setSettingSource(PolarUserProto.PbUserHrAttribute.HrSettingSource.SOURCE_AGE_BASED));
+            }
+        }
+
+        // The watch has no "other", keep what it has then
+        final PolarUserProto.PbUserGender.Gender gender = user.getGender() == ActivityUser.GENDER_FEMALE
+                ? PolarUserProto.PbUserGender.Gender.FEMALE
+                : PolarUserProto.PbUserGender.Gender.MALE;
+        if (userPrefs.contains(ActivityUser.PREF_USER_GENDER)
+                && user.getGender() != ActivityUser.GENDER_OTHER
+                && (!current.getGender().hasValue() || current.getGender().getValue() != gender)) {
+            builder.setGender(PolarUserProto.PbUserGender.newBuilder().setValue(gender).setLastModified(now));
+            changed = true;
+        }
+
+        if (userPrefs.contains(ActivityUser.PREF_USER_WEIGHT_KG) && current.getWeight().getValue() != user.getWeightKg()) {
+            builder.setWeight(PolarUserProto.PbUserWeight.newBuilder()
+                    .setValue(user.getWeightKg())
+                    .setLastModified(now)
+                    .setSettingSource(PolarUserProto.PbUserWeight.WeightSettingSource.SOURCE_USER));
+            changed = true;
+        }
+
+        if (userPrefs.contains(ActivityUser.PREF_USER_HEIGHT_CM) && current.getHeight().getValue() != user.getHeightCm()) {
+            builder.setHeight(PolarUserProto.PbUserHeight.newBuilder().setValue(user.getHeightCm()).setLastModified(now));
+            changed = true;
+        }
+
+        if (userPrefs.contains(ActivityUser.PREF_USER_SLEEP_DURATION_MINUTES)
+                && current.getSleepGoal().getSleepGoalMinutes() != user.getSleepDurationGoal()) {
+            builder.setSleepGoal(PolarUserProto.PbSleepGoal.newBuilder()
+                    .setSleepGoalMinutes(user.getSleepDurationGoal())
+                    .setLastModified(now));
+            changed = true;
+        }
+
+        if (!changed) {
+            return null;
+        }
+        return builder.setLastModified(now).build();
+    }
+
+    private static String timeString(final PolarTypesProto.PbTime time) {
+        return String.format(Locale.ROOT, "%02d:%02d", time.getHour(), time.getMinute());
+    }
+
+    private static PolarTypesProto.PbTime pbTime(final LocalTime time) {
+        return PolarTypesProto.PbTime.newBuilder()
+                .setHour(time.getHour())
+                .setMinute(time.getMinute())
+                .setSeconds(0)
+                .setMillis(0)
+                .build();
+    }
+
+    /** last_modified is UTC, like Polar Flow writes it */
+    static PolarTypesProto.PbSystemDateTime now() {
+        final GregorianCalendar utc = new GregorianCalendar(TimeZone.getTimeZone("UTC"));
+        return PolarTypesProto.PbSystemDateTime.newBuilder()
+                .setDate(PolarTypesProto.PbDate.newBuilder()
+                        .setYear(utc.get(Calendar.YEAR))
+                        .setMonth(utc.get(Calendar.MONTH) + 1)
+                        .setDay(utc.get(Calendar.DAY_OF_MONTH)))
+                .setTime(PolarTypesProto.PbTime.newBuilder()
+                        .setHour(utc.get(Calendar.HOUR_OF_DAY))
+                        .setMinute(utc.get(Calendar.MINUTE))
+                        .setSeconds(utc.get(Calendar.SECOND))
+                        .setMillis(utc.get(Calendar.MILLISECOND)))
+                .setTrusted(true)
+                .build();
+    }
+}
