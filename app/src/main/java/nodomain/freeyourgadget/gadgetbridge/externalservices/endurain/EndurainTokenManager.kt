@@ -17,7 +17,6 @@
 package nodomain.freeyourgadget.gadgetbridge.externalservices.endurain
 
 import android.content.Context
-import androidx.core.content.edit
 import nodomain.freeyourgadget.gadgetbridge.externalservices.OAuthTokenStore
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
