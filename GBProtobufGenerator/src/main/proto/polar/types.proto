@@ -145,3 +145,7 @@ message PbLocalDateTimeRange {
   optional PbLocalDateTime start_time = 1;
   optional PbLocalDateTime end_time = 2;
 }
+
+message PbMultiLineText {
+  optional string text = 1;
+}
