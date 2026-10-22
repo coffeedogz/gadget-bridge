@@ -110,3 +110,38 @@ message PbSensorCalibrationOffset {
   optional PbSampleSourceType sample_source_type = 1;
   optional float speed_cal_offset = 2;
 }
+
+message PbSourceDevice {
+  optional string name = 1;
+  optional string manufacturer = 2;
+  optional string model_number = 3;
+  optional string hardware_code = 4;
+  optional PbVersion platform_version = 5;
+  optional PbVersion software_version = 6;
+  optional PbVersion polarmathsmart_version = 7;
+  repeated PbSourceDevice collector = 8;
+}
+
+message PbDeviceId {
+  optional string device_id = 1;
+}
+
+enum PbDailyBalanceFeedback {
+  DB_NOT_CALCULATED = -1;
+  DB_SICK = 0;
+  DB_FATIGUE_TRY_TO_REDUCE_TRAINING_LOAD_INJURED = 1;
+  DB_FATIGUE_TRY_TO_REDUCE_TRAINING_LOAD = 2;
+  DB_LIMITED_TRAINING_RESPONSE_OTHER_INJURED = 3;
+  DB_LIMITED_TRAINING_RESPONSE_OTHER = 4;
+  DB_RESPONDING_WELL_CAN_CONTINUE_IF_INJURY_ALLOWS = 5;
+  DB_RESPONDING_WELL_CAN_CONTINUE = 6;
+  DB_YOU_COULD_DO_MORE_TRAINING_IF_INJURY_ALLOWS = 7;
+  DB_YOU_COULD_DO_MORE_TRAINING = 8;
+  DB_YOU_SEEM_TO_BE_STRAINED_INJURED = 9;
+  DB_YOU_SEEM_TO_BE_STRAINED = 10;
+}
+
+message PbLocalDateTimeRange {
+  optional PbLocalDateTime start_time = 1;
+  optional PbLocalDateTime end_time = 2;
+}

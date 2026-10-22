@@ -1,0 +1,228 @@
+package nodomain.freeyourgadget.gadgetbridge.service.devices.polar;
+
+
+import com.google.protobuf.InvalidProtocolBufferException;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.function.BiConsumer;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import nodomain.freeyourgadget.gadgetbridge.GBApplication;
+import nodomain.freeyourgadget.gadgetbridge.database.DBHandler;
+import nodomain.freeyourgadget.gadgetbridge.database.DBHelper;
+import nodomain.freeyourgadget.gadgetbridge.devices.polar.PolarPftpActivitySampleProvider;
+import nodomain.freeyourgadget.gadgetbridge.entities.DaoSession;
+import nodomain.freeyourgadget.gadgetbridge.entities.GenericHrvValueSample;
+import nodomain.freeyourgadget.gadgetbridge.entities.GenericRespiratoryRateSample;
+import nodomain.freeyourgadget.gadgetbridge.entities.GenericSleepScoreSample;
+import nodomain.freeyourgadget.gadgetbridge.entities.GenericSleepStageSample;
+import nodomain.freeyourgadget.gadgetbridge.entities.GenericTemperatureSample;
+import nodomain.freeyourgadget.gadgetbridge.entities.PolarPftpActivitySample;
+import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
+import nodomain.freeyourgadget.gadgetbridge.model.TemperatureSample;
+import nodomain.freeyourgadget.gadgetbridge.proto.polar.PolarActivityProto;
+import nodomain.freeyourgadget.gadgetbridge.proto.polar.PolarPftpProto;
+import nodomain.freeyourgadget.gadgetbridge.proto.polar.PolarRecoveryProto;
+import nodomain.freeyourgadget.gadgetbridge.proto.polar.PolarSleepProto;
+import nodomain.freeyourgadget.gadgetbridge.util.GB;
+
+/**
+ * Reads the health files of the watch and stores them in the Gadgetbridge database. The files are
+ * only read, never deleted, so a sync can be repeated; samples are replaced by timestamp.
+ */
+public class PolarHealthSync {
+    private static final Logger LOG = LoggerFactory.getLogger(PolarHealthSync.class);
+
+    private static final String ROOT = "/U/0/";
+    private static final Pattern DAY_DIRECTORY = Pattern.compile("^(\\d{4})(\\d{2})(\\d{2})/$");
+
+    /** Reads a file of the watch and reports its content, or null when it could not be read. */
+    public interface FileReader {
+        void get(String path, BiConsumer<String, byte[]> callback);
+    }
+
+    private final GBDevice device;
+    private final FileReader reader;
+    private final Runnable onFinished;
+
+    private final Map<Long, PolarHealthData.Minute> minutes = PolarHealthData.newMinutes();
+    private final List<PolarHealthData.SleepStageValue> sleepStages = new ArrayList<>();
+    private final List<PolarHealthData.Temperature> temperatures = new ArrayList<>();
+    private final List<PolarHealthData.Value> hrv = new ArrayList<>();
+    private final List<PolarHealthData.Value> respiration = new ArrayList<>();
+    private final List<PolarHealthData.Value> sleepScores = new ArrayList<>();
+    private int pending;
+
+    public PolarHealthSync(final GBDevice device, final FileReader reader, final Runnable onFinished) {
+        this.device = device;
+        this.reader = reader;
+        this.onFinished = onFinished;
+    }
+
+    public void start() {
+        pending = 1;
+        reader.get(ROOT, (path, payload) -> {
+            if (payload != null) {
+                try {
+                    for (final PolarPftpProto.PbPFtpEntry entry : PolarPftpProto.PbPFtpDirectory.parseFrom(payload).getEntriesList()) {
+                        final Matcher matcher = DAY_DIRECTORY.matcher(entry.getName());
+                        if (matcher.matches()) {
+                            readDay(LocalDate.of(Integer.parseInt(matcher.group(1)),
+                                    Integer.parseInt(matcher.group(2)), Integer.parseInt(matcher.group(3))), ROOT + entry.getName());
+                        }
+                    }
+                } catch (final InvalidProtocolBufferException e) {
+                    LOG.warn("Unreadable directory listing", e);
+                }
+            }
+            finishOne();
+        });
+    }
+
+    private void readDay(final LocalDate day, final String directory) {
+        // Files are answered in order, so the zone is known once the activity file is parsed
+        final ZoneId[] zone = {ZoneId.systemDefault()};
+        read(directory + "ACT/ASAMPL0.BPB", payload -> {
+            final PolarActivityProto.PbActivitySamples samples = PolarActivityProto.PbActivitySamples.parseFrom(payload);
+            zone[0] = PolarHealthData.zone(samples.getStartTime());
+            PolarHealthData.addSteps(minutes, samples);
+        });
+        read(directory + "DSUM/DSUM.BPB", payload ->
+                PolarHealthData.addDailySummary(minutes, PolarActivityProto.PbDailySummary.parseFrom(payload), day, zone[0]));
+        read(directory + "NR/AUTOS.BPB", payload ->
+                PolarHealthData.addHeartRates(minutes, PolarActivityProto.PbAutomaticSampleSessions.parseFrom(payload), zone[0]));
+        read(directory + "NR/RESPRATE.BPB", payload ->
+                respiration.addAll(PolarHealthData.respirationRates(PolarRecoveryProto.PbRespirationRate.parseFrom(payload), zone[0])));
+        read(directory + "NR/NR.BPB", payload -> {
+            final PolarRecoveryProto.PbNightlyRecoveryStatus status = PolarRecoveryProto.PbNightlyRecoveryStatus.parseFrom(payload);
+            hrv.addAll(PolarHealthData.nightlyRecovery(status, true));
+            respiration.addAll(PolarHealthData.nightlyRecovery(status, false));
+        });
+        read(directory + "SLEEPSCO/SLEEPSCO.BPB", payload ->
+                sleepScores.addAll(PolarHealthData.sleepScore(PolarSleepProto.PbSleepScore.parseFrom(payload))));
+        read(directory + "SLEEP/SLEEPRES.BPB", payload ->
+                sleepStages.addAll(PolarHealthData.sleepStages(PolarSleepProto.PbSleepAnalysisResult.parseFrom(payload))));
+        read(directory + "SKINTEMP/TEMPCONT.BPB", payload ->
+                temperatures.addAll(PolarHealthData.skinTemperatures(
+                        PolarRecoveryProto.PbSkinTemperatureContinuous.parseFrom(payload), day, zone[0])));
+    }
+
+    private interface Parser {
+        void parse(byte[] payload) throws InvalidProtocolBufferException;
+    }
+
+    private void read(final String path, final Parser parser) {
+        pending++;
+        reader.get(path, (p, payload) -> {
+            if (payload != null) {
+                try {
+                    parser.parse(payload);
+                } catch (final InvalidProtocolBufferException | RuntimeException e) {
+                    LOG.warn("Unreadable {}", path, e);
+                }
+            }
+            finishOne();
+        });
+    }
+
+    private void finishOne() {
+        if (--pending == 0) {
+            store();
+            onFinished.run();
+        }
+    }
+
+    private void store() {
+        try (DBHandler db = GBApplication.acquireDB()) {
+            final DaoSession session = db.getDaoSession();
+            final Long userId = DBHelper.getUser(session).getId();
+            final Long deviceId = DBHelper.getDevice(device, session).getId();
+
+            final List<PolarPftpActivitySample> activity = new ArrayList<>(minutes.size());
+            for (final Map.Entry<Long, PolarHealthData.Minute> entry : minutes.entrySet()) {
+                final PolarPftpActivitySample sample = new PolarPftpActivitySample();
+                sample.setTimestamp(entry.getKey().intValue());
+                sample.setDeviceId(deviceId);
+                sample.setUserId(userId);
+                sample.setSteps(entry.getValue().steps);
+                sample.setDistanceCm(entry.getValue().distanceCm);
+                sample.setActiveCalories(entry.getValue().activeCalories);
+                sample.setHeartRate(entry.getValue().heartRate());
+                activity.add(sample);
+            }
+            new PolarPftpActivitySampleProvider(device, session).addGBActivitySamples(activity);
+
+            final List<GenericSleepStageSample> stages = new ArrayList<>(sleepStages.size());
+            for (final PolarHealthData.SleepStageValue stage : sleepStages) {
+                final GenericSleepStageSample sample = new GenericSleepStageSample();
+                sample.setTimestamp(stage.startMillis);
+                sample.setDeviceId(deviceId);
+                sample.setUserId(userId);
+                sample.setDuration(stage.durationSeconds);
+                sample.setStage(stage.stage);
+                stages.add(sample);
+            }
+            session.getGenericSleepStageSampleDao().insertOrReplaceInTx(stages);
+
+            final List<GenericTemperatureSample> skin = new ArrayList<>(temperatures.size());
+            for (final PolarHealthData.Temperature temperature : temperatures) {
+                final GenericTemperatureSample sample = new GenericTemperatureSample();
+                sample.setTimestamp(temperature.timestampMillis);
+                sample.setDeviceId(deviceId);
+                sample.setUserId(userId);
+                sample.setTemperature(temperature.celsius);
+                sample.setTemperatureType(TemperatureSample.TYPE_SKIN);
+                sample.setTemperatureLocation(TemperatureSample.LOCATION_WRIST);
+                skin.add(sample);
+            }
+            session.getGenericTemperatureSampleDao().insertOrReplaceInTx(skin);
+
+            final List<GenericHrvValueSample> hrvSamples = new ArrayList<>();
+            for (final PolarHealthData.Value value : hrv) {
+                final GenericHrvValueSample sample = new GenericHrvValueSample();
+                sample.setTimestamp(value.timestampMillis);
+                sample.setDeviceId(deviceId);
+                sample.setUserId(userId);
+                sample.setValue(Math.round(value.value));
+                hrvSamples.add(sample);
+            }
+            session.getGenericHrvValueSampleDao().insertOrReplaceInTx(hrvSamples);
+
+            final List<GenericRespiratoryRateSample> breathing = new ArrayList<>();
+            for (final PolarHealthData.Value value : respiration) {
+                final GenericRespiratoryRateSample sample = new GenericRespiratoryRateSample();
+                sample.setTimestamp(value.timestampMillis);
+                sample.setDeviceId(deviceId);
+                sample.setUserId(userId);
+                sample.setRespiratoryRate(value.value);
+                breathing.add(sample);
+            }
+            session.getGenericRespiratoryRateSampleDao().insertOrReplaceInTx(breathing);
+
+            final List<GenericSleepScoreSample> scores = new ArrayList<>();
+            for (final PolarHealthData.Value value : sleepScores) {
+                final GenericSleepScoreSample sample = new GenericSleepScoreSample();
+                sample.setTimestamp(value.timestampMillis);
+                sample.setDeviceId(deviceId);
+                sample.setUserId(userId);
+                sample.setSleepScore((int) value.value);
+                scores.add(sample);
+            }
+            session.getGenericSleepScoreSampleDao().insertOrReplaceInTx(scores);
+
+            LOG.info("Stored {} HRV, {} respiration, {} sleep score samples", hrvSamples.size(), breathing.size(), scores.size());
+            LOG.info("Stored {} activity minutes, {} sleep stages, {} skin temperatures",
+                    activity.size(), stages.size(), skin.size());
+        } catch (final Exception e) {
+            GB.toast("Polar sync failed: " + e.getMessage(), android.widget.Toast.LENGTH_LONG, GB.ERROR, e);
+        }
+    }
+}

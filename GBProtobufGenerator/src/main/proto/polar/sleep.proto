@@ -1,0 +1,102 @@
+syntax = "proto2";
+
+package polar;
+
+import "polar/types.proto";
+
+option java_package = "nodomain.freeyourgadget.gadgetbridge.proto.polar";
+option java_outer_classname = "PolarSleepProto";
+
+message PbSleepWakeChange {
+  enum PbSleepWakeValue {
+    SLEEP_WAKE_VALUE_SLEEP = 0;
+    SLEEP_WAKE_VALUE_WAKE = 1;
+    SLEEP_WAKE_VALUE_NO_DATA = 2;
+  }
+  optional PbTime start_time = 1;
+  optional PbSleepWakeChange.PbSleepWakeValue value = 2;
+}
+
+message PbSleepWakeVector {
+  optional PbDate date = 1;
+  repeated PbSleepWakeChange sleep_wake_changes = 2;
+}
+
+message PbSleepCycle {
+  optional uint32 seconds_from_sleep_start = 1;
+  optional float sleep_depth_start = 2;
+}
+
+enum PbSleepWakeState {
+  PB_NONREM3 = -6;
+  PB_NONREM12 = -5;
+  PB_REM = -3;
+  PB_WAKE = -2;
+  PB_UNKNOWN = 0;
+}
+
+message PbSleepWakePhase {
+  optional uint32 seconds_from_sleep_start = 1;
+  optional PbSleepWakeState sleepwake_state = 2;
+}
+
+enum PbSleepUserRating {
+  PB_SLEPT_UNDEFINED = -1;
+  PB_SLEPT_POORLY = 0;
+  PB_SLEPT_SOMEWHAT_POORLY = 1;
+  PB_SLEPT_NEITHER_POORLY_NOR_WELL = 2;
+  PB_SLEPT_SOMEWHAT_WELL = 3;
+  PB_SLEPT_WELL = 4;
+}
+
+message PbSleepAnalysisResult {
+  optional PbLocalDateTime sleep_start_time = 1;
+  optional PbLocalDateTime sleep_end_time = 2;
+  optional PbSystemDateTime last_modified = 3;
+  optional uint32 sleep_goal_minutes = 4;
+  repeated PbSleepWakePhase sleepwake_phases = 5;
+  repeated PbLocalDateTime snooze_time = 6;
+  optional PbLocalDateTime alarm_time = 7;
+  optional int32 sleep_start_offset_seconds = 8;
+  optional int32 sleep_end_offset_seconds = 9;
+  optional PbSleepUserRating user_sleep_rating = 10;
+  optional PbDeviceId recording_device = 11;
+  optional bool battery_ran_out = 12;
+  repeated PbSleepCycle sleep_cycles = 13;
+  optional PbDate sleep_result_date = 14;
+  optional PbSystemDateTime created_timestamp = 15;
+  optional PbLocalDateTimeRange original_sleep_range = 16;
+}
+
+message PbSleepScore {
+  optional PbSystemDateTime created_timestamp = 1;
+  optional PbSystemDateTime modified_timestamp = 2;
+  optional float sleep_score = 3;
+  optional float score_sleep_time_own_target = 4;
+  optional float score_sleep_time_recommendation = 5;
+  optional float score_continuity = 6;
+  optional float score_efficiency = 7;
+  optional float score_rem = 8;
+  optional float score_n3 = 9;
+  optional float score_time_long_interruptions = 10;
+  optional float score_group_duration = 11;
+  optional float score_group_solidity = 12;
+  optional float score_group_refresh = 13;
+  optional int32 score_rate = 14;
+  optional float sleep_score_baseline = 15;
+  optional float score_sleep_time_baseline = 16;
+  optional uint32 sleep_time_average = 17;
+  optional float score_group_solidity_baseline = 18;
+  optional float score_time_long_interruptions_baseline = 19;
+  optional uint32 sleep_time_long_interruptions_average = 20;
+  optional float score_continuity_baseline = 21;
+  optional float sleep_continuity_average = 22;
+  optional float score_efficiency_baseline = 23;
+  optional float sleep_efficiency_average = 24;
+  optional float score_group_refresh_baseline = 25;
+  optional float score_rem_baseline = 26;
+  optional float score_rem_percent_average = 27;
+  optional float score_n3_baseline = 28;
+  optional float score_n3_percent_average = 29;
+  optional PbDate sleep_result_date = 30;
+}

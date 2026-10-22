@@ -1,0 +1,105 @@
+syntax = "proto2";
+
+package polar;
+
+import "polar/types.proto";
+
+option java_package = "nodomain.freeyourgadget.gadgetbridge.proto.polar";
+option java_outer_classname = "PolarRecoveryProto";
+
+// Not recovered from Flow: layout read off a real SKINTEMP/TEMPCONT.BPB. Fields 1 and 3 hold
+// small constants of unknown meaning. The first sample has no offset, so it sits at midnight.
+message PbSkinTemperatureSample {
+  optional uint32 offset_millis = 1;
+  optional float temperature = 2;
+}
+
+message PbSkinTemperatureContinuous {
+  repeated PbSkinTemperatureSample samples = 4;
+}
+
+message PbNightlyRecoveryStatus {
+  optional PbSystemDateTime created_timestamp = 1;
+  optional PbSystemDateTime modified_timestamp = 2;
+  optional float ans_status = 3;
+  optional int32 recovery_indicator = 4;
+  optional int32 recovery_indicator_sub_level = 5;
+  optional int32 ans_rate = 6;
+  optional int32 score_rate_OBSOLETE = 7;
+  optional int32 mean_nightly_recovery_RRI = 8;
+  optional int32 mean_nightly_recovery_RMSSD = 9;
+  optional int32 mean_nightly_recovery_respiration_interval = 10;
+  optional int32 mean_baseline_RRI = 11;
+  optional int32 sd_baseline_RRI = 12;
+  optional int32 mean_baseline_RMSSD = 13;
+  optional int32 sd_baseline_RMSSD = 14;
+  optional int32 mean_baseline_respiration_interval = 15;
+  optional int32 sd_baseline_respiration_interval = 16;
+  optional string sleep_tip = 17;
+  optional string vitality_tip = 18;
+  optional string exercise_tip = 19;
+  optional PbDate sleep_result_date = 20;
+}
+
+message PbDailyCardioLoads {
+  enum PbAcuteToChronicValidity {
+    ATOC_VALIDITY_CANNOT_CALCULATE_NEW_USER = -2;
+    ATOC_VALIDITY_CANNOT_CALCULATE_OLD_USER = -1;
+    ATOC_VALIDITY_ROUGH_ESTIMATE = 0;
+    ATOC_VALIDITY_OK = 1;
+  }
+  optional float daily_load = 1;
+  optional float acute_load = 2;
+  optional float chronic_load = 3;
+  optional PbDailyCardioLoads.PbAcuteToChronicValidity acute_to_chronic_validity = 4;
+}
+
+message PbHrvLimits {
+  optional float limit_min = 1;
+  optional float limit_max = 2;
+}
+
+message PbCardioRecoveryLevelResult {
+  enum PbCardioRecoveryLevel {
+    RECOVERY_LEVEL_NOT_CALCULATED = -1;
+    RECOVERY_LEVEL_OUTSIDE_LIMITS = 0;
+    RECOVERY_LEVEL_WITHIN_LIMITS = 1;
+  }
+  optional PbCardioRecoveryLevelResult.PbCardioRecoveryLevel cardio_recovery_level = 1;
+  optional PbHrvLimits supine_limits = 2;
+  optional PbHrvLimits standing_limits = 3;
+}
+
+message PbMuscleRecoveryLevelResult {
+  enum PbMuscleRecoveryLevel {
+    NOT_CALCULATED = -1;
+    NOT_RECOVERED = 0;
+    RECOVERED = 1;
+  }
+  optional PbMuscleRecoveryLevelResult.PbMuscleRecoveryLevel muscle_recovery_level = 1;
+  optional float low_limit = 2;
+  optional float baseline_average = 3;
+}
+
+message PbDailyTrainingLoadAndRecoveryStatus {
+  optional PbDailyCardioLoads cardio_loads = 1;
+  optional float cardio_load_90d_average = 2;
+  optional PbDailyBalanceFeedback OBSOLETE_daily_balance_feedback = 3;
+  optional PbCardioRecoveryLevelResult cardio_recovery_level_result = 4;
+  optional float muscle_load_90d_average = 5;
+  optional float perceived_load_90d_average = 6;
+  optional PbMuscleRecoveryLevelResult muscle_recovery_level_result = 7;
+  optional PbSystemDateTime last_modified = 100;
+}
+
+// Not recovered from Flow: layout read off a real NR/RESPRATE.BPB. Each chunk holds one
+// little endian float per second (breaths per minute) from its start time.
+message PbRespirationRateChunk {
+  optional PbTime start_time = 1;
+  optional bytes breaths_per_minute = 2;
+}
+
+message PbRespirationRate {
+  optional PbDate day = 1;
+  repeated PbRespirationRateChunk chunks = 2;
+}

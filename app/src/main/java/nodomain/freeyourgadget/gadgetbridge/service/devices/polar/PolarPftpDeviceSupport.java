@@ -155,6 +155,7 @@ public class PolarPftpDeviceSupport extends AbstractBTLESingleDeviceSupport {
 
     private boolean stopSyncPending;
     private final PolarRoutes routes = new PolarRoutes(this);
+    private boolean syncing;
     private final PftpFraming.Reassembler mtuReassembler = new PftpFraming.Reassembler();
     private final PftpFraming.Reassembler d2hReassembler = new PftpFraming.Reassembler();
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -195,6 +196,7 @@ public class PolarPftpDeviceSupport extends AbstractBTLESingleDeviceSupport {
             busyUntil = 0;
             syncModeActive = false;
             stopSyncPending = false;
+            syncing = false;
             mtuReassembler.reset();
             d2hReassembler.reset();
         }
@@ -233,6 +235,38 @@ public class PolarPftpDeviceSupport extends AbstractBTLESingleDeviceSupport {
         getFile(PATH_DEVICE_SETTINGS, this::handleDeviceSettings);
         getFile(PATH_GENERAL_PREFERENCES, this::handleGeneralPreferences);
         getFile(PATH_PHYSICAL_DATA, this::handlePhysicalData);
+        syncHealthData();
+    }
+
+    /**
+     * Read the health data the way Polar Flow syncs: in sync mode, finished by reading
+     * {@code /SYNCERR.TXT}, so that a sync started on the watch also ends there.
+     *
+     * <p>The files are only read, the watch keeps them.
+     */
+    private void syncHealthData() {
+        synchronized (this) {
+            if (syncing) {
+                return;
+            }
+            syncing = true;
+        }
+        startSyncMode();
+        new PolarHealthSync(getDevice(),
+                (path, callback) -> getFile(path, message ->
+                        callback.accept(path, message == null || message.isStatus() ? null : message.payload)),
+                () -> getFile("/SYNCERR.TXT", message -> {
+                    synchronized (this) {
+                        syncing = false;
+                    }
+                    stopSyncMode();
+                    GB.signalActivityDataFinish(getDevice());
+                })).start();
+    }
+
+    @Override
+    public void onFetchRecordedData(final int dataTypes) {
+        syncHealthData();
     }
 
     private void sendKeepAlive() {
@@ -262,17 +296,6 @@ public class PolarPftpDeviceSupport extends AbstractBTLESingleDeviceSupport {
         if (!writeNotification(notificationId, params)) {
             sendNotification(notificationId, params);
         }
-    }
-
-    /**
-     * Answer a sync started on the watch the way Polar Flow does, so that the watch finishes it.
-     *
-     * <p>No data is read yet. The watch keeps everything until a sync acknowledges it, so nothing
-     * is lost by finishing a sync that took nothing.
-     */
-    private void synchronize() {
-        startSyncMode();
-        getFile("/SYNCERR.TXT", message -> stopSyncMode());
     }
 
     /**
@@ -336,6 +359,7 @@ public class PolarPftpDeviceSupport extends AbstractBTLESingleDeviceSupport {
             ready = false;
             syncModeActive = false;
             stopSyncPending = false;
+            syncing = false;
         }
         routes.onConnectionReset();
         super.dispose();
@@ -497,7 +521,7 @@ public class PolarPftpDeviceSupport extends AbstractBTLESingleDeviceSupport {
                 return;
             case PftpConstants.D2H_SYNC_REQUIRED:
                 LOG.info("Watch requests a sync: {}", GB.hexdump(params));
-                synchronize();
+                syncHealthData();
                 return;
             default:
                 LOG.debug("Unhandled PFTP notification {}: {}", id, GB.hexdump(params));

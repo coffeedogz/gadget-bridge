@@ -1,0 +1,144 @@
+syntax = "proto2";
+
+package polar;
+
+import "polar/types.proto";
+
+option java_package = "nodomain.freeyourgadget.gadgetbridge.proto.polar";
+option java_outer_classname = "PolarActivityProto";
+
+message PbActivityInfo {
+  enum ActivityClass {
+    SLEEP = 1;
+    SEDENTARY = 2;
+    LIGHT = 3;
+    CONTINUOUS_MODERATE = 4;
+    INTERMITTENT_MODERATE = 5;
+    CONTINUOUS_VIGOROUS = 6;
+    INTERMITTENT_VIGOROUS = 7;
+    NON_WEAR = 8;
+  }
+  optional PbActivityInfo.ActivityClass value = 1;
+  optional PbLocalDateTime time_stamp = 2;
+  optional float factor = 3;
+}
+
+message PbActivitySource {
+  optional PbDeviceId met_source = 1;
+  optional uint32 met_algorithm_version = 2;
+}
+
+message PbInActivityNonWearTriggerInfo {
+  optional PbLocalDateTime start_time_stamp = 1;
+  optional PbLocalDateTime end_time_stamp = 2;
+}
+
+message PbInActivityTriggerInfo {
+  optional PbLocalDateTime time_stamp = 1;
+}
+
+message PbSportInfo {
+  optional float factor = 1;
+  optional PbLocalDateTime time_stamp = 2;
+  optional uint64 sport_profile_id = 3;
+}
+
+message PbActivitySamples {
+  optional PbLocalDateTime start_time = 1;
+  optional PbDuration met_recording_interval = 2;
+  optional PbDuration steps_recording_interval = 3;
+  repeated float met_samples = 4;
+  repeated uint32 steps_samples = 5 [packed = true];
+  repeated PbSportInfo sport_info = 6;
+  repeated PbActivityInfo activity_info = 7;
+  repeated PbInActivityTriggerInfo inactivity_trigger = 8;
+  repeated PbInActivityNonWearTriggerInfo inactivity_non_wear_trigger = 9;
+  optional PbSourceDevice OBSOLETE_met_source_device = 10;
+  optional uint32 OBSOLETE_polar_math_smart_met_source = 11;
+  optional PbActivitySource activity_source = 12;
+}
+
+message PbActivityClassTimes {
+  optional PbDuration time_non_wear = 1;
+  optional PbDuration time_sleep = 2;
+  optional PbDuration time_sedentary = 3;
+  optional PbDuration time_light_activity = 4;
+  optional PbDuration time_continuous_moderate = 5;
+  optional PbDuration time_intermittent_moderate = 6;
+  optional PbDuration time_continuous_vigorous = 7;
+  optional PbDuration time_intermittent_vigorous = 8;
+}
+
+message PbActivityGoalSummary {
+  optional float activity_goal = 1;
+  optional float achieved_activity = 2;
+  optional PbDuration time_to_go_up = 3;
+  optional PbDuration time_to_go_walk = 4;
+  optional PbDuration time_to_go_jog = 5;
+}
+
+enum PbReadinessForSpeedAndStrengthTraining {
+  RSST_NOT_CALCULATED = -1;
+  RSST_A1_RECOVERED_READY_FOR_ALL_TRAINING = 0;
+  RSST_A2_RECOVERED_READY_FOR_ALL_TRAINING_IF_FEELING_OK_NIGHTLY_RECHARGE_COMPROMISED = 1;
+  RSST_A3_RECOVERED_READY_FOR_ALL_TRAINING_IF_FEELING_OK_POSSIBLY_STRESSED = 2;
+  RSST_A4_RECOVERED_READY_FOR_SPEED_AND_STRENGTH_TRAINING = 3;
+  RSST_B1_RECOVERED_READY_FOR_SPEED_AND_STRENGTH_TRAINING_AND_LIGHT_CARDIO = 4;
+  RSST_B2_RECOVERED_READY_FOR_SPEED_AND_STRENGTH_TRAINING_AND_LIGHT_CARDIO_POOR_NIGHTLY_RECHARGE = 5;
+  RSST_B3_RECOVERED_READY_FOR_SPEED_AND_STRENGTH_TRAINING_AND_LIGHT_CARDIO_POOR_CARDIO_RECOVERY = 6;
+  RSST_B4_NOT_RECOVERED_NO_LEG_TRAINING_OR_INTENSIVE_CARDIO = 7;
+  RSST_B5_NOT_RECOVERED_NO_LEG_TRAINING_OR_INTENSIVE_CARDIO_POOR_NIGHTLY_RECHARGE = 8;
+  RSST_C1_NOT_RECOVERED_NO_STRENGTH_OR_INTENSIVE_CARDIO = 9;
+  RSST_C2_NOT_RECOVERED_NO_STRENGTH_OR_INTENSIVE_CARDIO_POOR_NIGHTLY_RECHARGE = 10;
+  RSST_D1_RECOVERED_BUT_INJURY_AND_ILLNESS_RISK_CAUSED_BY_CARDIO_TRAINING = 11;
+  RSST_D2_NOT_RECOVERED_AND_INJURY_AND_ILLNESS_RISK_CAUSED_BY_CARDIO_TRAINING = 12;
+}
+
+message PbDailySummary {
+  optional PbDate date = 1;
+  optional uint32 steps = 2;
+  optional uint32 activity_calories = 3;
+  optional uint32 training_calories = 4;
+  optional uint32 bmr_calories = 5;
+  optional PbActivityGoalSummary activity_goal_summary = 6;
+  optional PbActivityClassTimes activity_class_times = 7;
+  optional float activity_distance = 8;
+  optional PbDailyBalanceFeedback daily_balance_feedback = 9;
+  optional PbReadinessForSpeedAndStrengthTraining readiness_for_speed_and_strength_training = 10;
+}
+
+message PbPpIntervalSamples {
+  repeated sint32 ppi_delta = 1 [packed = true];
+  repeated sint32 ppi_error_estimate_delta = 2 [packed = true];
+  repeated uint32 status = 3 [packed = true];
+}
+
+message PbPpIntervalAutoSamples {
+  enum PbPpIntervalRecordingTriggerType {
+    PPI_TRIGGER_TYPE_UNDEFINED = 0;
+    PPI_TRIGGER_TYPE_AUTOMATIC = 1;
+    PPI_TRIGGER_TYPE_MANUAL = 2;
+  }
+  optional PbPpIntervalAutoSamples.PbPpIntervalRecordingTriggerType trigger_type = 1;
+  optional PbTime recording_time = 2;
+  optional PbPpIntervalSamples ppi = 3;
+}
+
+enum PbMeasTriggerType {
+  TRIGGER_TYPE_HIGH_ACTIVITY = 1;
+  TRIGGER_TYPE_LOW_ACTIVITY = 2;
+  TRIGGER_TYPE_TIMED = 3;
+  TRIGGER_TYPE_MANUAL = 4;
+}
+
+message PbAutomaticHeartRateSamples {
+  optional PbMeasTriggerType trigger_type = 1;
+  optional PbTime time = 2;
+  repeated uint32 heart_rate = 3 [packed = true];
+}
+
+message PbAutomaticSampleSessions {
+  optional PbDate day = 1;
+  repeated PbAutomaticHeartRateSamples samples = 2;
+  repeated PbPpIntervalAutoSamples ppi_samples = 3;
+}
