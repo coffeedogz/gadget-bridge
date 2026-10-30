@@ -2257,7 +2257,7 @@ public class GBDaoGenerator {
     private static Entity addPolarPftpActivitySample(Schema schema, Entity user, Entity device) {
         Entity sample = addEntity(schema, "PolarPftpActivitySample");
         sample.implementsSerializable();
-        addCommonActivitySampleProperties("AbstractActivitySample", sample, user, device);
+        addCommonActivitySampleProperties("AbstractPolarPftpActivitySample", sample, user, device);
         sample.addIntProperty(SAMPLE_STEPS).notNull().codeBeforeGetterAndSetter(OVERRIDE);
         sample.addIntProperty("distanceCm").notNull().codeBeforeGetterAndSetter(OVERRIDE);
         sample.addIntProperty("activeCalories").notNull().codeBeforeGetterAndSetter(OVERRIDE);

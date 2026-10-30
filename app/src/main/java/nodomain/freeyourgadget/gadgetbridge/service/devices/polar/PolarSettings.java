@@ -24,6 +24,8 @@ import static nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.Dev
 import static nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSettingsPreferenceConst.PREF_DO_NOT_DISTURB_START;
 import static nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSettingsPreferenceConst.PREF_INACTIVITY_ENABLE_NOSHED;
 import static nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSettingsPreferenceConst.PREF_TIMEFORMAT_12H;
+import static nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSettingsPreferenceConst.PREF_VIBRATION_ENABLE;
+import static nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSettingsPreferenceConst.PREF_WEARLOCATION;
 
 import android.content.SharedPreferences;
 
@@ -45,6 +47,7 @@ import java.util.Set;
 import java.util.TimeZone;
 
 import nodomain.freeyourgadget.gadgetbridge.model.ActivityUser;
+import nodomain.freeyourgadget.gadgetbridge.model.Alarm;
 import nodomain.freeyourgadget.gadgetbridge.model.DistanceUnit;
 import nodomain.freeyourgadget.gadgetbridge.proto.polar.PolarPreferencesProto;
 import nodomain.freeyourgadget.gadgetbridge.proto.polar.PolarSettingsProto;
@@ -76,6 +79,9 @@ public final class PolarSettings {
     private static final String CONTINUOUS_HR_OFF = "off";
     private static final String CONTINUOUS_HR_ALWAYS = "always";
     private static final String CONTINUOUS_HR_NIGHT = "night";
+    static final String PREF_TAP_SENSITIVITY = "polar_tap_sensitivity";
+    static final String PREF_AUTO_BUTTON_LOCK = "polar_auto_button_lock";
+    private static final String WEAR_RIGHT = "right";
 
     /** Preference keys stored in UDEVSET.BPB */
     static final Set<String> DEVICE_SETTINGS_KEYS = new HashSet<>(Arrays.asList(
@@ -86,7 +92,11 @@ public final class PolarSettings {
             PREF_DO_NOT_DISTURB_START,
             PREF_DO_NOT_DISTURB_END,
             PREF_CONTINUOUS_HR,
-            PREF_INACTIVITY_ENABLE_NOSHED
+            PREF_INACTIVITY_ENABLE_NOSHED,
+            PREF_WEARLOCATION,
+            PREF_VIBRATION_ENABLE,
+            PREF_TAP_SENSITIVITY,
+            PREF_AUTO_BUTTON_LOCK
     ));
 
     /** The keys Gadgetbridge's settings screen does not send by itself */
@@ -136,8 +146,18 @@ public final class PolarSettings {
                 editor.putString(PREF_CONTINUOUS_HR, CONTINUOUS_HR_ALWAYS);
         }
 
-        editor.putBoolean(PREF_INACTIVITY_ENABLE_NOSHED, settings.getGeneralSettings().getInactivityAlert()
+        final PolarSettingsProto.PbUserDeviceGeneralSettings general = settings.getGeneralSettings();
+        editor.putBoolean(PREF_INACTIVITY_ENABLE_NOSHED, general.getInactivityAlert()
                 == PolarSettingsProto.PbUserDeviceGeneralSettings.PbInactivityAlert.INACTIVITY_ALERT_ON);
+        editor.putString(PREF_WEARLOCATION, general.getDeviceLocation() == PolarTypesProto.PbDeviceLocation.DEVICE_LOCATION_WRIST_RIGHT
+                ? WEAR_RIGHT : "left");
+        editor.putBoolean(PREF_VIBRATION_ENABLE, general.getVibrationFeedbackMode()
+                == PolarSettingsProto.PbUserDeviceGeneralSettings.PbVibrationFeedbackMode.VIBRATION_FEEDBACK_ENABLED);
+        if (general.hasTapButtonSensitivity()) {
+            editor.putString(PREF_TAP_SENSITIVITY, general.getTapButtonSensitivity().name());
+        }
+        editor.putBoolean(PREF_AUTO_BUTTON_LOCK, general.getButtonLockMode()
+                == PolarSettingsProto.PbUserDeviceGeneralSettings.PbButtonLockMode.AUTO);
     }
 
     @Nullable
@@ -198,10 +218,28 @@ public final class PolarSettings {
         }
         builder.setAutomaticMeasurementSettings(measurement.setAutomaticOhrMeasurement(ohr));
 
-        builder.setGeneralSettings(builder.getGeneralSettings().toBuilder()
+        final PolarSettingsProto.PbUserDeviceGeneralSettings.Builder general = builder.getGeneralSettings().toBuilder()
                 .setInactivityAlert(prefs.getBoolean(PREF_INACTIVITY_ENABLE_NOSHED, true)
                         ? PolarSettingsProto.PbUserDeviceGeneralSettings.PbInactivityAlert.INACTIVITY_ALERT_ON
-                        : PolarSettingsProto.PbUserDeviceGeneralSettings.PbInactivityAlert.INACTIVITY_ALERT_OFF));
+                        : PolarSettingsProto.PbUserDeviceGeneralSettings.PbInactivityAlert.INACTIVITY_ALERT_OFF)
+                .setDeviceLocation(WEAR_RIGHT.equals(prefs.getString(PREF_WEARLOCATION, "left"))
+                        ? PolarTypesProto.PbDeviceLocation.DEVICE_LOCATION_WRIST_RIGHT
+                        : PolarTypesProto.PbDeviceLocation.DEVICE_LOCATION_WRIST_LEFT)
+                .setVibrationFeedbackMode(prefs.getBoolean(PREF_VIBRATION_ENABLE, true)
+                        ? PolarSettingsProto.PbUserDeviceGeneralSettings.PbVibrationFeedbackMode.VIBRATION_FEEDBACK_ENABLED
+                        : PolarSettingsProto.PbUserDeviceGeneralSettings.PbVibrationFeedbackMode.VIBRATION_FEEDBACK_DISABLED)
+                .setButtonLockMode(prefs.getBoolean(PREF_AUTO_BUTTON_LOCK, false)
+                        ? PolarSettingsProto.PbUserDeviceGeneralSettings.PbButtonLockMode.AUTO
+                        : PolarSettingsProto.PbUserDeviceGeneralSettings.PbButtonLockMode.MANUAL);
+        final String tap = prefs.getString(PREF_TAP_SENSITIVITY, null);
+        if (tap != null) {
+            try {
+                general.setTapButtonSensitivity(PolarSettingsProto.PbUserDeviceGeneralSettings.PbTapButtonSensitivity.valueOf(tap));
+            } catch (final IllegalArgumentException ignored) {
+                // an unknown value leaves the watch's setting alone
+            }
+        }
+        builder.setGeneralSettings(general);
 
         setNextDaylightSavingTransition(builder);
 
@@ -322,6 +360,30 @@ public final class PolarSettings {
 
     private static String timeString(final PolarTypesProto.PbTime time) {
         return String.format(Locale.ROOT, "%02d:%02d", time.getHour(), time.getMinute());
+    }
+
+    private static final int WEEKDAYS = Alarm.ALARM_MON | Alarm.ALARM_TUE | Alarm.ALARM_WED | Alarm.ALARM_THU | Alarm.ALARM_FRI;
+
+    /**
+     * The watch has a single alarm that rings once, Monday to Friday or every day. Other day
+     * patterns are widened to the smallest of those that covers them.
+     */
+    static PolarSettingsProto.PbUserDeviceSettings applyAlarm(final PolarSettingsProto.PbUserDeviceSettings current, @Nullable final Alarm alarm) {
+        final PolarSettingsProto.PbUserDeviceAlarmSettings.PbAlarmMode mode;
+        if (alarm == null || !alarm.getEnabled() || alarm.getUnused()) {
+            mode = PolarSettingsProto.PbUserDeviceAlarmSettings.PbAlarmMode.ALARM_MODE_OFF;
+        } else if (alarm.getRepetition() == Alarm.ALARM_ONCE) {
+            mode = PolarSettingsProto.PbUserDeviceAlarmSettings.PbAlarmMode.ALARM_MODE_ONCE;
+        } else if ((alarm.getRepetition() & ~WEEKDAYS) == 0) {
+            mode = PolarSettingsProto.PbUserDeviceAlarmSettings.PbAlarmMode.ALARM_MODE_MON_TO_FRI;
+        } else {
+            mode = PolarSettingsProto.PbUserDeviceAlarmSettings.PbAlarmMode.ALARM_MODE_EVERY_DAY;
+        }
+        final PolarSettingsProto.PbUserDeviceAlarmSettings.Builder settings = current.getAlarmSettings().toBuilder().setAlarmMode(mode);
+        if (alarm != null) {
+            settings.setAlarmTime(pbTime(LocalTime.of(alarm.getHour(), alarm.getMinute())));
+        }
+        return current.toBuilder().setAlarmSettings(settings).build();
     }
 
     private static PolarTypesProto.PbTime pbTime(final LocalTime time) {
