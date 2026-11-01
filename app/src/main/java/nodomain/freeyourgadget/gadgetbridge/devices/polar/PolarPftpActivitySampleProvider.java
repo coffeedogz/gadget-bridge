@@ -71,6 +71,13 @@ public class PolarPftpActivitySampleProvider extends AbstractSampleProvider<Pola
         return new PolarPftpActivitySample();
     }
 
+    @Override
+    protected List<PolarPftpActivitySample> getGBActivitySamples(final int timestamp_from, final int timestamp_to) {
+        final List<PolarPftpActivitySample> samples = super.getGBActivitySamples(timestamp_from, timestamp_to);
+        overlaySleep(new PolarPftpSleepSessionProvider(getDevice(), getSession()), samples, timestamp_from, timestamp_to);
+        return samples;
+    }
+
     public Optional<PolarPftpActivitySample> getSampleForTimestamp(int timestamp) {
         List<PolarPftpActivitySample> foundSamples = this.getGBActivitySamples(timestamp, timestamp);
         if (foundSamples.isEmpty()) {

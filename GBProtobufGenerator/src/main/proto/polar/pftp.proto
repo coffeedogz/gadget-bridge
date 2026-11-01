@@ -108,3 +108,9 @@ message PbDeviceInfo {
   repeated string capabilities = 18;
   optional string sales_region = 19;
 }
+
+// Event of the watch's REST services, a gzipped JSON object unless uncompressed is set
+message PbPftpDHRestApiEvent {
+  repeated bytes event = 1;
+  optional bool uncompressed = 2;
+}

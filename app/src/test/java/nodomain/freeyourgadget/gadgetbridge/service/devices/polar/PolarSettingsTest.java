@@ -28,6 +28,7 @@ import org.junit.Test;
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSettingsPreferenceConst;
 import nodomain.freeyourgadget.gadgetbridge.model.ActivityUser;
+import nodomain.freeyourgadget.gadgetbridge.proto.polar.PolarPreferencesProto;
 import nodomain.freeyourgadget.gadgetbridge.proto.polar.PolarSettingsProto;
 import nodomain.freeyourgadget.gadgetbridge.proto.polar.PolarUserProto;
 import nodomain.freeyourgadget.gadgetbridge.test.TestBase;
@@ -148,5 +149,60 @@ public class PolarSettingsTest extends TestBase {
                 PolarSettings.applyAlarm(watch, alarm(nodomain.freeyourgadget.gadgetbridge.model.Alarm.ALARM_SAT)).getAlarmSettings().getAlarmMode());
         assertEquals(PolarSettingsProto.PbUserDeviceAlarmSettings.PbAlarmMode.ALARM_MODE_OFF,
                 PolarSettings.applyAlarm(watch, null).getAlarmSettings().getAlarmMode());
+    }
+
+    @Test
+    public void satellitesAndMusicControlsAreApplied() throws Exception {
+        final PolarSettingsProto.PbUserDeviceSettings watch = PolarSettingsProto.PbUserDeviceSettings.parseFrom(GB.hexStringToByteArray(UDEVSET)).toBuilder()
+                .setGnssSettings(PolarSettingsProto.PbGnssSettings.newBuilder().setSatelliteSystemSettings(
+                        PolarSettingsProto.PbSatelliteSystemSettings.newBuilder().setGpsEnabled(true).setGlonassEnabled(true).setSbasEnabled(true)))
+                .build();
+        final SharedPreferences prefs = prefs();
+        final SharedPreferences.Editor editor = prefs.edit();
+        PolarSettings.importDeviceSettings(watch, editor);
+        editor.commit();
+        assertEquals("gps_glonass", prefs.getString(PolarSettings.PREF_SATELLITES, null));
+
+        prefs.edit().putString(PolarSettings.PREF_SATELLITES, "gps_galileo")
+                .putString(PolarSettings.PREF_MEDIA_CONTROLS, "ALWAYS_ON").commit();
+        final PolarSettingsProto.PbUserDeviceSettings applied = PolarSettings.applyDeviceSettings(watch, new DevicePrefs(prefs, null));
+
+        assertNotNull(applied);
+        final PolarSettingsProto.PbSatelliteSystemSettings satellites = applied.getGnssSettings().getSatelliteSystemSettings();
+        assertEquals(true, satellites.getGpsEnabled());
+        assertEquals(false, satellites.getGlonassEnabled());
+        assertEquals(true, satellites.getGalileoEnabled());
+        assertEquals(true, satellites.getSbasEnabled());
+        assertEquals(PolarSettingsProto.PbMediaControlSettings.PbMediaControlMode.ALWAYS_ON, applied.getMediaControlSettings().getMode());
+    }
+
+    @Test
+    public void dateFormatAndFirstDayAreImportedAndApplied() {
+        final PolarPreferencesProto.PbGeneralPreferences watch = PolarPreferencesProto.PbGeneralPreferences.newBuilder()
+                .setLocalizationPreferences(PolarPreferencesProto.PbLocalizationPreferences.newBuilder()
+                        .setTimeFormat(PolarPreferencesProto.PbTimeFormat.TIME_FORMAT_24H)
+                        .setUnitSystem(PolarPreferencesProto.PbUnitSystem.METRIC)
+                        .setDateFormat(PolarPreferencesProto.PbDateFormat.DD_MM_YYYY)
+                        .setDateFormatSeparator(PolarPreferencesProto.PbDateFormatSeparator.DOT)
+                        .setFirstdayOfWeek(PolarPreferencesProto.PbStartDayOfWeek.MONDAY))
+                .build();
+        final SharedPreferences prefs = prefs();
+        final SharedPreferences.Editor editor = prefs.edit();
+        PolarSettings.importGeneralPreferences(watch, editor);
+        editor.putString(DeviceSettingsPreferenceConst.PREF_TIMEFORMAT, "24h");
+        editor.commit();
+        assertEquals("DD_MM_YYYY", prefs.getString(PolarSettings.PREF_DATE_FORMAT, null));
+        assertNull(PolarSettings.applyGeneralPreferences(watch, new DevicePrefs(prefs, null),
+                nodomain.freeyourgadget.gadgetbridge.model.DistanceUnit.METRIC));
+
+        prefs.edit().putString(PolarSettings.PREF_DATE_FORMAT, "YYYY_MM_DD")
+                .putString(PolarSettings.PREF_FIRST_DAY_OF_WEEK, "SUNDAY").commit();
+        final PolarPreferencesProto.PbGeneralPreferences applied = PolarSettings.applyGeneralPreferences(watch, new DevicePrefs(prefs, null),
+                nodomain.freeyourgadget.gadgetbridge.model.DistanceUnit.METRIC);
+
+        assertNotNull(applied);
+        assertEquals(PolarPreferencesProto.PbDateFormat.YYYY_MM_DD, applied.getLocalizationPreferences().getDateFormat());
+        assertEquals(PolarPreferencesProto.PbStartDayOfWeek.SUNDAY, applied.getLocalizationPreferences().getFirstdayOfWeek());
+        assertEquals(PolarPreferencesProto.PbDateFormatSeparator.DOT, applied.getLocalizationPreferences().getDateFormatSeparator());
     }
 }

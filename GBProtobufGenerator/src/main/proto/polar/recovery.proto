@@ -18,6 +18,20 @@ message PbSkinTemperatureContinuous {
   repeated PbSkinTemperatureSample samples = 4;
 }
 
+// The last nights, oldest first, the newest on the day of last_modified; -1 where nothing was measured
+message PbNightlyRecoveryHistory {
+  optional PbSystemDateTime last_modified = 1;
+  repeated int32 nightly_recovery_mean_rri_values = 2;
+  repeated int32 nightly_recovery_rmssd_values = 3;
+  repeated int32 nightly_recovery_mean_respint_values = 4;
+  optional int32 previous_mean_baseline_rri = 5;
+  optional int32 previous_sd_baseline_rri = 6;
+  optional int32 previous_mean_baseline_rmssd = 7;
+  optional int32 previous_sd_baseline_rmssd = 8;
+  optional int32 previous_mean_baseline_respint = 9;
+  optional int32 previous_sd_baseline_respint = 10;
+}
+
 message PbNightlyRecoveryStatus {
   optional PbSystemDateTime created_timestamp = 1;
   optional PbSystemDateTime modified_timestamp = 2;
