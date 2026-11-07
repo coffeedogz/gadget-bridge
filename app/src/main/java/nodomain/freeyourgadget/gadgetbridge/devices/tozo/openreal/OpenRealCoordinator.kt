@@ -34,4 +34,8 @@ class OpenRealCoordinator : AbstractBLEDeviceCoordinator() {
             GBDevice.BATTERY_LABEL_DEFAULT.toInt(),
             20, 100
     ))
+
+    companion object {
+        const val ACTIVE_EQ_BANDS = "tozo_openreal_active_eq_bands"
+    }
 }
