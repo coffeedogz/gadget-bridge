@@ -641,6 +641,7 @@ import nodomain.freeyourgadget.gadgetbridge.devices.test.TestDeviceCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.teufel.TeufelMyndCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.thermalprinter.ThermalPrinterCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.tlw64.TLW64Coordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.tozo.openreal.OpenRealCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.ultrahuman.UltrahumanDeviceCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.ugreen.hitunemax5c.UgreenHituneMax5cCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.um25.Coordinator.UM25Coordinator;
@@ -1190,6 +1191,7 @@ public enum DeviceType {
     SOUNDCORE_P42I(SoundcoreP42iCoordinator::new),
     SOUNDCORE_V20I(SoundcoreV20iCoordinator::new),
     SOUNDPEATS_Q3_PRO(SoundpeatsQ3ProCoordinator::new),
+    TOZO_OPENREAL(OpenRealCoordinator::new),
     BASEUS_BOWIE_MC1(BaseusBowieMc1Coordinator::new),
     HAYLOU_S35_ANC(HaylouS35AncCoordinator::new),
     MOONDROP_SPACE_TRAVEL(MoondropSpaceTravelCoordinator::new),

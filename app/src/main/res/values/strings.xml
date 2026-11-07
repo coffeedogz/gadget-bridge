@@ -2617,6 +2617,7 @@
     <string name="devicetype_soundcore_p3i" translatable="false">Soundcore P3i</string>
     <string name="devicetype_soundcore_k20i" translatable="false">Soundcore K20i</string>
     <string name="devicetype_soundcore_v20i" translatable="false">Soundcore V20i</string>
+    <string name="devicetype_tozo_openreal">TOZO OpenReal</string>
     <string name="devicetype_haylou_s35_anc" translatable="false">Haylou S35 ANC</string>
     <string name="devicetype_sennheiser_momentum_in_ear_wireless" translatable="false">Sennheiser MOMENTUM In-Ear Wireless</string>
     <string name="devicetype_sennheiser_momentum_3_wireless" translatable="false">Sennheiser MOMENTUM 3 Wireless</string>
