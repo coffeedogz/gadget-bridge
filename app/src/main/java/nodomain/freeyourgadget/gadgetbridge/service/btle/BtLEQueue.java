@@ -363,7 +363,16 @@ public final class BtLEQueue implements Thread.UncaughtExceptionHandler {
         }, lowPower ? 45000L : 5000L);
 
         mBluetoothAdapter.cancelDiscovery();
-        BluetoothDevice remoteDevice = mBluetoothAdapter.getRemoteDevice(mGbDevice.getAddress());
+        final BluetoothDevice remoteDevice;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+                && mGbDevice.getDeviceCoordinator().usesRandomBleAddress()) {
+            // tell the stack explicitly that this is a random address, it can't know that from the MAC alone
+            LOG.debug("conenctImp: using explicit random address type for {}", mGbDevice.getAddress());
+            remoteDevice = mBluetoothAdapter.getRemoteLeDevice(
+                    mGbDevice.getAddress(), BluetoothDevice.ADDRESS_TYPE_RANDOM);
+        } else {
+            remoteDevice = mBluetoothAdapter.getRemoteDevice(mGbDevice.getAddress());
+        }
         if(!mSupportedServerServices.isEmpty()) {
             BluetoothManager bluetoothManager = (BluetoothManager) mContext.getSystemService(Context.BLUETOOTH_SERVICE);
             if (bluetoothManager == null) {

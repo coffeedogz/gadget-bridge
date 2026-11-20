@@ -120,7 +120,8 @@ class CoospoCS500FetchActivitiesOperation(
 
         val lastFetch = getLastFetchTime()
         // Entries without a readable time in the name cannot be compared with the fetch time. Fetching
-        // them every time would import them again and again, so they are left out.
+        // them every time would import them again and again, so they are left out. But all activities
+        // I saw until now have a time in the name.
         val undated = list.count { it.startTimeMillis == null }
         if (undated > 0) {
             LOG.warn("CS500: {} file(s) have no readable time in the name and are skipped", undated)

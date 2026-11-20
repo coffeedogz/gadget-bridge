@@ -55,6 +55,12 @@ class CoospoCS500Coordinator: CoospoBikeComputerCoordinator() {
         return CoospoCS500DeviceSupport::class.java
     }
 
+    // The CS500 advertises with a static random address (first byte 0xC2), which the
+    // Bluetooth stack can't tell apart from a public address without a recent scan result.
+    override fun usesRandomBleAddress(): Boolean {
+        return true
+    }
+
     override fun supportsDataFetching(device: GBDevice): Boolean {
         return true
     }

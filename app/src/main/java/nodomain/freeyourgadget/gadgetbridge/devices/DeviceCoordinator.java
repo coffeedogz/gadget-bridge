@@ -1335,6 +1335,20 @@ public interface DeviceCoordinator {
      */
     boolean supportsConnectionPriority();
 
+    /**
+     * Whether this device advertises with a BLE random (e.g. static random) address.
+     * <p>
+     * {@link android.bluetooth.BluetoothAdapter#getRemoteDevice(String)} only knows the MAC, not the
+     * address type. If the Bluetooth stack has no recent scan result or bond for the device, it may
+     * assume a public address and the connection attempt times out. If this returns {@code true},
+     * the connection is made with an explicit {@code ADDRESS_TYPE_RANDOM} (Android 14+ only).
+     *
+     * @return true if the device uses a random BLE address, default false
+     */
+    default boolean usesRandomBleAddress() {
+        return false;
+    }
+
     /// @see MetricSample
     /// @see #getMetricsSampleProvider(GBDevice, DaoSession)
     @NonNull
