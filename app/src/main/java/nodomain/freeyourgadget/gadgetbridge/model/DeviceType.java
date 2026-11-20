@@ -55,6 +55,7 @@ import nodomain.freeyourgadget.gadgetbridge.devices.casio.ggb100.CasioGGB100Devi
 import nodomain.freeyourgadget.gadgetbridge.devices.cmfwatchpro.CmfWatchPro2Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.cmfwatchpro.CmfWatchPro3Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.cmfwatchpro.CmfWatchProCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.coospo.CoospoCS500Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.coospo.CoospoH6Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.coospo.CoospoH808SCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.coospo.CoospoH9ZCoordinator;
@@ -1364,6 +1365,7 @@ public enum DeviceType {
     GENERIC_HEART_RATE(GenericHeartRateCoordinator::new),
     ULTRAHUMAN_RING_AIR(UltrahumanDeviceCoordinator::new),
     ATC_BLE_OEPL(ATCBLEOEPLCoordinator::new),
+    COOSPO_CS500(CoospoCS500Coordinator::new),
     COOSPO_H6(CoospoH6Coordinator::new),
     COOSPO_HW9(CoospoHW9Coordinator::new),
     COOSPO_HW807(CoospoHW807Coordinator::new),
