@@ -51,8 +51,8 @@ class CoospoCS500Coordinator: CoospoBikeComputerCoordinator() {
         return Pattern.compile("^CS500.*")
     }
 
-    override fun getDeviceSupportClass(device: GBDevice): Class<out DeviceSupport> {
-        return CoospoCS500DeviceSupport::class.java
+    override fun createDeviceSupport(device: GBDevice): DeviceSupport {
+        return CoospoCS500DeviceSupport()
     }
 
     // The CS500 advertises with a static random address (first byte 0xC2), which the

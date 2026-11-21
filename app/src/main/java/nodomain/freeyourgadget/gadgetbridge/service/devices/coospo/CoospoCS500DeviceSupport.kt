@@ -111,9 +111,9 @@ class CoospoCS500DeviceSupport : AbstractBTLESingleDeviceSupport(LOG) {
     private val mtuSize = 247
 
     init {
-        addSupportedService(GattService.UUID_SERVICE_GENERIC_ACCESS)
-        addSupportedService(GattService.UUID_SERVICE_BATTERY_SERVICE)
-        addSupportedService(GattService.UUID_SERVICE_DEVICE_INFORMATION)
+        addSupportedService(GattService.SERVICE_GAP.uuid)
+        addSupportedService(GattService.SERVICE_BATTERY.uuid)
+        addSupportedService(GattService.SERVICE_DEVICE_INFORMATION.uuid)
         addSupportedService(SERVICE_FDA0)
 
         val mListener = IntentListener { intent ->
