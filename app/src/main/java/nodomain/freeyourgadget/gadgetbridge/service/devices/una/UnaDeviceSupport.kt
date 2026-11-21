@@ -24,6 +24,7 @@ import nodomain.freeyourgadget.gadgetbridge.R
 import nodomain.freeyourgadget.gadgetbridge.database.DBHelper
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventBatteryInfo
 import nodomain.freeyourgadget.gadgetbridge.devices.BaseActivitySummaryProvider
+import nodomain.freeyourgadget.gadgetbridge.devices.garmin.GarminWorkoutParser
 import nodomain.freeyourgadget.gadgetbridge.devices.una.UnaConstants
 import nodomain.freeyourgadget.gadgetbridge.devices.una.UnaDailySampleProvider
 import nodomain.freeyourgadget.gadgetbridge.entities.UnaDailySample
@@ -644,7 +645,7 @@ class UnaDeviceSupport : AbstractBTLESingleDeviceSupport(LOG) {
             GBApplication.acquireDB().use { dbHandler ->
                 val session = dbHandler.daoSession
                 val summary = ActivitySummaryParser.findOrCreateBaseActivitySummary(session, device, workout.startTimestamp)
-                workout.saveToSummary(summary, kind, directory)
+                workout.saveToSummary(summary, kind, directory, GarminWorkoutParser(context, device))
                 BaseActivitySummaryProvider(device, session).persistSamples(listOf(summary), context)
             }
         } catch (e: Exception) {
