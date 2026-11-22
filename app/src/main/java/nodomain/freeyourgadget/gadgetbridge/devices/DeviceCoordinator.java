@@ -1341,7 +1341,7 @@ public interface DeviceCoordinator {
      * {@link android.bluetooth.BluetoothAdapter#getRemoteDevice(String)} only knows the MAC, not the
      * address type. If the Bluetooth stack has no recent scan result or bond for the device, it may
      * assume a public address and the connection attempt times out. If this returns {@code true},
-     * the connection is made with an explicit {@code ADDRESS_TYPE_RANDOM} (Android 14+ only).
+     * the connection is made with an explicit {@code ADDRESS_TYPE_RANDOM} (Android 13+ only).
      *
      * @return true if the device uses a random BLE address, default false
      */
