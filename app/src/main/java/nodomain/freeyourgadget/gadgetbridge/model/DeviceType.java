@@ -560,6 +560,7 @@ import nodomain.freeyourgadget.gadgetbridge.devices.realme.RealmeBudsT110Coordin
 import nodomain.freeyourgadget.gadgetbridge.devices.realme.RealmeBudsT200Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.realme.RealmeBudsT300Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.realme.RealmeBudsT500ProCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.realme.RealmeWatchSProCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.veryfit.ID208PlusCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.veryfit.RealmeWatch5Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.redmibuds.RedmiBuds3ProCoordinator;
@@ -1293,6 +1294,7 @@ public enum DeviceType {
     T70(T70Coordinator::new),
     DM58(DM58Coordinator::new),
     REALME_BUDS_T110(RealmeBudsT110Coordinator::new),
+    REALME_WATCH_S_PRO(RealmeWatchSProCoordinator::new),
     REALME_BUDS_T100(RealmeBudsT100Coordinator::new),
     REALME_BUDS_T200(RealmeBudsT200Coordinator::new),
     REALME_BUDS_T300(RealmeBudsT300Coordinator::new),
