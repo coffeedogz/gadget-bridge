@@ -262,6 +262,13 @@ public class WithingsScanwatchDeviceSupport extends WithingsBaseDeviceSupport {
         return getScanwatchCoordinator().supportsRespiratoryScan(gbDevice);
     }
 
+    @Override
+    protected boolean supportsVasistasHealthMetrics() {
+        // Temperature, HRV and respiratory rate vasistas have only been observed on the
+        // ScanWatch 2, and that is the only coordinator that reports temperature support.
+        return getScanwatchCoordinator().supportsTemperatureMeasurement(gbDevice);
+    }
+
     /**
      * Keep notification feature tags separate from ScanWatch health tags.
      *

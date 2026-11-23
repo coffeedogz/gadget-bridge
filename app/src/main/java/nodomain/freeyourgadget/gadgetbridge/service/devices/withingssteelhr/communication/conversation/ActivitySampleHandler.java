@@ -29,10 +29,12 @@ import nodomain.freeyourgadget.gadgetbridge.devices.AbstractSampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.devices.GenericRespiratoryRateSampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.devices.GenericSpo2SampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.devices.GenericTemperatureSampleProvider;
+import nodomain.freeyourgadget.gadgetbridge.devices.GenericHrvValueSampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.entities.AbstractWithingsActivitySample;
 import nodomain.freeyourgadget.gadgetbridge.entities.GenericRespiratoryRateSample;
 import nodomain.freeyourgadget.gadgetbridge.entities.GenericSpo2Sample;
 import nodomain.freeyourgadget.gadgetbridge.entities.GenericTemperatureSample;
+import nodomain.freeyourgadget.gadgetbridge.entities.GenericHrvValueSample;
 import nodomain.freeyourgadget.gadgetbridge.entities.WithingsBreathingDisturbanceSample;
 import nodomain.freeyourgadget.gadgetbridge.model.ActivityKind;
 import nodomain.freeyourgadget.gadgetbridge.model.TemperatureSample;
@@ -70,6 +72,7 @@ public class ActivitySampleHandler extends AbstractResponseHandler {
     private final List<long[]> respiratoryRateEntries = new ArrayList<>();
     private final List<long[]> breathingDisturbanceEntries = new ArrayList<>();
     private final List<long[]> temperatureEntries = new ArrayList<>();
+    private final List<long[]> hrvEntries = new ArrayList<>();
 
     public ActivitySampleHandler(WithingsBaseDeviceSupport support) {
         super(support);
@@ -258,9 +261,14 @@ public class ActivitySampleHandler extends AbstractResponseHandler {
             return;
         }
 
-        // HRV has no generic storage table yet, and adding one means a schema change plus a
-        // database version bump. Log the decoded values first so the layout can be confirmed
-        // against real hardware before any migration is proposed.
+        // The generic HRV sample table stores a single value, and the convention across this
+        // codebase (Huami, Ultrahuman) is RMSSD, the short-term measure wearables use for
+        // recovery. SDNN is logged alongside so the other half of the record is not lost sight
+        // of; storing it too would be a schema change and belongs in its own change.
+        hrvEntries.add(new long[]{
+                activityEntry.getTimestamp() * 1000L,
+                vasistasHrv.getRmssd()
+        });
         logger.info("Collected Withings HRV vasistas sample: ts={} bpm={} sdnn={} rmssd={} unknown={}",
                 activityEntry.getTimestamp(), vasistasHrv.getHeartRate(),
                 vasistasHrv.getSdnn(), vasistasHrv.getRmssd(), vasistasHrv.getUnknownTrailingByte());
@@ -436,6 +444,21 @@ public class ActivitySampleHandler extends AbstractResponseHandler {
                 }
                 temperatureProvider.addSamples(temperatureSamples);
                 logger.info("Stored {} Withings temperature sample(s)", temperatureSamples.size());
+            }
+
+            if (!hrvEntries.isEmpty()) {
+                final GenericHrvValueSampleProvider hrvProvider = new GenericHrvValueSampleProvider(device, dbHandler.getDaoSession());
+                final List<GenericHrvValueSample> hrvSamples = new ArrayList<>(hrvEntries.size());
+                for (final long[] entry : hrvEntries) {
+                    final GenericHrvValueSample sample = new GenericHrvValueSample();
+                    sample.setTimestamp(entry[0]);
+                    sample.setDeviceId(deviceId);
+                    sample.setUserId(userId);
+                    sample.setValue((int) entry[1]);
+                    hrvSamples.add(sample);
+                }
+                hrvProvider.addSamples(hrvSamples);
+                logger.info("Stored {} Withings HRV sample(s)", hrvSamples.size());
             }
 
             if (!breathingDisturbanceEntries.isEmpty()) {

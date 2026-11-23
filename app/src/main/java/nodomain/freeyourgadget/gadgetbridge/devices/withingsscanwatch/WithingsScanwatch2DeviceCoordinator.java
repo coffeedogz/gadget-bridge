@@ -16,9 +16,20 @@
     along with this program.  If not, see <https://www.gnu.org/licenses/>. */
 package nodomain.freeyourgadget.gadgetbridge.devices.withingsscanwatch;
 
+import androidx.annotation.NonNull;
+
 import java.util.regex.Pattern;
 
 import nodomain.freeyourgadget.gadgetbridge.R;
+import nodomain.freeyourgadget.gadgetbridge.devices.ComputedHrvSummarySampleProvider;
+import nodomain.freeyourgadget.gadgetbridge.devices.GenericHrvValueSampleProvider;
+import nodomain.freeyourgadget.gadgetbridge.devices.GenericTemperatureSampleProvider;
+import nodomain.freeyourgadget.gadgetbridge.devices.TimeSampleProvider;
+import nodomain.freeyourgadget.gadgetbridge.entities.DaoSession;
+import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
+import nodomain.freeyourgadget.gadgetbridge.model.HrvSummarySample;
+import nodomain.freeyourgadget.gadgetbridge.model.HrvValueSample;
+import nodomain.freeyourgadget.gadgetbridge.model.TemperatureSample;
 
 /**
  * ScanWatch 2 and ScanWatch Nova.
@@ -28,11 +39,11 @@ import nodomain.freeyourgadget.gadgetbridge.R;
  * describes as having the same sensors and features. What the trailing suffix means is unknown.
  *
  * <p>Compared with the first generation, the ScanWatch 2 adds 24/7 skin temperature, overnight HRV,
- * respiratory rate and on-watch cycle tracking. Temperature, HRV and cycle tracking are not
- * synchronised yet. Respiratory rate samples are already parsed and stored whenever a Withings
- * watch sends them, but {@link #supportsRespiratoryRate} stays false, as on the first generation,
- * until a ScanWatch 2 log shows real values. So the supported features are the same as the
- * first-generation ScanWatch for now.
+ * respiratory rate and on-watch cycle tracking. Temperature, HRV and respiratory rate are
+ * synchronised, but cycle tracking is not.
+ *
+ * <p>Temperature is exposed as a body-temperature wrist reading and HRV as a single-value sample
+ * carrying RMSSD, which is the convention the generic HRV table follows elsewhere in this codebase.
  */
 public class WithingsScanwatch2DeviceCoordinator extends WithingsScanwatchDeviceCoordinator {
     @Override
@@ -43,5 +54,44 @@ public class WithingsScanwatch2DeviceCoordinator extends WithingsScanwatchDevice
     @Override
     public int getDeviceNameResource() {
         return R.string.devicetype_withings_scanwatch_2;
+    }
+
+    @Override
+    public boolean supportsRespiratoryRate(@NonNull final GBDevice device) {
+        return true;
+    }
+
+    @Override
+    public boolean supportsTemperatureMeasurement(@NonNull final GBDevice device) {
+        return true;
+    }
+
+    @Override
+    public boolean supportsHrvMeasurement(@NonNull final GBDevice device) {
+        return true;
+    }
+
+    @Override
+    public TimeSampleProvider<? extends TemperatureSample> getTemperatureSampleProvider(
+            @NonNull final GBDevice device, @NonNull final DaoSession session) {
+        return new GenericTemperatureSampleProvider(device, session,
+                TemperatureSample.TYPE_BODY, TemperatureSample.LOCATION_WRIST);
+    }
+
+    @Override
+    public TimeSampleProvider<? extends HrvValueSample> getHrvValueSampleProvider(
+            @NonNull final GBDevice device, @NonNull final DaoSession session) {
+        return new GenericHrvValueSampleProvider(device, session);
+    }
+
+    /**
+     * The watch sends raw HRV values only. The HRV widget and the HRV status chart read summary
+     * samples, so the summaries are computed from the values, the same way Huami, Huawei and
+     * Ultrahuman do it.
+     */
+    @Override
+    public TimeSampleProvider<? extends HrvSummarySample> getHrvSummarySampleProvider(
+            @NonNull final GBDevice device, @NonNull final DaoSession session) {
+        return new ComputedHrvSummarySampleProvider(getHrvValueSampleProvider(device, session), device, session);
     }
 }

@@ -448,15 +448,16 @@ public abstract class WithingsBaseDeviceSupport extends AbstractBTLESingleDevice
                 message.addDataStructure(new VasistasType(VasistasType.TYPE_SPO2));
                 addSimpleConversationToQueue(message, activitySampleHandler);
 
-                message = new WithingsMessage(WithingsMessageType.GET_ACTIVITY_SAMPLES, ExpectedResponse.EOT);
-                message.addDataStructure(new GetActivitySamples(c.getTimeInMillis() / 1000, (short) 0));
-                message.addDataStructure(new VasistasType(VasistasType.TYPE_RESPIRATORY_RATE));
-                addSimpleConversationToQueue(message, activitySampleHandler);
-
-                // Temperature and HRV are documented ScanWatch 2 features but their vasistas
-                // types are not confirmed to exist on every Withings device, so this stays
-                // behind an overridable hook. Unsupported devices answer with an empty EOT.
+                // Temperature, HRV and respiratory rate are documented ScanWatch 2 features, and
+                // only that model has been shown to answer these three vasistas types. Devices
+                // without them are expected to answer with an empty reply rather than an error,
+                // but that is untested, so the requests stay behind an overridable hook.
                 if (supportsVasistasHealthMetrics()) {
+                    message = new WithingsMessage(WithingsMessageType.GET_ACTIVITY_SAMPLES, ExpectedResponse.EOT);
+                    message.addDataStructure(new GetActivitySamples(c.getTimeInMillis() / 1000, (short) 0));
+                    message.addDataStructure(new VasistasType(VasistasType.TYPE_RESPIRATORY_RATE));
+                    addSimpleConversationToQueue(message, activitySampleHandler);
+
                     message = new WithingsMessage(WithingsMessageType.GET_ACTIVITY_SAMPLES, ExpectedResponse.EOT);
                     message.addDataStructure(new GetActivitySamples(c.getTimeInMillis() / 1000, (short) 0));
                     message.addDataStructure(new VasistasType(VasistasType.TYPE_TEMPERATURE));
@@ -1481,11 +1482,13 @@ public abstract class WithingsBaseDeviceSupport extends AbstractBTLESingleDevice
     protected boolean supportsVasistasType4() { return true; }
 
     /**
-     * Whether the device answers the vasistas body-temperature (10) and heart-rate-variability
-     * (11) streams. Both are documented ScanWatch 2 features; older models are expected to
-     * answer with an empty reply rather than an error, but that is untested, hence the hook.
+     * Whether the device answers the vasistas body-temperature (10), heart-rate-variability (11)
+     * and respiratory-rate (12) streams. These are documented ScanWatch 2 features and only that
+     * model has been shown to answer them, so this defaults to false and subclasses opt in.
      */
-    protected boolean supportsVasistasHealthMetrics() { return true; }
+    protected boolean supportsVasistasHealthMetrics() {
+        return false;
+    }
 
     protected boolean supportsSleepBreathingSync() {
         return false;
