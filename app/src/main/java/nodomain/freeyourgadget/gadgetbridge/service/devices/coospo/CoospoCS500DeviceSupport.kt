@@ -135,6 +135,11 @@ class CoospoCS500DeviceSupport : AbstractBTLESingleDeviceSupport(LOG) {
         addSupportedProfile(batteryInfoProfile)
     }
 
+    override fun dispose() {
+        super.dispose()
+        cancelTimers()
+    }
+
     override fun initializeDevice(builder: TransactionBuilder): TransactionBuilder {
         // A previous connection may have died mid-transfer. Without this reset the state machine
         // would stay in RECEIVING_CHUNKS / AWAITING_* and every further requestFile() was ignored.
