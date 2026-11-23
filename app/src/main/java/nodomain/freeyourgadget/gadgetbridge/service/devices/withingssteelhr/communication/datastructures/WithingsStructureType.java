@@ -69,6 +69,10 @@ public class WithingsStructureType {
     public static final short STORED_SIGNAL_META_EXTEND = 326;
     public static final short VASISTAS_SPO2 = (short) 0x0995;
     public static final short VASISTAS_AHI = (short) 0x09A0;
+    /** Body temperature vasistas (2502). Only sent in response to vasistas type 10. */
+    public static final short VASISTAS_TEMPERATURE = (short) 0x09C6;
+    /** Heart-rate-variability vasistas (2520). Only sent in response to vasistas type 11. */
+    public static final short VASISTAS_HRV = (short) 0x09D8;
     public static final short VASISTAS_RESPIRATORY_RATE = (short) 0x09D9;
     public static final short WORKOUT_TYPE = 2409;
     public static final short LIVE_WORKOUT_START = 2418;

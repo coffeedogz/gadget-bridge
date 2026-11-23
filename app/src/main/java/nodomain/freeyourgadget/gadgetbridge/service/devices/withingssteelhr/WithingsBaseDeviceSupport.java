@@ -448,6 +448,26 @@ public abstract class WithingsBaseDeviceSupport extends AbstractBTLESingleDevice
                 message.addDataStructure(new VasistasType(VasistasType.TYPE_SPO2));
                 addSimpleConversationToQueue(message, activitySampleHandler);
 
+                message = new WithingsMessage(WithingsMessageType.GET_ACTIVITY_SAMPLES, ExpectedResponse.EOT);
+                message.addDataStructure(new GetActivitySamples(c.getTimeInMillis() / 1000, (short) 0));
+                message.addDataStructure(new VasistasType(VasistasType.TYPE_RESPIRATORY_RATE));
+                addSimpleConversationToQueue(message, activitySampleHandler);
+
+                // Temperature and HRV are documented ScanWatch 2 features but their vasistas
+                // types are not confirmed to exist on every Withings device, so this stays
+                // behind an overridable hook. Unsupported devices answer with an empty EOT.
+                if (supportsVasistasHealthMetrics()) {
+                    message = new WithingsMessage(WithingsMessageType.GET_ACTIVITY_SAMPLES, ExpectedResponse.EOT);
+                    message.addDataStructure(new GetActivitySamples(c.getTimeInMillis() / 1000, (short) 0));
+                    message.addDataStructure(new VasistasType(VasistasType.TYPE_TEMPERATURE));
+                    addSimpleConversationToQueue(message, activitySampleHandler);
+
+                    message = new WithingsMessage(WithingsMessageType.GET_ACTIVITY_SAMPLES, ExpectedResponse.EOT);
+                    message.addDataStructure(new GetActivitySamples(c.getTimeInMillis() / 1000, (short) 0));
+                    message.addDataStructure(new VasistasType(VasistasType.TYPE_HRV));
+                    addSimpleConversationToQueue(message, activitySampleHandler);
+                }
+
                 // Mimic GET_MOVEMENT_SAMPLES with TypeVersion 3
                 message = new WithingsMessage(WithingsMessageType.GET_MOVEMENT_SAMPLES, ExpectedResponse.EOT);
                 message.addDataStructure(new GetActivitySamples(c.getTimeInMillis() / 1000, (short) 0));
@@ -1459,6 +1479,13 @@ public abstract class WithingsBaseDeviceSupport extends AbstractBTLESingleDevice
     }
 
     protected boolean supportsVasistasType4() { return true; }
+
+    /**
+     * Whether the device answers the vasistas body-temperature (10) and heart-rate-variability
+     * (11) streams. Both are documented ScanWatch 2 features; older models are expected to
+     * answer with an empty reply rather than an error, but that is untested, hence the hook.
+     */
+    protected boolean supportsVasistasHealthMetrics() { return true; }
 
     protected boolean supportsSleepBreathingSync() {
         return false;

@@ -28,11 +28,14 @@ import nodomain.freeyourgadget.gadgetbridge.database.DBHelper;
 import nodomain.freeyourgadget.gadgetbridge.devices.AbstractSampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.devices.GenericRespiratoryRateSampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.devices.GenericSpo2SampleProvider;
+import nodomain.freeyourgadget.gadgetbridge.devices.GenericTemperatureSampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.entities.AbstractWithingsActivitySample;
 import nodomain.freeyourgadget.gadgetbridge.entities.GenericRespiratoryRateSample;
 import nodomain.freeyourgadget.gadgetbridge.entities.GenericSpo2Sample;
+import nodomain.freeyourgadget.gadgetbridge.entities.GenericTemperatureSample;
 import nodomain.freeyourgadget.gadgetbridge.entities.WithingsBreathingDisturbanceSample;
 import nodomain.freeyourgadget.gadgetbridge.model.ActivityKind;
+import nodomain.freeyourgadget.gadgetbridge.model.TemperatureSample;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.withingssteelhr.WithingsBaseDeviceSupport;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.withingssteelhr.activity.ActivityEntry;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.withingssteelhr.activity.WithingsActivityType;
@@ -49,6 +52,8 @@ import nodomain.freeyourgadget.gadgetbridge.service.devices.withingssteelhr.comm
 import nodomain.freeyourgadget.gadgetbridge.service.devices.withingssteelhr.communication.datastructures.VasistasSpo2;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.withingssteelhr.communication.datastructures.VasistasAhi;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.withingssteelhr.communication.datastructures.VasistasRespiratoryRate;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.withingssteelhr.communication.datastructures.VasistasTemperature;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.withingssteelhr.communication.datastructures.VasistasHrv;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.withingssteelhr.communication.datastructures.WithingsStructure;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.withingssteelhr.communication.datastructures.WithingsStructureType;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.withingssteelhr.communication.message.Message;
@@ -64,6 +69,7 @@ public class ActivitySampleHandler extends AbstractResponseHandler {
     private final List<long[]> spo2Entries = new ArrayList<>();
     private final List<long[]> respiratoryRateEntries = new ArrayList<>();
     private final List<long[]> breathingDisturbanceEntries = new ArrayList<>();
+    private final List<long[]> temperatureEntries = new ArrayList<>();
 
     public ActivitySampleHandler(WithingsBaseDeviceSupport support) {
         super(support);
@@ -126,6 +132,12 @@ public class ActivitySampleHandler extends AbstractResponseHandler {
                     break;
                 case WithingsStructureType.VASISTAS_RESPIRATORY_RATE:
                     handleRespiratoryRate(data);
+                    break;
+                case WithingsStructureType.VASISTAS_TEMPERATURE:
+                    handleTemperature(data);
+                    break;
+                case WithingsStructureType.VASISTAS_HRV:
+                    handleHrv(data);
                     break;
                 default:
                     logUnhandledActivityData(data);
@@ -207,6 +219,51 @@ public class ActivitySampleHandler extends AbstractResponseHandler {
         respiratoryRateEntries.add(new long[]{timestampMs, rate});
         logger.info("Collected Withings respiratory rate vasistas sample: ts={} rate={}",
                 timestampMs, rate);
+    }
+
+    private void handleTemperature(final WithingsStructure data) {
+        if (activityEntry == null) {
+            logger.info("Received Withings temperature vasistas without timestamp context: {}", GB.hexdump(data.getRawData()));
+            return;
+        }
+
+        final VasistasTemperature vasistasTemperature = (VasistasTemperature) data;
+        if (!vasistasTemperature.isValid()) {
+            logger.info("Skipping Withings temperature vasistas: ts={} attribute={} celsius={}",
+                    activityEntry.getTimestamp(),
+                    vasistasTemperature.getAttribute(),
+                    vasistasTemperature.getCelsius());
+            return;
+        }
+
+        temperatureEntries.add(new long[]{
+                activityEntry.getTimestamp() * 1000L,
+                Math.round(vasistasTemperature.getCelsius() * 100f)
+        });
+        logger.info("Collected Withings temperature vasistas sample: ts={} celsius={}",
+                activityEntry.getTimestamp(), vasistasTemperature.getCelsius());
+    }
+
+    private void handleHrv(final WithingsStructure data) {
+        if (activityEntry == null) {
+            logger.info("Received Withings HRV vasistas without timestamp context: {}", GB.hexdump(data.getRawData()));
+            return;
+        }
+
+        final VasistasHrv vasistasHrv = (VasistasHrv) data;
+        if (!vasistasHrv.isValid()) {
+            logger.info("Skipping Withings HRV vasistas: ts={} bpm={} sdnn={} rmssd={}",
+                    activityEntry.getTimestamp(), vasistasHrv.getHeartRate(),
+                    vasistasHrv.getSdnn(), vasistasHrv.getRmssd());
+            return;
+        }
+
+        // HRV has no generic storage table yet, and adding one means a schema change plus a
+        // database version bump. Log the decoded values first so the layout can be confirmed
+        // against real hardware before any migration is proposed.
+        logger.info("Collected Withings HRV vasistas sample: ts={} bpm={} sdnn={} rmssd={} unknown={}",
+                activityEntry.getTimestamp(), vasistasHrv.getHeartRate(),
+                vasistasHrv.getSdnn(), vasistasHrv.getRmssd(), vasistasHrv.getUnknownTrailingByte());
     }
 
     private void handleAhi(final WithingsStructure data) {
@@ -361,6 +418,24 @@ public class ActivitySampleHandler extends AbstractResponseHandler {
                 }
                 rrProvider.addSamples(rrSamples);
                 logger.info("Stored {} Withings respiratory rate sample(s)", rrSamples.size());
+            }
+
+            if (!temperatureEntries.isEmpty()) {
+                final GenericTemperatureSampleProvider temperatureProvider = new GenericTemperatureSampleProvider(
+                        device, dbHandler.getDaoSession(), TemperatureSample.TYPE_BODY, TemperatureSample.LOCATION_WRIST);
+                final List<GenericTemperatureSample> temperatureSamples = new ArrayList<>(temperatureEntries.size());
+                for (final long[] entry : temperatureEntries) {
+                    final GenericTemperatureSample sample = new GenericTemperatureSample();
+                    sample.setTimestamp(entry[0]);
+                    sample.setDeviceId(deviceId);
+                    sample.setUserId(userId);
+                    sample.setTemperature(entry[1] / 100f);
+                    sample.setTemperatureType(TemperatureSample.TYPE_BODY);
+                    sample.setTemperatureLocation(TemperatureSample.LOCATION_WRIST);
+                    temperatureSamples.add(sample);
+                }
+                temperatureProvider.addSamples(temperatureSamples);
+                logger.info("Stored {} Withings temperature sample(s)", temperatureSamples.size());
             }
 
             if (!breathingDisturbanceEntries.isEmpty()) {

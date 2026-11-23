@@ -128,6 +128,12 @@ public class DataStructureFactory {
                 case WithingsStructureType.VASISTAS_AHI:
                     structure = new VasistasAhi();
                     break;
+                case WithingsStructureType.VASISTAS_TEMPERATURE:
+                    structure = new VasistasTemperature();
+                    break;
+                case WithingsStructureType.VASISTAS_HRV:
+                    structure = new VasistasHrv();
+                    break;
                 case WithingsStructureType.VASISTAS_RESPIRATORY_RATE:
                     structure = new VasistasRespiratoryRate();
                     break;

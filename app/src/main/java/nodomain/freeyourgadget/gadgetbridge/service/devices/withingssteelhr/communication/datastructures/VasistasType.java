@@ -21,6 +21,10 @@ import java.nio.ByteBuffer;
 public class VasistasType extends WithingsStructure {
     public static final int TYPE_SPO2 = 8;
     public static final int TYPE_AHI = 9;
+    /** Body temperature. Documented only by an independent ScanWatch 2 implementation. */
+    public static final int TYPE_TEMPERATURE = 10;
+    /** Heart rate variability, overnight. Same caveat as {@link #TYPE_TEMPERATURE}. */
+    public static final int TYPE_HRV = 11;
     public static final int TYPE_RESPIRATORY_RATE = 12;
 
     private int value;
