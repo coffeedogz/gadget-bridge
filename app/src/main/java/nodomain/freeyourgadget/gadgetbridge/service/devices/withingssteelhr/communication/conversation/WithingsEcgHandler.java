@@ -63,7 +63,10 @@ public class WithingsEcgHandler implements ResponseHandler {
     public static final int ECG_SAMPLE_RATE_HZ = 300;
 
     private static final int MAX_DISCOVERY_PAGES = 10;
-    private static final int MAX_SPO2_FALLBACK_RETRIES = 3;
+    // Delete attempts for one record before it is left on the watch. A missing key and a delete
+    // the watch refuses are the same failure from here. Each attempt costs a full waveform fetch,
+    // so this is also the cap on time spent on a record the watch will not drop.
+    private static final int MAX_ECG_DELETE_RETRIES = 2;
 
     private final WithingsBaseDeviceSupport support;
     private final GBDevice device;
@@ -73,7 +76,7 @@ public class WithingsEcgHandler implements ResponseHandler {
     private int discoveryPagesSeen;
     private boolean waveformFetchQueued;
     private EcgWaveformHandler activeWaveformHandler;
-    private int repeatedSpo2FallbackRetries;
+    private int ecgDeleteRetries;
     private int discoveredEcgCount;
     private int fetchedEcgCount;
     private int deletedEcgCount;
@@ -104,7 +107,7 @@ public class WithingsEcgHandler implements ResponseHandler {
         seenRecordTimestamps.clear();
         discoveryPagesSeen = 0;
         waveformFetchQueued = false;
-        repeatedSpo2FallbackRetries = 0;
+        ecgDeleteRetries = 0;
         discoveredEcgCount = 0;
         fetchedEcgCount = 0;
         deletedEcgCount = 0;
@@ -167,7 +170,7 @@ public class WithingsEcgHandler implements ResponseHandler {
         seenRecordTimestamps.clear();
         discoveryPagesSeen = 0;
         waveformFetchQueued = false;
-        repeatedSpo2FallbackRetries = 0;
+        ecgDeleteRetries = 0;
         discoveredEcgCount = 0;
         fetchedEcgCount = 0;
         deletedEcgCount = 0;
@@ -520,8 +523,18 @@ public class WithingsEcgHandler implements ResponseHandler {
             if (verifyDeletion) {
                 if (!waveform.isEmpty()) {
                     logger.warn("Withings ECG delete verification still returned waveform data for ts={} samples={}", startTimestampMs, waveform.size());
+                    ecgDeleteRetries++;
+                    if (ecgDeleteRetries >= MAX_ECG_DELETE_RETRIES) {
+                        // Give up instead of re-fetching a record the watch refuses to drop.
+                        logger.warn("Giving up on Withings ECG record ts={} after {} failed delete attempts",
+                                startTimestampMs, ecgDeleteRetries);
+                        activeWaveformHandler = null;
+                        waveformFetchQueued = false;
+                        return;
+                    }
                 } else {
                     logger.info("Withings ECG delete verification: waveform gone for ts={}", startTimestampMs);
+                    ecgDeleteRetries = 0;
                     if (countTowardsProgress) {
                         deletedEcgCount = Math.max(deletedEcgCount + 1, fetchedEcgCount);
                         updateEcgProgress(
@@ -558,7 +571,6 @@ public class WithingsEcgHandler implements ResponseHandler {
             }
 
             if (deleteKey != null && waveformStored) {
-                repeatedSpo2FallbackRetries = 0;
                 support.queueDeleteStoredMeasureSignal(
                         deleteKey.getSignalType(),
                         deleteKey.getSignalFlags(),
@@ -583,17 +595,17 @@ public class WithingsEcgHandler implements ResponseHandler {
                     startTimestampMs,
                     deleteKeyExtendedRaw == null ? "none" : GB.hexdump(deleteKeyExtendedRaw),
                     describeStructures(structures));
-            if (foundViaSpO2Loop) {
-                repeatedSpo2FallbackRetries++;
-                if (repeatedSpo2FallbackRetries > MAX_SPO2_FALLBACK_RETRIES) {
-                    logger.warn("Stopping repeated ECG fallback for ts={} after {} missing-delete-key retries; not advancing cursor because official app behavior appears head-page based",
-                            startTimestampMs, repeatedSpo2FallbackRetries - 1);
-                } else {
-                    // Retry from cursor 0 because mixed stored-signal pages behave as a queue head,
-                    // not a pageable list. Advancing the cursor risks skipping a stubborn head page.
-                    support.queueGetStoredMeasureSignal(originatingSignalType, 0, new StoredMeasureSignalHandler(support, device, originatingSignalType));
-                }
-            } else if (discoveryPagesSeen < MAX_DISCOVERY_PAGES) {
+            ecgDeleteRetries++;
+            if (ecgDeleteRetries >= MAX_ECG_DELETE_RETRIES) {
+                // Give up instead of re-fetching the same record on every sync: without a delete
+                // key the watch never removes it, so the retry only repeats the fetch.
+                logger.warn("Giving up on Withings ECG record ts={} after {} attempts without a delete key",
+                        startTimestampMs, ecgDeleteRetries);
+            } else if (foundViaSpO2Loop) {
+                // Retry from cursor 0 because mixed stored-signal pages behave as a queue head,
+                // not a pageable list. Advancing the cursor risks skipping a stubborn head page.
+                support.queueGetStoredMeasureSignal(originatingSignalType, 0, new StoredMeasureSignalHandler(support, device, originatingSignalType));
+            } else {
                 queueStoredEcgHead();
             }
         }
