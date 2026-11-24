@@ -75,7 +75,7 @@ public class WithingsScanwatch2DeviceCoordinator extends WithingsScanwatchDevice
     public TimeSampleProvider<? extends TemperatureSample> getTemperatureSampleProvider(
             @NonNull final GBDevice device, @NonNull final DaoSession session) {
         return new GenericTemperatureSampleProvider(device, session,
-                TemperatureSample.TYPE_BODY, TemperatureSample.LOCATION_WRIST);
+                TemperatureSample.TYPE_SKIN, TemperatureSample.LOCATION_WRIST);
     }
 
     @Override

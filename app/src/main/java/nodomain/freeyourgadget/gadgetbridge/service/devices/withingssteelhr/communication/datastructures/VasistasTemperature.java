@@ -34,7 +34,7 @@ public class VasistasTemperature extends WithingsStructure {
     /** Attribute byte value marking a baseline record rather than a measurement. */
     public static final int ATTRIBUTE_BASELINE = 5;
 
-    /** Below this, in degrees Celsius, the decoded value is treated as garbage. */
+    /** This is just to catch a broken decode, not to filter out a potentially valid human temp reading. */
     private static final double MIN_VALID_CELSIUS = 10.0;
     /** Above this, in degrees Celsius, the decoded value is treated as garbage. */
     private static final double MAX_VALID_CELSIUS = 45.0;

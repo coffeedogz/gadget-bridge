@@ -71,8 +71,8 @@ public class ActivitySampleHandler extends AbstractResponseHandler {
     private final List<long[]> spo2Entries = new ArrayList<>();
     private final List<long[]> respiratoryRateEntries = new ArrayList<>();
     private final List<long[]> breathingDisturbanceEntries = new ArrayList<>();
-    private final List<long[]> temperatureEntries = new ArrayList<>();
-    private final List<long[]> hrvEntries = new ArrayList<>();
+    private final List<GenericTemperatureSample> temperatureSamples = new ArrayList<>();
+    private final List<GenericHrvValueSample> hrvSamples = new ArrayList<>();
 
     public ActivitySampleHandler(WithingsBaseDeviceSupport support) {
         super(support);
@@ -239,10 +239,12 @@ public class ActivitySampleHandler extends AbstractResponseHandler {
             return;
         }
 
-        temperatureEntries.add(new long[]{
-                activityEntry.getTimestamp() * 1000L,
-                Math.round(vasistasTemperature.getCelsius() * 100f)
-        });
+        final GenericTemperatureSample sample = new GenericTemperatureSample();
+        sample.setTimestamp(activityEntry.getTimestamp() * 1000L);
+        sample.setTemperature(vasistasTemperature.getCelsius());
+        sample.setTemperatureType(TemperatureSample.TYPE_SKIN);
+        sample.setTemperatureLocation(TemperatureSample.LOCATION_WRIST);
+        temperatureSamples.add(sample);
         logger.info("Collected Withings temperature vasistas sample: ts={} celsius={}",
                 activityEntry.getTimestamp(), vasistasTemperature.getCelsius());
     }
@@ -265,10 +267,10 @@ public class ActivitySampleHandler extends AbstractResponseHandler {
         // codebase (Huami, Ultrahuman) is RMSSD, the short-term measure wearables use for
         // recovery. SDNN is logged alongside so the other half of the record is not lost sight
         // of; storing it too would be a schema change and belongs in its own change.
-        hrvEntries.add(new long[]{
-                activityEntry.getTimestamp() * 1000L,
-                vasistasHrv.getRmssd()
-        });
+        final GenericHrvValueSample sample = new GenericHrvValueSample();
+        sample.setTimestamp(activityEntry.getTimestamp() * 1000L);
+        sample.setValue(vasistasHrv.getRmssd());
+        hrvSamples.add(sample);
         logger.info("Collected Withings HRV vasistas sample: ts={} bpm={} sdnn={} rmssd={} unknown={}",
                 activityEntry.getTimestamp(), vasistasHrv.getHeartRate(),
                 vasistasHrv.getSdnn(), vasistasHrv.getRmssd(), vasistasHrv.getUnknownTrailingByte());
@@ -428,34 +430,22 @@ public class ActivitySampleHandler extends AbstractResponseHandler {
                 logger.info("Stored {} Withings respiratory rate sample(s)", rrSamples.size());
             }
 
-            if (!temperatureEntries.isEmpty()) {
+            if (!temperatureSamples.isEmpty()) {
                 final GenericTemperatureSampleProvider temperatureProvider = new GenericTemperatureSampleProvider(
-                        device, dbHandler.getDaoSession(), TemperatureSample.TYPE_BODY, TemperatureSample.LOCATION_WRIST);
-                final List<GenericTemperatureSample> temperatureSamples = new ArrayList<>(temperatureEntries.size());
-                for (final long[] entry : temperatureEntries) {
-                    final GenericTemperatureSample sample = new GenericTemperatureSample();
-                    sample.setTimestamp(entry[0]);
+                        device, dbHandler.getDaoSession(), TemperatureSample.TYPE_SKIN, TemperatureSample.LOCATION_WRIST);
+                for (final GenericTemperatureSample sample : temperatureSamples) {
                     sample.setDeviceId(deviceId);
                     sample.setUserId(userId);
-                    sample.setTemperature(entry[1] / 100f);
-                    sample.setTemperatureType(TemperatureSample.TYPE_BODY);
-                    sample.setTemperatureLocation(TemperatureSample.LOCATION_WRIST);
-                    temperatureSamples.add(sample);
                 }
                 temperatureProvider.addSamples(temperatureSamples);
                 logger.info("Stored {} Withings temperature sample(s)", temperatureSamples.size());
             }
 
-            if (!hrvEntries.isEmpty()) {
+            if (!hrvSamples.isEmpty()) {
                 final GenericHrvValueSampleProvider hrvProvider = new GenericHrvValueSampleProvider(device, dbHandler.getDaoSession());
-                final List<GenericHrvValueSample> hrvSamples = new ArrayList<>(hrvEntries.size());
-                for (final long[] entry : hrvEntries) {
-                    final GenericHrvValueSample sample = new GenericHrvValueSample();
-                    sample.setTimestamp(entry[0]);
+                for (final GenericHrvValueSample sample : hrvSamples) {
                     sample.setDeviceId(deviceId);
                     sample.setUserId(userId);
-                    sample.setValue((int) entry[1]);
-                    hrvSamples.add(sample);
                 }
                 hrvProvider.addSamples(hrvSamples);
                 logger.info("Stored {} Withings HRV sample(s)", hrvSamples.size());
