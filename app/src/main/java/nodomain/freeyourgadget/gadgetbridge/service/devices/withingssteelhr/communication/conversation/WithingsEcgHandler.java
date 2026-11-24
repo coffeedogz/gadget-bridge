@@ -60,6 +60,10 @@ public class WithingsEcgHandler implements ResponseHandler {
     private static final int ECG_AVERAGE_HR_TYPE = 0x000b;
     private static final int ECG_RESULT_TYPE = 0x0082;
     private static final int ECG_WAVEFORM_SIGNAL_TYPE = 0x0001;
+    // Requesting an ECG record uses signal type 0x0001, but the page that carries the record
+    // returns its delete key under signal type 0x000d. Both are accepted, otherwise the record
+    // can never be deleted and is fetched again on every sync.
+    private static final int ECG_DELETE_KEY_SIGNAL_TYPE = 0x000d;
     public static final int ECG_SAMPLE_RATE_HZ = 300;
 
     private static final int MAX_DISCOVERY_PAGES = 10;
@@ -469,7 +473,8 @@ public class WithingsEcgHandler implements ResponseHandler {
                     }
                 } else if (structure instanceof StoredSignalMeta) {
                     final StoredSignalMeta signalMeta = (StoredSignalMeta) structure;
-                    if (signalMeta.getSignalType() == ECG_WAVEFORM_SIGNAL_TYPE) {
+                    if (signalMeta.getSignalType() == ECG_WAVEFORM_SIGNAL_TYPE
+                            || signalMeta.getSignalType() == ECG_DELETE_KEY_SIGNAL_TYPE) {
                         deleteKey = signalMeta;
                         logger.info("Withings ECG fetch got delete key: signalType={} signalFlags={} cursor={}",
                                 signalMeta.getSignalType(), signalMeta.getSignalFlags(), signalMeta.getCursor());
