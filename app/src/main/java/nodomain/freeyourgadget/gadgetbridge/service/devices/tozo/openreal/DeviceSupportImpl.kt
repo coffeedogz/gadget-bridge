@@ -1,5 +1,6 @@
 package nodomain.freeyourgadget.gadgetbridge.service.devices.tozo.openreal
 
+import android.os.Bundle
 import nodomain.freeyourgadget.gadgetbridge.devices.tozo.openreal.OpenRealCoordinator.Companion.ACTIVE_EQ_BANDS
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import nodomain.freeyourgadget.gadgetbridge.service.AbstractHeadphoneBLEDeviceSupport
@@ -31,23 +32,29 @@ class DeviceSupportImpl : AbstractHeadphoneBLEDeviceSupport(LOG) {
     override fun onSendConfiguration(config: String) {
         super.onSendConfiguration(config)
         when (config) {
-            ACTIVE_EQ_BANDS -> {
-                val pref = devicePrefs.getString(ACTIVE_EQ_BANDS, null) ?: return
-
-                pref.runCatching(::hexStringToByteArray)
-                    .mapCatching(EQBands::decode)
-                    .mapCatching {
-                        val builder = performInitialized("setEqBands")
-                        bleProfile.setEQBands(builder, it)
-                        builder
-                    }
-                    .mapCatching(TransactionBuilder::queueConnected)
-                    .onFailure {
-                        LOG.error("Failed to send EQ", it)
-                    }
+            ACTIVE_EQ_BANDS -> devicePrefs.getString(ACTIVE_EQ_BANDS, null)?.let {
+                sendEQBands(it)
             }
         }
     }
+
+    override fun onTestNewFunction(options: Bundle?) {
+        options?.getString(ACTIVE_EQ_BANDS)
+            ?.let { sendEQBands(it) }
+    }
+
+    private fun sendEQBands(bands: String) =
+        bands.runCatching(::hexStringToByteArray)
+            .mapCatching(EQBands::decode)
+            .mapCatching {
+                performInitialized("setEqBands").apply {
+                    bleProfile.setEQBands(this, it)
+                    queueConnected()
+                }
+            }
+            .onFailure {
+                LOG.error("Failed to send EQ", it)
+            }
 
     override fun useAutoConnect(): Boolean = true
 

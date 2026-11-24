@@ -1,9 +1,8 @@
 package nodomain.freeyourgadget.gadgetbridge.devices.tozo.openreal
 
-import android.widget.Toast
+import android.os.Bundle
 import nodomain.freeyourgadget.gadgetbridge.R
 import nodomain.freeyourgadget.gadgetbridge.devices.AbstractBLEDeviceCoordinator
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCardAction
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator.DeviceKind
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import nodomain.freeyourgadget.gadgetbridge.model.BatteryConfig
@@ -13,8 +12,7 @@ import java.util.regex.Pattern
 import nodomain.freeyourgadget.gadgetbridge.devices.cards.QuickControl
 import nodomain.freeyourgadget.gadgetbridge.devices.cards.QuickControlDialog
 import nodomain.freeyourgadget.gadgetbridge.devices.cards.QuickControlOption
-import nodomain.freeyourgadget.gadgetbridge.devices.deviceCardAction
-import nodomain.freeyourgadget.gadgetbridge.util.GB
+import nodomain.freeyourgadget.gadgetbridge.model.DeviceService
 
 class OpenRealCoordinator : AbstractBLEDeviceCoordinator() {
     override fun getDeviceNameResource():
@@ -42,19 +40,23 @@ class OpenRealCoordinator : AbstractBLEDeviceCoordinator() {
             20, 100
     ))
 
-    override fun getCustomActions():
-        List<DeviceCardAction> = listOf(activeEQAction)
-
-    private val activeEQAction = deviceCardAction {
-        id = "tozo_openreal_eq"
-        icon = { _ -> R.drawable.ic_equalizer }
-        isVisible = { device -> device.isConnected }
-        description = { device, _ -> "Equalizer: %s".format(getEQPreset(device).name) }
-        label = { device, _ -> getEQPreset(device).name }
-        onClick = { _, ctx ->
-            GB.toast(ctx, "Not implemented", Toast.LENGTH_SHORT, GB.INFO)
-        }
-    }
+    override fun getQuickControls(device: GBDevice): List<QuickControl> =
+        listOf(QuickControlDialog(
+            id = ACTIVE_EQ_BANDS,
+            icon = R.drawable.ic_equalizer,
+            title = R.string.prefs_equalizer_preset,
+            optional = false,
+            visible = { d -> d.isConnected },
+            value = { device -> getEQPreset(device).data },
+            onChange = { d, _, v -> deviceService.forDevice(d)
+                .onTestNewFunction(Bundle().apply {
+                    putString(ACTIVE_EQ_BANDS, v)
+                })
+            },
+            options = EQPreset.entries.map {
+                QuickControlOption(it.data, labelText = it.title)
+            },
+        ))
 
     private fun getEQPreset(device: GBDevice):
         EQPresetInfo = scopedPrefs.getDevicePrefs(device)
