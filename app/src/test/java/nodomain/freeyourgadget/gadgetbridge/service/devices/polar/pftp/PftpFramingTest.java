@@ -58,6 +58,20 @@ public class PftpFramingTest {
     }
 
     @Test
+    public void sessionNotificationsMatchCapture() {
+        // From a BLE capture of Polar Flow talking to a Polar Grit X2 Pro
+        assertArrayEquals(GB.hexStringToByteArray("0208"), PftpFraming.frames(
+                PftpFraming.notification(PftpConstants.H2D_INITIALIZE_SESSION, null), FRAME_SIZE).get(0));
+        assertArrayEquals(GB.hexStringToByteArray("0205"), PftpFraming.frames(
+                PftpFraming.notification(PftpConstants.H2D_KEEP_ALIVE, null), FRAME_SIZE).get(0));
+        assertArrayEquals(GB.hexStringToByteArray("0200"), PftpFraming.frames(
+                PftpFraming.notification(PftpConstants.H2D_START_SYNC, null), FRAME_SIZE).get(0));
+        final byte[] stop = PolarPftpProto.PbPFtpStopSyncParams.newBuilder().setCompleted(true).build().toByteArray();
+        assertArrayEquals(GB.hexStringToByteArray("02010801"), PftpFraming.frames(
+                PftpFraming.notification(PftpConstants.H2D_STOP_SYNC, stop), FRAME_SIZE).get(0));
+    }
+
+    @Test
     public void reassembleMultiFrameResponse() throws Exception {
         final PftpFraming.Reassembler reassembler = new PftpFraming.Reassembler();
         assertNull(reassembler.add(GB.hexStringToByteArray(

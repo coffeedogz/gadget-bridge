@@ -57,13 +57,15 @@ import nodomain.freeyourgadget.gadgetbridge.util.GB;
  * go out on {@link PftpConstants#UUID_CHARACTERISTIC_MTU} and are answered there, strictly one
  * at a time; notifications are fire-and-forget on the separate H2D/D2H characteristics.
  *
- * <p>This first version sets the time and reports firmware version and battery.
+ * <p>This first version sets the time, reports firmware version and battery, and lets a sync
+ * started on the watch finish.
  */
 public class PolarPftpDeviceSupport extends AbstractBTLESingleDeviceSupport {
     private static final Logger LOG = LoggerFactory.getLogger(PolarPftpDeviceSupport.class);
 
     private static final int REQUESTED_MTU = 517;
     private static final long RESPONSE_TIMEOUT_MILLIS = 30_000;
+    private static final long KEEP_ALIVE_MILLIS = 8_000;
 
     private interface ResponseCallback {
         /** @param message the answer, or null if the watch did not answer in time */
@@ -91,10 +93,12 @@ public class PolarPftpDeviceSupport extends AbstractBTLESingleDeviceSupport {
     @Nullable
     private Operation currentOperation;
     private boolean ready;
+    private boolean syncing;
     private final PftpFraming.Reassembler mtuReassembler = new PftpFraming.Reassembler();
     private final PftpFraming.Reassembler d2hReassembler = new PftpFraming.Reassembler();
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable responseTimeout = this::onResponseTimeout;
+    private final Runnable keepAlive = this::sendKeepAlive;
 
     public PolarPftpDeviceSupport() {
         super(LOG);
@@ -111,9 +115,11 @@ public class PolarPftpDeviceSupport extends AbstractBTLESingleDeviceSupport {
         // A support instance may outlive a connection, never carry operations into the next one
         synchronized (this) {
             handler.removeCallbacks(responseTimeout);
+            handler.removeCallbacks(keepAlive);
             operations.clear();
             currentOperation = null;
             ready = false;
+            syncing = false;
             mtuReassembler.reset();
             d2hReassembler.reset();
         }
@@ -140,12 +146,57 @@ public class PolarPftpDeviceSupport extends AbstractBTLESingleDeviceSupport {
         setTime();
         getFile("/DEVICE.BPB", this::handleDeviceInfo);
         query(PftpConstants.QUERY_GET_BATTERY_STATUS, null, this::handleBatteryStatusResult);
+        sendNotification(PftpConstants.H2D_INITIALIZE_SESSION, null);
+        handler.postDelayed(keepAlive, KEEP_ALIVE_MILLIS);
+    }
+
+    private void sendKeepAlive() {
+        synchronized (this) {
+            if (!ready) {
+                return;
+            }
+        }
+        final BluetoothGattCharacteristic characteristic = getCharacteristic(PftpConstants.UUID_CHARACTERISTIC_H2D);
+        final TransactionBuilder builder = createTransactionBuilder("pftp keep-alive");
+        for (final byte[] frame : PftpFraming.frames(
+                PftpFraming.notification(PftpConstants.H2D_KEEP_ALIVE, null), getMTU() - 3)) {
+            builder.write(characteristic, frame);
+        }
+        builder.queue();
+        handler.postDelayed(keepAlive, KEEP_ALIVE_MILLIS);
+    }
+
+    /**
+     * Answer a sync started on the watch the way Polar Flow does, so that the watch finishes it.
+     *
+     * <p>No data is read yet. The watch keeps everything until a sync acknowledges it, so nothing
+     * is lost by finishing a sync that took nothing.
+     */
+    private void synchronize() {
+        synchronized (this) {
+            if (syncing) {
+                return;
+            }
+            syncing = true;
+        }
+        query(PftpConstants.QUERY_REQUEST_SYNCHRONIZATION, null, statusLogger("REQUEST_SYNCHRONIZATION"));
+        sendNotification(PftpConstants.H2D_START_SYNC, null);
+        getFile("/SYNCERR.TXT", message -> {
+            sendNotification(PftpConstants.H2D_STOP_SYNC, PolarPftpProto.PbPFtpStopSyncParams.newBuilder()
+                    .setCompleted(true)
+                    .build()
+                    .toByteArray());
+            synchronized (this) {
+                syncing = false;
+            }
+        });
     }
 
     @Override
     public void dispose() {
         synchronized (this) {
             handler.removeCallbacks(responseTimeout);
+            handler.removeCallbacks(keepAlive);
             operations.clear();
             currentOperation = null;
             ready = false;
@@ -294,8 +345,8 @@ public class PolarPftpDeviceSupport extends AbstractBTLESingleDeviceSupport {
                 handleBatteryStatus(params);
                 return;
             case PftpConstants.D2H_SYNC_REQUIRED:
-                // Data sync is not implemented yet
                 LOG.info("Watch requests a sync: {}", GB.hexdump(params));
+                synchronize();
                 return;
             default:
                 LOG.debug("Unhandled PFTP notification {}: {}", id, GB.hexdump(params));
@@ -303,6 +354,11 @@ public class PolarPftpDeviceSupport extends AbstractBTLESingleDeviceSupport {
     }
 
     // ---- operation queue ----
+
+    private void sendNotification(final int notificationId, final byte[] params) {
+        enqueue(new Operation("notification " + notificationId, PftpConstants.UUID_CHARACTERISTIC_H2D,
+                PftpFraming.notification(notificationId, params), null));
+    }
 
     private void getFile(final String path, final ResponseCallback callback) {
         enqueue(new Operation("GET " + path, PftpConstants.UUID_CHARACTERISTIC_MTU,
