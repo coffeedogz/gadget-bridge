@@ -438,6 +438,10 @@
             android:label="@string/devicetype_generic_weight_scale"
             android:parentActivityName=".activities.ControlCenterv2" />
         <activity
+            android:name=".devices.polar.PolarRoutesActivity"
+            android:label="@string/polar_routes_title"
+            android:parentActivityName=".activities.ControlCenterv2" />
+        <activity
             android:name=".devices.thermalprinter.SendToPrinterActivity"
             android:label="@string/devicetype_generic_thermal_printer"
             android:parentActivityName=".activities.ControlCenterv2" />

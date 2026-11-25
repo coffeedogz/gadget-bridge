@@ -1,0 +1,74 @@
+syntax = "proto2";
+
+package polar;
+
+option java_package = "nodomain.freeyourgadget.gadgetbridge.proto.polar";
+option java_outer_classname = "PolarRouteProto";
+
+import "polar/types.proto";
+
+// Routes and favourites, as Polar Flow writes them to a Grit X2 Pro: a route in
+// /U/0/ROUTES/<n>/PROUTE2.BPB and the favourite that makes the watch show it in
+// /U/0/FAV/<nn>/{ID,TST}.BPB. Rebuilt from captured files, which these messages
+// re-encode byte for byte. Field names are ours.
+
+message PbRouteTimestamp {
+  optional int64 seconds = 1;
+  optional int32 nanos = 2;
+}
+
+// Longitude comes first, unlike most Polar position messages.
+message PbRoutePosition {
+  optional double longitude = 1;
+  optional double latitude = 2;
+  optional double altitude = 3;
+}
+
+message PbRouteWaypoint {
+  optional PbRoutePosition position = 1;
+  // Metres from the start; absent on the first waypoint
+  optional double distance = 2;
+  // Waypoint index * 1000; absent on the first waypoint
+  optional uint32 index = 3;
+}
+
+message PbRoute {
+  // At most 46 bytes of UTF-8
+  optional string name = 1;
+  optional double total_distance = 2;
+  optional string origin = 3;
+  optional string import_uuid = 4;
+  optional string version = 5;
+  repeated PbRouteWaypoint waypoints = 6;
+}
+
+// /U/0/ROUTES/<n>/PROUTE2.BPB
+message PbPlannedRoute {
+  optional string route_uuid = 1;
+  optional PbRoute route = 2;
+  optional string unknown_3 = 3;
+  optional PbRouteTimestamp created = 4;
+  optional PbRouteTimestamp modified = 5;
+  // Referenced by the favourite that makes the route visible
+  optional uint32 route_id = 6;
+}
+
+// /U/0/FAV/<nn>/ID.BPB
+message PbFavouriteId {
+  optional uint32 id = 1;
+  optional PbSystemDateTime created = 2;
+  optional PbSystemDateTime modified = 3;
+}
+
+message PbFavouriteContent {
+  optional uint32 kind = 1;
+  optional string unknown_4 = 4;
+  optional PbTrainingSessionTargetId target = 5;
+}
+
+// /U/0/FAV/<nn>/TST.BPB
+message PbFavouriteTarget {
+  optional PbOneLineText name = 2;
+  optional PbFavouriteContent content = 6;
+  optional uint32 unknown_7 = 7;
+}

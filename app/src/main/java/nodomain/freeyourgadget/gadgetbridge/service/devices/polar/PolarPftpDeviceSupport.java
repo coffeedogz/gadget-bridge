@@ -18,9 +18,13 @@ package nodomain.freeyourgadget.gadgetbridge.service.devices.polar;
 
 import android.bluetooth.BluetoothGatt;
 import android.bluetooth.BluetoothGattCharacteristic;
+import android.net.Uri;
+import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.google.protobuf.InvalidProtocolBufferException;
@@ -37,12 +41,12 @@ import java.util.Locale;
 import java.util.TimeZone;
 import java.util.UUID;
 
+import nodomain.freeyourgadget.gadgetbridge.proto.polar.PolarPftpProto;
+import nodomain.freeyourgadget.gadgetbridge.proto.polar.PolarTypesProto;
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventBatteryInfo;
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventVersionInfo;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.model.BatteryState;
-import nodomain.freeyourgadget.gadgetbridge.proto.polar.PolarPftpProto;
-import nodomain.freeyourgadget.gadgetbridge.proto.polar.PolarTypesProto;
 import nodomain.freeyourgadget.gadgetbridge.service.btle.AbstractBTLESingleDeviceSupport;
 import nodomain.freeyourgadget.gadgetbridge.service.btle.TransactionBuilder;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.polar.pftp.PftpConstants;
@@ -58,7 +62,7 @@ import nodomain.freeyourgadget.gadgetbridge.util.GB;
  * at a time; notifications are fire-and-forget on the separate H2D/D2H characteristics.
  *
  * <p>This first version sets the time, reports firmware version and battery, and lets a sync
- * started on the watch finish.
+ * started on the watch finish. On the Grit X2 Pro it also imports GPX routes, see {@link PolarRoutes}.
  */
 public class PolarPftpDeviceSupport extends AbstractBTLESingleDeviceSupport {
     private static final Logger LOG = LoggerFactory.getLogger(PolarPftpDeviceSupport.class);
@@ -66,10 +70,30 @@ public class PolarPftpDeviceSupport extends AbstractBTLESingleDeviceSupport {
     private static final int REQUESTED_MTU = 517;
     private static final long RESPONSE_TIMEOUT_MILLIS = 30_000;
     private static final long KEEP_ALIVE_MILLIS = 8_000;
+    /**
+     * A Grit X2 Pro may answer "system busy" (202) to everything for several seconds, then serve
+     * again: retry, waiting 1.5, 3, 6, 12 then 24 s.
+     */
+    private static final int BUSY_MAX_ATTEMPTS = 6;
+    private static final long BUSY_RETRY_MILLIS = 1_500;
+
+    static final int ERROR_TIMEOUT = 304;
+    static final int ERROR_UNIDENTIFIED_DEVICE = 200;
 
     private interface ResponseCallback {
         /** @param message the answer, or null if the watch did not answer in time */
         void onResponse(@Nullable PftpFraming.Message message);
+    }
+
+    interface PftpResponseCallback {
+        void onResponse(byte[] data);
+
+        /** @param errorCode the PFTP error of the watch's status frame, or {@link #ERROR_TIMEOUT} */
+        void onError(int errorCode);
+    }
+
+    interface PftpProgressListener {
+        void onProgress(int packetsWritten, int packetsTotal);
     }
 
     private static final class Operation {
@@ -79,6 +103,10 @@ public class PolarPftpDeviceSupport extends AbstractBTLESingleDeviceSupport {
         /** null for notifications, which the watch does not answer */
         @Nullable
         final ResponseCallback callback;
+
+        @Nullable
+        PftpProgressListener progressListener;
+        int attempts = 1;
 
         Operation(final String name, final UUID characteristic, final byte[] message,
                   @Nullable final ResponseCallback callback) {
@@ -93,7 +121,11 @@ public class PolarPftpDeviceSupport extends AbstractBTLESingleDeviceSupport {
     @Nullable
     private Operation currentOperation;
     private boolean ready;
-    private boolean syncing;
+    private long busyUntil;
+    private boolean syncModeActive;
+
+    private boolean stopSyncPending;
+    private final PolarRoutes routes = new PolarRoutes(this);
     private final PftpFraming.Reassembler mtuReassembler = new PftpFraming.Reassembler();
     private final PftpFraming.Reassembler d2hReassembler = new PftpFraming.Reassembler();
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -119,10 +151,13 @@ public class PolarPftpDeviceSupport extends AbstractBTLESingleDeviceSupport {
             operations.clear();
             currentOperation = null;
             ready = false;
-            syncing = false;
+            busyUntil = 0;
+            syncModeActive = false;
+            stopSyncPending = false;
             mtuReassembler.reset();
             d2hReassembler.reset();
         }
+        routes.onConnectionReset();
 
         builder.setDeviceState(GBDevice.State.INITIALIZING);
         builder.requestMtu(REQUESTED_MTU);
@@ -173,23 +208,59 @@ public class PolarPftpDeviceSupport extends AbstractBTLESingleDeviceSupport {
      * is lost by finishing a sync that took nothing.
      */
     private void synchronize() {
+        startSyncMode();
+        getFile("/SYNCERR.TXT", message -> stopSyncMode());
+    }
+
+    /**
+     * Enter sync mode, which is what makes the watch serve file operations.
+     *
+     * <p>Idempotent: entering it twice is a step Polar Flow is never seen to take.
+     * REQUEST_SYNCHRONIZATION comes first, then the notification, which is Polar's own order.
+     */
+    void startSyncMode() {
         synchronized (this) {
-            if (syncing) {
+            stopSyncPending = false;
+            if (syncModeActive) {
                 return;
             }
-            syncing = true;
+            syncModeActive = true;
         }
+        LOG.info("Entering sync mode: START_SYNC");
         query(PftpConstants.QUERY_REQUEST_SYNCHRONIZATION, null, statusLogger("REQUEST_SYNCHRONIZATION"));
         sendNotification(PftpConstants.H2D_START_SYNC, null);
-        getFile("/SYNCERR.TXT", message -> {
-            sendNotification(PftpConstants.H2D_STOP_SYNC, PolarPftpProto.PbPFtpStopSyncParams.newBuilder()
-                    .setCompleted(true)
-                    .build()
-                    .toByteArray());
-            synchronized (this) {
-                syncing = false;
+    }
+
+    /**
+     * Leave sync mode, which is what stops the watch showing a sync in progress.
+     *
+     * <p>Not while other requests are still queued or awaiting their answer: STOP_SYNC then goes
+     * out once they are done (see {@link #sendNextOperation}), unless someone enters sync mode
+     * first. That is what merges several quick requests into one sync on the watch.
+     */
+    void stopSyncMode() {
+        synchronized (this) {
+            if (!syncModeActive) {
+                return;
             }
-        });
+            if (currentOperation != null || !operations.isEmpty()) {
+                LOG.debug("Not leaving sync mode yet: {} request(s) still queued",
+                        operations.size() + (currentOperation != null ? 1 : 0));
+                stopSyncPending = true;
+                return;
+            }
+            stopSyncPending = false;
+            syncModeActive = false;
+        }
+        sendStopSync();
+    }
+
+    private void sendStopSync() {
+        LOG.info("Leaving sync mode: STOP_SYNC(completed=true)");
+        sendNotification(PftpConstants.H2D_STOP_SYNC, PolarPftpProto.PbPFtpStopSyncParams.newBuilder()
+                .setCompleted(true)
+                .build()
+                .toByteArray());
     }
 
     @Override
@@ -200,13 +271,28 @@ public class PolarPftpDeviceSupport extends AbstractBTLESingleDeviceSupport {
             operations.clear();
             currentOperation = null;
             ready = false;
+            syncModeActive = false;
+            stopSyncPending = false;
         }
+        routes.onConnectionReset();
         super.dispose();
     }
 
     @Override
     public void onSetTime() {
         setTime();
+    }
+
+    @Override
+    public void onInstallApp(final Uri uri, @NonNull final Bundle options) {
+        routes.onInstallApp(uri, options);
+    }
+
+    @Override
+    public void onSendConfiguration(final String config) {
+        if (!routes.onSendConfiguration(config)) {
+            super.onSendConfiguration(config);
+        }
     }
 
     private void setTime() {
@@ -365,6 +451,44 @@ public class PolarPftpDeviceSupport extends AbstractBTLESingleDeviceSupport {
                 PftpFraming.request(PolarPftpProto.PbPFtpOperation.Command.GET, path, null), callback));
     }
 
+    void pftpGet(final String path, final PftpResponseCallback callback) {
+        getFile(path, pftpAnswer("GET " + path, callback));
+    }
+
+    void pftpPut(final String path, final byte[] data, final PftpResponseCallback callback,
+                 @Nullable final PftpProgressListener progressListener) {
+        final Operation operation = new Operation("PUT " + path, PftpConstants.UUID_CHARACTERISTIC_MTU,
+                PftpFraming.request(PolarPftpProto.PbPFtpOperation.Command.PUT, path, data),
+                pftpAnswer("PUT " + path, callback));
+        operation.progressListener = progressListener;
+        enqueue(operation);
+    }
+
+    private static ResponseCallback pftpAnswer(final String name, final PftpResponseCallback callback) {
+        return message -> {
+            if (message == null) {
+                LOG.warn("PFTP {}: no answer", name);
+                callback.onError(ERROR_TIMEOUT);
+            } else if (message.isStatus() && message.error != PftpConstants.ERROR_OPERATION_SUCCEEDED) {
+                callback.onError(message.error);
+            } else {
+                callback.onResponse(message.payload != null ? message.payload : new byte[0]);
+            }
+        };
+    }
+
+    static String errorName(final int errorCode) {
+        switch (errorCode) {
+            case PftpConstants.ERROR_OPERATION_SUCCEEDED: return "OK";
+            case PftpConstants.ERROR_NO_SUCH_FILE_OR_DIRECTORY: return "NO_SUCH_FILE_OR_DIRECTORY(103)";
+            case PftpConstants.ERROR_DIRECTORY_EXISTS: return "DIRECTORY_EXISTS(104)";
+            case ERROR_UNIDENTIFIED_DEVICE: return "UNIDENTIFIED_DEVICE_ERROR(200)";
+            case PftpConstants.ERROR_SYSTEM_BUSY: return "SYSTEM_BUSY(202) — no live sync session?";
+            case ERROR_TIMEOUT: return "TIMEOUT(304, ours)";
+            default: return "error " + errorCode;
+        }
+    }
+
     private void query(final int queryId, @Nullable final byte[] params, final ResponseCallback callback) {
         enqueue(new Operation("query " + queryId, PftpConstants.UUID_CHARACTERISTIC_MTU,
                 PftpFraming.query(queryId, params), callback));
@@ -403,23 +527,43 @@ public class PolarPftpDeviceSupport extends AbstractBTLESingleDeviceSupport {
     private void sendNextOperation() {
         final Operation operation;
         synchronized (this) {
-            if (!ready || currentOperation != null || operations.isEmpty()) {
+            if (!ready || currentOperation != null || SystemClock.uptimeMillis() < busyUntil) {
                 return;
             }
-            operation = operations.poll();
-            if (operation.callback != null) {
+            if (operations.isEmpty()) {
+                if (stopSyncPending && syncModeActive) {
+                    stopSyncPending = false;
+                    syncModeActive = false;
+                    operation = null;
+                } else {
+                    return;
+                }
+            } else {
+                operation = operations.poll();
+            }
+            if (operation != null && operation.callback != null) {
                 currentOperation = operation;
                 mtuReassembler.reset();
                 handler.postDelayed(responseTimeout, RESPONSE_TIMEOUT_MILLIS);
             }
+        }
+        if (operation == null) {
+            sendStopSync();
+            return;
         }
 
         final List<byte[]> frames = PftpFraming.frames(operation.message, getMTU() - 3);
         LOG.debug("Sending PFTP {} in {} frame(s)", operation.name, frames.size());
         final BluetoothGattCharacteristic characteristic = getCharacteristic(operation.characteristic);
         final TransactionBuilder builder = createTransactionBuilder("pftp " + operation.name);
-        for (final byte[] frame : frames) {
-            builder.write(characteristic, frame);
+        for (int i = 0; i < frames.size(); i++) {
+            builder.write(characteristic, frames.get(i));
+            final PftpProgressListener progressListener = operation.progressListener;
+            if (progressListener != null && i < frames.size() - 1) {
+                final int written = i + 1;
+                final int total = frames.size();
+                builder.run(() -> progressListener.onProgress(written, total));
+            }
         }
         builder.queue();
 
@@ -438,6 +582,16 @@ public class PolarPftpDeviceSupport extends AbstractBTLESingleDeviceSupport {
             }
             currentOperation = null;
             handler.removeCallbacks(responseTimeout);
+            if (message != null && message.isStatus() && message.error == PftpConstants.ERROR_SYSTEM_BUSY
+                    && operation.attempts < BUSY_MAX_ATTEMPTS) {
+                final long wait = BUSY_RETRY_MILLIS << (operation.attempts - 1);
+                LOG.info("PFTP {}: watch busy, retrying in {} ms", operation.name, wait);
+                operation.attempts++;
+                operations.addFirst(operation);
+                busyUntil = SystemClock.uptimeMillis() + wait;
+                handler.postDelayed(this::sendNextOperation, wait);
+                return;
+            }
         }
         try {
             operation.callback.onResponse(message);

@@ -16,9 +16,17 @@
     along with this program.  If not, see <https://www.gnu.org/licenses/>. */
 package nodomain.freeyourgadget.gadgetbridge.devices.polar;
 
+import android.content.Context;
+import android.net.Uri;
+import android.os.Bundle;
+
+import java.util.Collections;
+import java.util.List;
 import java.util.regex.Pattern;
 
 import nodomain.freeyourgadget.gadgetbridge.R;
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCardAction;
+import nodomain.freeyourgadget.gadgetbridge.devices.InstallHandler;
 
 /**
  * Polar Grit X2 Pro watch.
@@ -32,5 +40,24 @@ public class PolarGritX2ProCoordinator extends AbstractPolarPftpCoordinator {
     @Override
     public int getDeviceNameResource() {
         return R.string.devicetype_polar_grit_x2_pro;
+    }
+
+    // ---- routes ----
+
+    @Override
+    public InstallHandler findInstallHandler(final Uri uri, final Bundle options,
+                                            final Context context) {
+        final PolarGpxRouteInstallHandler handler = new PolarGpxRouteInstallHandler(uri, context);
+        return handler.isValid() ? handler : null;
+    }
+
+    @Override
+    public List<DeviceCardAction> getCustomActions() {
+        return Collections.singletonList(manageRoutesAction());
+    }
+
+    private DeviceCardAction manageRoutesAction() {
+        return DeviceCardAction.forActivity(R.drawable.ic_map,
+                R.string.polar_routes_title, PolarRoutesActivity.class);
     }
 }

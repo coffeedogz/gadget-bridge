@@ -42,3 +42,12 @@ message PbVersion {
   optional uint32 patch = 3;
   optional string specifier = 4;
 }
+
+message PbOneLineText {
+  optional string text = 1;
+}
+
+message PbTrainingSessionTargetId {
+  optional uint64 value = 1;
+  optional PbSystemDateTime last_modified = 2;
+}
