@@ -17,6 +17,7 @@
 package nodomain.freeyourgadget.gadgetbridge.service.devices.polar;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -49,6 +50,21 @@ public class PolarAlarmsTest {
         assertEquals("06:45", alarms.get(0).time);
         assertEquals(Arrays.asList(0, 4), alarms.get(1).repeat);
         assertNull(PolarAlarms.parseEvent("{\"something_else\":{}}"));
+    }
+
+    @Test
+    public void malformedEventIsStillRead() {
+        // As a Grit X2 Pro sends it: an empty repeat list written as a bare "[", and the
+        // repeats array left unclosed
+        final List<PolarAlarms.WatchAlarm> alarms = PolarAlarms.parseEvent(
+                "{\"service\":\"ALARM.API\",\"priority\":1,\"alarms_changed\":{\"ids\":[0,1,2],\"on\":[1,0,1],"
+                        + "\"times\":[\"6:30\",\"7:15\",\"12:00\"],\"repeats\":[[0,1,2,3,4],[,[5,6]}}");
+
+        assertEquals(3, alarms.size());
+        assertEquals("7:15", alarms.get(1).time);
+        assertFalse(alarms.get(1).on);
+        assertEquals(Collections.emptyList(), alarms.get(1).repeat);
+        assertEquals(Arrays.asList(5, 6), alarms.get(2).repeat);
     }
 
     @Test

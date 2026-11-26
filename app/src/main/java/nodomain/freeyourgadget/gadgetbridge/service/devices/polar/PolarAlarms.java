@@ -19,14 +19,11 @@ package nodomain.freeyourgadget.gadgetbridge.service.devices.polar;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.google.gson.JsonArray;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import nodomain.freeyourgadget.gadgetbridge.model.Alarm;
 
@@ -66,30 +63,109 @@ final class PolarAlarms {
         return PATH + "?cmd=subscribe&event=" + EVENT + "&details=[ids,on,times,repeats]&resend=1";
     }
 
-    /** The watch's alarms from a REST event, or null if the event is about something else. */
+    private static final Pattern IDS = Pattern.compile("\"ids\"\\s*:\\s*\\[([^]]*)]");
+    private static final Pattern ON = Pattern.compile("\"on\"\\s*:\\s*\\[([^]]*)]");
+    private static final Pattern TIMES = Pattern.compile("\"times\"\\s*:\\s*\\[([^]]*)]");
+    private static final Pattern TIME = Pattern.compile("\"(\\d{1,2}:\\d{2})\"");
+    private static final Pattern REPEATS = Pattern.compile("\"repeats\"\\s*:\\s*\\[(.*)");
+
+    /**
+     * The watch's alarms from a REST event, or null if the event is about something else.
+     *
+     * <p>Read with patterns rather than a JSON parser, because the watch does not always send
+     * valid JSON. A Grit X2 Pro sends empty repeat lists as {@code []} or as a bare {@code [},
+     * and the closing bracket of the repeats array is sometimes missing; a strict parser then
+     * rejects the whole event.
+     */
     @Nullable
     static List<WatchAlarm> parseEvent(final String json) {
-        final JsonObject event = JsonParser.parseString(json).getAsJsonObject();
-        if (!event.has(EVENT)) {
+        if (!json.contains("\"" + EVENT + "\"")) {
             return null;
         }
-        final JsonObject alarms = event.getAsJsonObject(EVENT);
-        final JsonArray ids = alarms.getAsJsonArray("ids");
-        final JsonArray on = alarms.getAsJsonArray("on");
-        final JsonArray times = alarms.getAsJsonArray("times");
-        final JsonArray repeats = alarms.getAsJsonArray("repeats");
+        final List<String> ids = values(IDS, json);
+        final List<String> on = values(ON, json);
+        final List<String> times = new ArrayList<>();
+        final Matcher timesArray = TIMES.matcher(json);
+        if (timesArray.find()) {
+            final Matcher time = TIME.matcher(timesArray.group(1));
+            while (time.find()) {
+                times.add(time.group(1));
+            }
+        }
+        final List<List<Integer>> repeats = repeats(json);
+
         final List<WatchAlarm> result = new ArrayList<>(ids.size());
         for (int i = 0; i < ids.size(); i++) {
-            final JsonElement enabled = on.get(i);
-            final List<Integer> repeat = new ArrayList<>();
-            for (final JsonElement day : repeats.get(i).getAsJsonArray()) {
-                repeat.add(day.getAsInt());
+            final int id;
+            try {
+                id = Integer.parseInt(ids.get(i));
+            } catch (final NumberFormatException e) {
+                continue;
             }
-            result.add(new WatchAlarm(ids.get(i).getAsInt(),
-                    enabled.getAsJsonPrimitive().isBoolean() ? enabled.getAsBoolean() : enabled.getAsInt() != 0,
-                    times.get(i).getAsString(), repeat));
+            final String enabled = i < on.size() ? on.get(i) : "1";
+            result.add(new WatchAlarm(id,
+                    !("0".equals(enabled) || "false".equals(enabled)),
+                    i < times.size() ? times.get(i) : "0:00",
+                    i < repeats.size() ? repeats.get(i) : new ArrayList<>()));
         }
         return result;
+    }
+
+    /** The comma-separated values of the first array the pattern matches. */
+    private static List<String> values(final Pattern pattern, final String json) {
+        final List<String> values = new ArrayList<>();
+        final Matcher matcher = pattern.matcher(json);
+        if (matcher.find()) {
+            for (final String part : matcher.group(1).split(",")) {
+                final String trimmed = part.trim();
+                if (!trimmed.isEmpty()) {
+                    values.add(trimmed);
+                }
+            }
+        }
+        return values;
+    }
+
+    /**
+     * One day list per alarm. Each list starts at a {@code [} and ends at whichever of
+     * {@code ] [ }} comes first, so a malformed empty list still takes its place and the later
+     * alarms keep their own days.
+     */
+    private static List<List<Integer>> repeats(final String json) {
+        final List<List<Integer>> repeats = new ArrayList<>();
+        final Matcher array = REPEATS.matcher(json);
+        if (!array.find()) {
+            return repeats;
+        }
+        final String body = array.group(1);
+        int i = 0;
+        while (i < body.length()) {
+            final char c = body.charAt(i);
+            if (c == '}') {
+                break;
+            }
+            if (c != '[') {
+                i++;
+                continue;
+            }
+            final int from = ++i;
+            while (i < body.length() && "[]}".indexOf(body.charAt(i)) < 0) {
+                i++;
+            }
+            final List<Integer> days = new ArrayList<>();
+            for (final String part : body.substring(from, i).split(",")) {
+                try {
+                    days.add(Integer.parseInt(part.trim()));
+                } catch (final NumberFormatException ignored) {
+                    // empty list, or a value that cannot be read
+                }
+            }
+            repeats.add(days);
+            if (i < body.length() && body.charAt(i) == ']') {
+                i++;
+            }
+        }
+        return repeats;
     }
 
     /**
