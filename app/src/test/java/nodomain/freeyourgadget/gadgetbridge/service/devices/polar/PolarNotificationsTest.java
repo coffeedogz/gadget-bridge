@@ -130,4 +130,13 @@ public class PolarNotificationsTest {
                 pressed(PolarNotifications.CALL_NOTIFICATION_ID, PolarNotificationProto.PbPftpPnsDHAttributeType.NEGATIVE_ACTION));
         assertEquals(GBDeviceEventCallControl.Event.REJECT, ((GBDeviceEventCallControl) reject).event);
     }
+
+    @Test
+    public void fitToTheWatchLimits() {
+        final String exact = "12345678901234567890123456789";
+        assertEquals(exact, PolarNotifications.fit(exact, PolarNotifications.MAX_TITLE_BYTES));
+        final String fitted = PolarNotifications.fit("Éé éé éé éé éé éé éé éé éé éé", PolarNotifications.MAX_TITLE_BYTES);
+        assertTrue(fitted.getBytes(java.nio.charset.StandardCharsets.UTF_8).length <= PolarNotifications.MAX_TITLE_BYTES);
+        assertEquals("Éé éé éé éé éé…", fitted);
+    }
 }

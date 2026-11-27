@@ -19,6 +19,8 @@ package nodomain.freeyourgadget.gadgetbridge.service.devices.polar;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.nio.charset.StandardCharsets;
+import java.text.BreakIterator;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.GregorianCalendar;
@@ -48,6 +50,10 @@ import nodomain.freeyourgadget.gadgetbridge.util.StringUtils;
  */
 class PolarNotifications {
     static final int CALL_NOTIFICATION_ID = 0x7FFFFFFF;
+    /** UTF-8 bytes the watch shows, measured on a Grit X2 Pro; it cuts there with no ellipsis */
+    static final int MAX_TITLE_BYTES = 29;
+    static final int MAX_MESSAGE_BYTES = 254;
+    static final String ELLIPSIS = "\u2026";
 
     private static final PolarNotificationProto.PbPftpPnsHDAttributeType[] ACTION_SLOTS = {
             PolarNotificationProto.PbPftpPnsHDAttributeType.A_ACTION_LABEL,
@@ -241,10 +247,32 @@ class PolarNotifications {
         if (StringUtils.isNullOrEmpty(value)) {
             return;
         }
+        final int limit = type == PolarNotificationProto.PbPftpPnsHDAttributeType.TITLE ? MAX_TITLE_BYTES : MAX_MESSAGE_BYTES;
         builder.addAttributes(PolarNotificationProto.PbPftpPnsHDAttribute.newBuilder()
                 .setType(type)
-                .setData(value)
-                .setAttributeFullSize(value.length()));
+                .setData(fit(value, limit))
+                .setAttributeFullSize(value.getBytes(StandardCharsets.UTF_8).length));
+    }
+
+    /** Cut on a grapheme boundary, ending with an ellipsis. */
+    static String fit(final String text, final int maxBytes) {
+        if (text.getBytes(StandardCharsets.UTF_8).length <= maxBytes) {
+            return text;
+        }
+        final int budget = maxBytes - ELLIPSIS.getBytes(StandardCharsets.UTF_8).length;
+        final BreakIterator graphemes = BreakIterator.getCharacterInstance();
+        graphemes.setText(text);
+        int end = 0;
+        int bytes = 0;
+        for (int next = graphemes.next(); next != BreakIterator.DONE; next = graphemes.next()) {
+            final int size = text.substring(end, next).getBytes(StandardCharsets.UTF_8).length;
+            if (bytes + size > budget) {
+                break;
+            }
+            bytes += size;
+            end = next;
+        }
+        return text.substring(0, end).replaceFirst("\\s+$", "") + ELLIPSIS;
     }
 
     private static PolarNotificationProto.PbPftpPnsHDCategoryID category(@Nullable final NotificationType type) {
