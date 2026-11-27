@@ -129,6 +129,8 @@ public class PolarNotificationsTest {
         final GBDeviceEvent reject = notifications.onResponse(
                 pressed(PolarNotifications.CALL_NOTIFICATION_ID, PolarNotificationProto.PbPftpPnsDHAttributeType.NEGATIVE_ACTION));
         assertEquals(GBDeviceEventCallControl.Event.REJECT, ((GBDeviceEventCallControl) reject).event);
+        assertNull(notifications.onResponse(
+                pressed(PolarNotifications.CALL_NOTIFICATION_ID, PolarNotificationProto.PbPftpPnsDHAttributeType.CLEAR_ACTION)));
     }
 
     @Test

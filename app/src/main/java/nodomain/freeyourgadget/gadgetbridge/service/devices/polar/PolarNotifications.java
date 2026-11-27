@@ -213,7 +213,6 @@ class PolarNotifications {
                     callControl.event = GBDeviceEventCallControl.Event.ACCEPT;
                     return callControl;
                 case NEGATIVE_ACTION:
-                case CLEAR_ACTION:
                     callControl.event = GBDeviceEventCallControl.Event.REJECT;
                     return callControl;
                 default:
