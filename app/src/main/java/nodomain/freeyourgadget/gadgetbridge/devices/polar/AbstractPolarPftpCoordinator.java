@@ -139,6 +139,11 @@ public abstract class AbstractPolarPftpCoordinator extends AbstractBLEDeviceCoor
     }
 
     @Override
+    public boolean supportsTemperatureMeasurement(@NonNull final GBDevice device) {
+        return true;
+    }
+
+    @Override
     public SampleProvider<? extends AbstractActivitySample> getSampleProvider(final GBDevice device, final DaoSession session) {
         return new PolarPftpActivitySampleProvider(device, session);
     }
