@@ -126,7 +126,14 @@ public final class PolarSettings {
             PREF_WATCH_NOTIFICATION_PREVIEW,
             PREF_WATCH_NOTIFICATIONS_TRAINING,
             PREF_CONTINUOUS_HR,
-            PREF_INACTIVITY_ENABLE_NOSHED
+            PREF_INACTIVITY_ENABLE_NOSHED,
+            PREF_TAP_SENSITIVITY,
+            PREF_AUTO_BUTTON_LOCK,
+            PREF_MEDIA_CONTROLS,
+            PREF_SATELLITES,
+            PREF_DATE_FORMAT,
+            PREF_DATE_SEPARATOR,
+            PREF_FIRST_DAY_OF_WEEK
     ));
 
     private PolarSettings() {
