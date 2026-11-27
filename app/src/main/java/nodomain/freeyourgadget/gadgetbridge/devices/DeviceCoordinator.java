@@ -1307,6 +1307,15 @@ public interface DeviceCoordinator {
     List<DeviceCardItem> getCardItems(@NonNull final GBDevice device);
 
     /**
+     * The companion device profile to request when associating the device, e.g.
+     * {@link android.companion.AssociationRequest#DEVICE_PROFILE_WATCH}, or null for none.
+     * With the watch profile, pairing also asks for notification access through the companion
+     * device dialog, as the vendor apps do.
+     */
+    @Nullable
+    String getCompanionDeviceProfile();
+
+    /**
      * Returns the quick controls of the device card, in display order.
      */
     List<QuickControl> getQuickControls(@NonNull final GBDevice device);

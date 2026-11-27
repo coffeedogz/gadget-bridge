@@ -1585,6 +1585,12 @@ public abstract class AbstractDeviceCoordinator implements DeviceCoordinator {
         return DefaultDeviceCardItems.build(this, device);
     }
 
+    @Nullable
+    @Override
+    public String getCompanionDeviceProfile() {
+        return null;
+    }
+
     @Override
     public List<QuickControl> getQuickControls(@NonNull final GBDevice device) {
         return Collections.emptyList();

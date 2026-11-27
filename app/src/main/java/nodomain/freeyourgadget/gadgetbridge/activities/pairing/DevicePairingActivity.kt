@@ -2,6 +2,7 @@ package nodomain.freeyourgadget.gadgetbridge.activities.pairing
 
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice
+import android.companion.AssociationRequest
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -116,6 +117,7 @@ class DevicePairingActivity : AbstractGBActivity() {
             candidate.macAddress,
             useLe,
             REQUEST_CODE_ASSOCIATE,
+            viewModel.coordinator.companionDeviceProfile,
             { viewModel.onAssociationFinished() },
             { viewModel.onAssociationFinished() }
         )
@@ -124,6 +126,13 @@ class DevicePairingActivity : AbstractGBActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == REQUEST_CODE_ASSOCIATE) {
+            // Android 12/12L end the association here: onAssociationCreated, which asks otherwise, only exists from 13
+            if (resultCode == RESULT_OK && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU &&
+                viewModel.coordinator.companionDeviceProfile == AssociationRequest.DEVICE_PROFILE_WATCH
+            ) {
+                CompanionDeviceUtil.requestNotificationAccess(this)
+            }
             viewModel.onAssociationFinished()
         }
     }

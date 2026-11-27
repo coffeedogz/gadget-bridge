@@ -12,6 +12,7 @@ import android.companion.BluetoothDeviceFilter;
 import android.companion.BluetoothLeDeviceFilter;
 import android.companion.CompanionDeviceManager;
 import android.companion.DeviceFilter;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.IntentSender;
 import android.content.pm.PackageManager;
@@ -33,6 +34,7 @@ import java.util.List;
 import java.util.Locale;
 
 import nodomain.freeyourgadget.gadgetbridge.R;
+import nodomain.freeyourgadget.gadgetbridge.externalevents.NotificationListener;
 
 public final class CompanionDeviceUtil {
     private static final Logger LOG = LoggerFactory.getLogger(CompanionDeviceUtil.class);
@@ -82,6 +84,22 @@ public final class CompanionDeviceUtil {
                                           final int requestCode,
                                           @Nullable final Runnable onAssociated,
                                           @Nullable final Consumer<CharSequence> onFailure) {
+        associateCompanion(activity, mac, useLe, requestCode, null, onAssociated, onFailure);
+    }
+
+    /**
+     * @param deviceProfile companion device profile to request, e.g.
+     *                      {@link AssociationRequest#DEVICE_PROFILE_WATCH}, or null for none. With the
+     *                      watch profile, notification access is requested once the association exists.
+     */
+    @RequiresApi(Build.VERSION_CODES.O)
+    public static void associateCompanion(final Activity activity,
+                                          final String mac,
+                                          final boolean useLe,
+                                          final int requestCode,
+                                          @Nullable final String deviceProfile,
+                                          @Nullable final Runnable onAssociated,
+                                          @Nullable final Consumer<CharSequence> onFailure) {
         final CompanionDeviceManager manager = getCompanionDeviceManager(activity);
         if (manager == null) {
             return;
@@ -98,10 +116,13 @@ public final class CompanionDeviceUtil {
                 .build();
         }
 
-        final AssociationRequest pairingRequest = new AssociationRequest.Builder()
+        final AssociationRequest.Builder requestBuilder = new AssociationRequest.Builder()
             .addDeviceFilter(deviceFilter)
-            .setSingleDevice(true)
-            .build();
+            .setSingleDevice(true);
+        if (deviceProfile != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            requestBuilder.setDeviceProfile(deviceProfile);
+        }
+        final AssociationRequest pairingRequest = requestBuilder.build();
 
         LOG.debug("Starting association request for {}", mac);
         manager.associate(pairingRequest, new CompanionDeviceManager.Callback() {
@@ -130,12 +151,33 @@ public final class CompanionDeviceUtil {
 
             @Override
             public void onAssociationCreated(@NonNull final AssociationInfo associationInfo) {
-                LOG.debug("Association created for {}", mac);
+                LOG.debug("Association created for {} (profile {})", mac, deviceProfile);
+                if (AssociationRequest.DEVICE_PROFILE_WATCH.equals(deviceProfile)) {
+                    requestNotificationAccess(activity);
+                }
                 if (onAssociated != null) {
                     onAssociated.run();
                 }
             }
         }, null);
+    }
+
+    /**
+     * Shows the system's companion "notification read, reply and control" dialog for
+     * Gadgetbridge's notification listener. Only works while a companion association exists.
+     */
+    @RequiresApi(Build.VERSION_CODES.O)
+    public static void requestNotificationAccess(final Activity activity) {
+        final CompanionDeviceManager manager = getCompanionDeviceManager(activity);
+        if (manager == null) {
+            return;
+        }
+        try {
+            LOG.debug("Requesting notification access through the companion device manager");
+            manager.requestNotificationAccess(new ComponentName(activity, NotificationListener.class));
+        } catch (final Exception e) {
+            LOG.warn("Companion notification access request failed", e);
+        }
     }
 
     public static boolean StartObservingAll(Context context) {
