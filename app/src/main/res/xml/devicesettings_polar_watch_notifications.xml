@@ -14,12 +14,17 @@
         <SwitchPreferenceCompat
             android:defaultValue="true"
             android:dependency="polar_watch_notifications"
-            android:key="polar_watch_notification_preview"
-            android:title="@string/polar_pref_watch_notification_preview" />
+            android:key="polar_watch_notifications_not_training"
+            android:title="@string/polar_pref_watch_notifications_not_training" />
         <SwitchPreferenceCompat
             android:defaultValue="true"
             android:dependency="polar_watch_notifications"
             android:key="polar_watch_notifications_training"
             android:title="@string/polar_pref_watch_notifications_training" />
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:dependency="polar_watch_notifications"
+            android:key="polar_watch_notification_preview"
+            android:title="@string/polar_pref_watch_notification_preview" />
     </PreferenceScreen>
 </androidx.preference.PreferenceScreen>

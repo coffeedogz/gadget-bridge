@@ -5079,6 +5079,7 @@ The result is the average of all the measurements.</string>
     <string name="polar_pref_watch_notifications_title">Notifications on the watch</string>
     <string name="polar_pref_watch_notifications">Show notifications</string>
     <string name="polar_pref_watch_notification_preview">Show notification content</string>
+    <string name="polar_pref_watch_notifications_not_training">Show notifications when not training</string>
     <string name="polar_pref_watch_notifications_training">Show notifications during training</string>
     <string name="polar_pref_date_separator">Date separator</string>
     <string name="polar_pref_first_day_of_week">First day of the week</string>

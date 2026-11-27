@@ -714,6 +714,7 @@ public class PolarPftpDeviceSupport extends AbstractBTLESingleDeviceSupport {
         if (firstConnection) {
             // A watch set up by Polar Flow may have phone notifications off
             editor.putBoolean(PolarSettings.PREF_WATCH_NOTIFICATIONS, true);
+            editor.putBoolean(PolarSettings.PREF_WATCH_NOTIFICATIONS_NOT_TRAINING, true);
             editor.putBoolean(PolarSettings.PREF_WATCH_NOTIFICATION_PREVIEW, true);
         }
         editor.apply();

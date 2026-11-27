@@ -75,6 +75,7 @@ import nodomain.freeyourgadget.gadgetbridge.util.preferences.DevicePrefs;
 public final class PolarSettings {
     static final String PREF_WATCH_NOTIFICATIONS = "polar_watch_notifications";
     static final String PREF_WATCH_NOTIFICATION_PREVIEW = "polar_watch_notification_preview";
+    static final String PREF_WATCH_NOTIFICATIONS_NOT_TRAINING = "polar_watch_notifications_not_training";
     static final String PREF_WATCH_NOTIFICATIONS_TRAINING = "polar_watch_notifications_training";
     static final String PREF_CONTINUOUS_HR = "polar_continuous_hr";
     private static final String CONTINUOUS_HR_OFF = "off";
@@ -98,6 +99,7 @@ public final class PolarSettings {
     static final Set<String> DEVICE_SETTINGS_KEYS = new HashSet<>(Arrays.asList(
             PREF_WATCH_NOTIFICATIONS,
             PREF_WATCH_NOTIFICATION_PREVIEW,
+            PREF_WATCH_NOTIFICATIONS_NOT_TRAINING,
             PREF_WATCH_NOTIFICATIONS_TRAINING,
             PREF_DO_NOT_DISTURB,
             PREF_DO_NOT_DISTURB_START,
@@ -124,6 +126,7 @@ public final class PolarSettings {
     public static final Set<String> POLAR_ONLY_KEYS = new HashSet<>(Arrays.asList(
             PREF_WATCH_NOTIFICATIONS,
             PREF_WATCH_NOTIFICATION_PREVIEW,
+            PREF_WATCH_NOTIFICATIONS_NOT_TRAINING,
             PREF_WATCH_NOTIFICATIONS_TRAINING,
             PREF_CONTINUOUS_HR,
             PREF_INACTIVITY_ENABLE_NOSHED,
@@ -141,9 +144,15 @@ public final class PolarSettings {
 
     static void importDeviceSettings(final PolarSettingsProto.PbUserDeviceSettings settings, final SharedPreferences.Editor editor) {
         final PolarSettingsProto.PbUserSmartWatchNotificationSettings notifications = settings.getSmartWatchNotificationSettings();
-        editor.putBoolean(PREF_WATCH_NOTIFICATIONS, notifications.getEnabled());
+        // The watch has no main switch: it sets enabled when either case is on
+        final boolean enabled = notifications.getEnabled();
+        editor.putBoolean(PREF_WATCH_NOTIFICATIONS, enabled);
+        if (enabled) {
+            // All off is kept as the main switch off, so turning it on again restores both cases
+            editor.putBoolean(PREF_WATCH_NOTIFICATIONS_NOT_TRAINING, notifications.getOnWhenNotTraining());
+            editor.putBoolean(PREF_WATCH_NOTIFICATIONS_TRAINING, notifications.getOnDuringTraining());
+        }
         editor.putBoolean(PREF_WATCH_NOTIFICATION_PREVIEW, notifications.getPreviewEnabled());
-        editor.putBoolean(PREF_WATCH_NOTIFICATIONS_TRAINING, notifications.getOnDuringTraining());
 
         final PolarSettingsProto.PbUserDeviceDoNotDisturbSettings_v2 dnd = settings.getDoNotDisturbSettingsV2();
         switch (dnd.getState()) {
@@ -235,11 +244,13 @@ public final class PolarSettings {
         final PolarTypesProto.PbTime dndStart = pbTime(prefs.getLocalTime(PREF_DO_NOT_DISTURB_START, "22:00"));
         final PolarTypesProto.PbTime dndEnd = pbTime(prefs.getLocalTime(PREF_DO_NOT_DISTURB_END, "07:00"));
 
+        final boolean notTraining = notificationsEnabled && prefs.getBoolean(PREF_WATCH_NOTIFICATIONS_NOT_TRAINING, true);
+        final boolean training = notificationsEnabled && prefs.getBoolean(PREF_WATCH_NOTIFICATIONS_TRAINING, true);
         final PolarSettingsProto.PbUserSmartWatchNotificationSettings.Builder notifications = builder.getSmartWatchNotificationSettings().toBuilder()
-                .setEnabled(notificationsEnabled)
+                .setEnabled(notTraining || training)
                 .setPreviewEnabled(prefs.getBoolean(PREF_WATCH_NOTIFICATION_PREVIEW, true))
-                .setOnDuringTraining(notificationsEnabled && prefs.getBoolean(PREF_WATCH_NOTIFICATIONS_TRAINING, true))
-                .setOnWhenNotTraining(notificationsEnabled);
+                .setOnDuringTraining(training)
+                .setOnWhenNotTraining(notTraining);
         // The do_not_disturb_settings in here are left alone: Polar Flow keeps them independent of
         // the do_not_disturb_settings_v2 the watch actually uses
         builder.setSmartWatchNotificationSettings(notifications);
