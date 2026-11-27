@@ -582,18 +582,15 @@ public class PolarPftpDeviceSupport extends AbstractBTLESingleDeviceSupport {
         final PolarMediaProto.PbPFtpHDMediaData.Builder data = PolarMediaProto.PbPFtpHDMediaData.newBuilder();
         synchronized (this) {
             if (musicInfo != null) {
-                data.addCommands(PolarMediaProto.MediaControlCommand.TOGGLER_PLAY_PAUSE)
-                        .addCommands(isPlaying() ? PolarMediaProto.MediaControlCommand.PAUSE : PolarMediaProto.MediaControlCommand.PLAY)
+                // The watch draws its play button from this list: offer only the action pressing it does
+                data.addCommands(isPlaying() ? PolarMediaProto.MediaControlCommand.PAUSE : PolarMediaProto.MediaControlCommand.PLAY)
                         .addCommands(PolarMediaProto.MediaControlCommand.NEXT)
                         .addCommands(PolarMediaProto.MediaControlCommand.PREVIOUS)
                         .addCommands(PolarMediaProto.MediaControlCommand.VOLUME_UP)
                         .addCommands(PolarMediaProto.MediaControlCommand.VOLUME_DOWN);
-                if (musicInfo.getArtist() != null) {
-                    data.setArtistName(musicInfo.getArtist());
-                }
-                if (musicInfo.getTrack() != null) {
-                    data.setTrackName(musicInfo.getTrack());
-                }
+                // An absent field keeps the previous track's text on the watch
+                data.setArtistName(musicInfo.getArtist() != null ? musicInfo.getArtist() : "");
+                data.setTrackName(musicInfo.getTrack() != null ? musicInfo.getTrack() : "");
                 if (musicInfo.getDuration() > 0) {
                     data.setTrackDuration(musicInfo.getDuration());
                 }
