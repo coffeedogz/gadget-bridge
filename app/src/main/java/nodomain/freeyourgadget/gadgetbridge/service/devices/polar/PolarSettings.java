@@ -68,7 +68,7 @@ import nodomain.freeyourgadget.gadgetbridge.util.preferences.DevicePrefs;
  * </ul>
  * The apply methods return null when the file would not change, so nothing is written needlessly.
  */
-final class PolarSettings {
+public final class PolarSettings {
     static final String PREF_WATCH_NOTIFICATIONS = "polar_watch_notifications";
     static final String PREF_WATCH_NOTIFICATION_PREVIEW = "polar_watch_notification_preview";
     static final String PREF_WATCH_NOTIFICATIONS_TRAINING = "polar_watch_notifications_training";
@@ -85,6 +85,15 @@ final class PolarSettings {
             PREF_DO_NOT_DISTURB,
             PREF_DO_NOT_DISTURB_START,
             PREF_DO_NOT_DISTURB_END,
+            PREF_CONTINUOUS_HR,
+            PREF_INACTIVITY_ENABLE_NOSHED
+    ));
+
+    /** The keys Gadgetbridge's settings screen does not send by itself */
+    public static final Set<String> POLAR_ONLY_KEYS = new HashSet<>(Arrays.asList(
+            PREF_WATCH_NOTIFICATIONS,
+            PREF_WATCH_NOTIFICATION_PREVIEW,
+            PREF_WATCH_NOTIFICATIONS_TRAINING,
             PREF_CONTINUOUS_HR,
             PREF_INACTIVITY_ENABLE_NOSHED
     ));

@@ -7,16 +7,16 @@
         android:title="@string/polar_pref_watch_notifications_title">
         <!-- workaround for missing toolbar -->
         <PreferenceCategory android:title="@string/polar_pref_watch_notifications_title" />
-        <SwitchPreference
+        <SwitchPreferenceCompat
             android:defaultValue="true"
             android:key="polar_watch_notifications"
             android:title="@string/polar_pref_watch_notifications" />
-        <SwitchPreference
+        <SwitchPreferenceCompat
             android:defaultValue="true"
             android:dependency="polar_watch_notifications"
             android:key="polar_watch_notification_preview"
             android:title="@string/polar_pref_watch_notification_preview" />
-        <SwitchPreference
+        <SwitchPreferenceCompat
             android:defaultValue="true"
             android:dependency="polar_watch_notifications"
             android:key="polar_watch_notifications_training"
