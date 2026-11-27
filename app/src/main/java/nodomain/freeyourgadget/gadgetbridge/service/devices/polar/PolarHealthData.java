@@ -398,9 +398,17 @@ public final class PolarHealthData {
     }
 
     @NonNull
-    public static List<Value> sleepScore(final PolarSleepProto.PbSleepScore score) {
+    public static List<Value> sleepScore(final PolarSleepProto.PbSleepScore score, final ZoneId zone) {
         final List<Value> result = new ArrayList<>(1);
-        if (score.hasCreatedTimestamp() && score.getCreatedTimestamp().hasDate() && score.getSleepScore() > 0) {
+        if (score.getSleepScore() <= 0) {
+            return result;
+        }
+        // created_timestamp is the watch's system clock, which may never have been set
+        if (score.hasSleepResultDate()) {
+            final PolarTypesProto.PbDate date = score.getSleepResultDate();
+            result.add(new Value(nightTimestamp(LocalDate.of(date.getYear(), date.getMonth(), date.getDay()), zone),
+                    Math.round(score.getSleepScore())));
+        } else if (score.hasCreatedTimestamp() && score.getCreatedTimestamp().hasDate()) {
             result.add(new Value(millis(score.getCreatedTimestamp()), Math.round(score.getSleepScore())));
         }
         return result;

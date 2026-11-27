@@ -171,7 +171,7 @@ public class PolarHealthSync {
             }
         });
         read(directory + "SLEEPSCO/SLEEPSCO.BPB", payload ->
-                sleepScores.addAll(PolarHealthData.sleepScore(PolarSleepProto.PbSleepScore.parseFrom(payload))));
+                sleepScores.addAll(PolarHealthData.sleepScore(PolarSleepProto.PbSleepScore.parseFrom(payload), zone[0])));
         read(directory + "SLEEP/SLEEPRES.BPB", payload ->
                 sleepStages.addAll(PolarHealthData.sleepStages(PolarSleepProto.PbSleepAnalysisResult.parseFrom(payload))));
         read(directory + "TL/DAILYTLR.BPB", payload -> {
