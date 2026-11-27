@@ -2558,6 +2558,7 @@
     <string name="devicetype_smaq2oss" translatable="false">SMA-Q2 OSS</string>
     <string name="devicetype_fitpro" translatable="false">FitPro</string>
     <string name="devicetype_nx_wear_b8" translatable="false">Nx Wear B8</string>
+    <string name="devicetype_oneplus_watch_gen1" translatable="false">OnePlus Watch (2021)</string>
     <string name="devicetype_colacao21" translatable="false">ColaCao 2021</string>
     <string name="devicetype_colacao23" translatable="false">ColaCao 2023</string>
     <string name="devicetype_ak102" translatable="false">AK102</string>
@@ -6935,4 +6936,45 @@ The result is the average of all the measurements.</string>
     <string name="magic_touch_head_init_title">Massage head init</string>
     <string name="magic_touch_unplug_charger">Unplug the charger to control the massager</string>
     <string name="magic_touch_turn_on_first">Turn the massager on first</string>
+    <!-- OnePlus Watch (2021) -->
+    <string name="oneplus_hr_monitoring_title">Heart rate monitoring</string>
+    <string name="oneplus_wf_uploading">Installing watch face</string>
+    <string name="oneplus_wf_upload_progress">Sending %1$s to the watch: %2$d%%</string>
+    <string name="oneplus_wf_installing">Installing %s on the watch</string>
+    <string name="oneplus_wf_installed">%s installed</string>
+    <string name="oneplus_wf_install_failed">Installing %s failed</string>
+    <string name="oneplus_wf_no_space_count">No space left on the watch (%1$d of %2$d watch faces). Remove an installed watch face first.</string>
+    <string name="oneplus_wf_no_space">No space left on the watch. Remove an installed watch face first.</string>
+    <string name="oneplus_wf_low_battery">The watch battery is too low to install a watch face. Charge it and try again.</string>
+    <string name="oneplus_wf_busy">A watch face is already being installed</string>
+    <string name="oneplus_wf_timeout">The watch stopped answering; the watch face was not installed</string>
+    <string name="oneplus_wf_not_available">This watch face is not known to Gadgetbridge</string>
+    <string name="oneplus_wf_settings_title">Watch faces</string>
+    <string name="oneplus_wf_install_title">Install a watch face</string>
+    <string name="oneplus_wf_install_summary">Faces built into this watch; an installed one becomes the current face</string>
+    <string name="oneplus_photo_face_title">Photo watch face</string>
+    <string name="oneplus_photo_status_title">Pictures on the watch</string>
+    <string name="oneplus_photo_status">%1$d of %2$d</string>
+    <string name="oneplus_photo_status_unknown">Not known yet: open the watch faces once while connected</string>
+    <string name="oneplus_photo_add_title">Add pictures</string>
+    <string name="oneplus_photo_add_summary">Pictures are cropped to a square around the centre and shown on the built-in Photo watch face</string>
+    <string name="oneplus_photo_clear_title">Remove all pictures</string>
+    <string name="oneplus_photo_clear_confirm">Remove all pictures from the Photo watch face?</string>
+    <string name="oneplus_photo_card">Picture %d</string>
+    <string name="oneplus_photo_style_below">Photo · time below</string>
+    <string name="oneplus_photo_style_side">Photo · time at side</string>
+    <string name="oneplus_photo_progress">Sending picture %1$d of %2$d: %3$d%%</string>
+    <string name="oneplus_photo_failed">%1$d of %2$d pictures could not be sent</string>
+    <string name="oneplus_photo_full">The Photo watch face holds at most %d pictures. Remove pictures first.</string>
+    <string name="oneplus_photo_duplicate">This picture is already on the watch</string>
+    <string name="oneplus_photo_unreadable">This picture cannot be read</string>
+    <plurals name="oneplus_photo_sent">
+        <item quantity="one">%d picture sent to the watch</item>
+        <item quantity="other">%d pictures sent to the watch</item>
+    </plurals>
+    <string name="oneplus_wf_delete_builtin">%s is built into the watch and cannot be removed</string>
+    <string name="oneplus_wf_delete_current">%s is the current watch face. Switch to another face before removing it.</string>
+    <string name="oneplus_hr_monitoring_off">Off (watch default, no extra syncing)</string>
+    <string name="oneplus_hr_monitoring_smart">Smart: sync every 10 minutes</string>
+    <string name="oneplus_hr_monitoring_realtime">Continuous: sync every minute (more battery use)</string>
 </resources>
