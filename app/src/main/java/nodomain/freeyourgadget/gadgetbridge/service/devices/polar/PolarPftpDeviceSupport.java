@@ -538,8 +538,15 @@ public class PolarPftpDeviceSupport extends AbstractBTLESingleDeviceSupport {
             deviceSettings = settings;
         }
         // The watch settings may have been changed on the watch, show them as they are
-        final SharedPreferences.Editor editor = GBApplication.getDeviceSpecificSharedPrefs(getDevice().getAddress()).edit();
+        final SharedPreferences devicePrefs = GBApplication.getDeviceSpecificSharedPrefs(getDevice().getAddress());
+        final boolean firstConnection = !devicePrefs.contains(PolarSettings.PREF_WATCH_NOTIFICATIONS);
+        final SharedPreferences.Editor editor = devicePrefs.edit();
         PolarSettings.importDeviceSettings(settings, editor);
+        if (firstConnection) {
+            // A watch set up by Polar Flow may have phone notifications off
+            editor.putBoolean(PolarSettings.PREF_WATCH_NOTIFICATIONS, true);
+            editor.putBoolean(PolarSettings.PREF_WATCH_NOTIFICATION_PREVIEW, true);
+        }
         editor.apply();
         // ...but keep the daylight saving time switch up to date
         writeDeviceSettings();
