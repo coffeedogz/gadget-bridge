@@ -447,19 +447,24 @@ public class PolarHealthSync {
 
             final List<GenericTrainingLoadAcuteSample> acute = new ArrayList<>();
             final List<GenericTrainingLoadChronicSample> chronic = new ArrayList<>();
+            // 0 means "not computed yet": a new user has an acute load weeks before a chronic one
             for (final PolarHealthData.TrainingLoad load : trainingLoads) {
-                final GenericTrainingLoadAcuteSample a = new GenericTrainingLoadAcuteSample();
-                a.setTimestamp(load.timestampMillis);
-                a.setDeviceId(deviceId);
-                a.setUserId(userId);
-                a.setValue(Math.round(load.acute));
-                acute.add(a);
-                final GenericTrainingLoadChronicSample c = new GenericTrainingLoadChronicSample();
-                c.setTimestamp(load.timestampMillis);
-                c.setDeviceId(deviceId);
-                c.setUserId(userId);
-                c.setValue(Math.round(load.chronic));
-                chronic.add(c);
+                if (Math.round(load.acute) > 0) {
+                    final GenericTrainingLoadAcuteSample a = new GenericTrainingLoadAcuteSample();
+                    a.setTimestamp(load.timestampMillis);
+                    a.setDeviceId(deviceId);
+                    a.setUserId(userId);
+                    a.setValue(Math.round(load.acute));
+                    acute.add(a);
+                }
+                if (Math.round(load.chronic) > 0) {
+                    final GenericTrainingLoadChronicSample c = new GenericTrainingLoadChronicSample();
+                    c.setTimestamp(load.timestampMillis);
+                    c.setDeviceId(deviceId);
+                    c.setUserId(userId);
+                    c.setValue(Math.round(load.chronic));
+                    chronic.add(c);
+                }
             }
             session.getGenericTrainingLoadAcuteSampleDao().insertOrReplaceInTx(acute);
             session.getGenericTrainingLoadChronicSampleDao().insertOrReplaceInTx(chronic);
