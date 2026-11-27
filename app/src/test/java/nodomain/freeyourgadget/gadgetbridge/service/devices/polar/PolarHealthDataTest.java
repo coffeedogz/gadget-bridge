@@ -18,6 +18,7 @@ package nodomain.freeyourgadget.gadgetbridge.service.devices.polar;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import com.google.protobuf.ByteString;
@@ -234,6 +235,7 @@ public class PolarHealthDataTest {
     public void nightlyRecoveryIsStampedInItsNight() {
         final PolarHealthData.Night night = PolarHealthData.nightlyRecovery(PolarRecoveryProto.PbNightlyRecoveryStatus.newBuilder()
                 .setSleepResultDate(date())
+                .setRecoveryIndicator(3)
                 .setMeanNightlyRecoveryRMSSD(80)
                 .setMeanNightlyRecoveryRespirationInterval(4000)
                 .build(), PLUS_TWO);
@@ -241,5 +243,11 @@ public class PolarHealthDataTest {
         assertEquals((MIDNIGHT + 4 * 3600) * 1000L, night.timestampMillis);
         assertEquals(80, night.rmssd);
         assertEquals(15f, night.respirationRate, 0.001f);
+
+        assertNull(PolarHealthData.nightlyRecovery(PolarRecoveryProto.PbNightlyRecoveryStatus.newBuilder()
+                .setSleepResultDate(date())
+                .setRecoveryIndicator(0)
+                .setMeanNightlyRecoveryRMSSD(80)
+                .build(), PLUS_TWO));
     }
 }

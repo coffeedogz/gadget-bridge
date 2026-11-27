@@ -365,13 +365,16 @@ public final class PolarHealthData {
     /** The night the watch computed its Nightly Recharge for. */
     @Nullable
     public static Night nightlyRecovery(final PolarRecoveryProto.PbNightlyRecoveryStatus status, final ZoneId zone) {
-        if (!status.hasSleepResultDate()) {
+        // recovery_indicator 0: the watch had no result for the night, yet may keep RMSSD and breathing values
+        if (!status.hasSleepResultDate() || status.getRecoveryIndicator() <= 0) {
             return null;
         }
         final PolarTypesProto.PbDate date = status.getSleepResultDate();
+        final int rmssd = status.getMeanNightlyRecoveryRMSSD();
+        final int breathInterval = status.getMeanNightlyRecoveryRespirationInterval();
         return new Night(nightTimestamp(LocalDate.of(date.getYear(), date.getMonth(), date.getDay()), zone),
-                Math.max(status.getMeanNightlyRecoveryRMSSD(), 0),
-                breathsPerMinute(status.getMeanNightlyRecoveryRespirationInterval()));
+                rmssd > 0 && rmssd <= 200 ? rmssd : 0,
+                breathInterval >= 2000 && breathInterval <= 15000 ? breathsPerMinute(breathInterval) : 0f);
     }
 
     /** The nights the watch keeps for its baseline, about four weeks back. */
