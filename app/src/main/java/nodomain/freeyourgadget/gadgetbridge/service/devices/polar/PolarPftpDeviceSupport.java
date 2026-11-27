@@ -209,19 +209,32 @@ public class PolarPftpDeviceSupport extends AbstractBTLESingleDeviceSupport {
     }
 
     private void sendKeepAlive() {
+        if (writeNotification(PftpConstants.H2D_KEEP_ALIVE, null)) {
+            handler.postDelayed(keepAlive, KEEP_ALIVE_MILLIS);
+        }
+    }
+
+    /** Written at once, between the frames of a transfer if one runs: the watch answers none of these. */
+    private boolean writeNotification(final int notificationId, @Nullable final byte[] params) {
         synchronized (this) {
             if (!ready) {
-                return;
+                return false;
             }
         }
         final BluetoothGattCharacteristic characteristic = getCharacteristic(PftpConstants.UUID_CHARACTERISTIC_H2D);
-        final TransactionBuilder builder = createTransactionBuilder("pftp keep-alive");
-        for (final byte[] frame : PftpFraming.frames(
-                PftpFraming.notification(PftpConstants.H2D_KEEP_ALIVE, null), getMTU() - 3)) {
+        final TransactionBuilder builder = createTransactionBuilder("pftp notification " + notificationId);
+        for (final byte[] frame : PftpFraming.frames(PftpFraming.notification(notificationId, params), getMTU() - 3)) {
             builder.write(characteristic, frame);
         }
         builder.queue();
-        handler.postDelayed(keepAlive, KEEP_ALIVE_MILLIS);
+        return true;
+    }
+
+    /** Phone notifications and media do not wait for a transfer to end, unless the link is not ready yet. */
+    private void sendNow(final int notificationId, final byte[] params) {
+        if (!writeNotification(notificationId, params)) {
+            sendNotification(notificationId, params);
+        }
     }
 
     /**
@@ -477,7 +490,7 @@ public class PolarPftpDeviceSupport extends AbstractBTLESingleDeviceSupport {
     public void onNotification(final NotificationSpec notificationSpec) {
         final PolarNotificationProto.PbPftpPnsHDNotification notification = notifications.create(
                 notificationSpec, cannedReplies(), getContext().getString(R.string.delete));
-        sendNotification(PftpConstants.H2D_PNS_HD_NOTIFICATION, notification.toByteArray());
+        sendNow(PftpConstants.H2D_PNS_HD_NOTIFICATION, notification.toByteArray());
     }
 
     @Override
@@ -491,7 +504,7 @@ public class PolarPftpDeviceSupport extends AbstractBTLESingleDeviceSupport {
             final PolarNotificationProto.PbPftpPnsHDNotification notification = notifications.incomingCall(callSpec,
                     getContext().getString(R.string.call_accept),
                     getContext().getString(R.string.call_rejection_method_reject));
-            sendNotification(PftpConstants.H2D_PNS_HD_NOTIFICATION, notification.toByteArray());
+            sendNow(PftpConstants.H2D_PNS_HD_NOTIFICATION, notification.toByteArray());
         } else {
             removeNotification(PolarNotifications.CALL_NOTIFICATION_ID, false);
         }
@@ -500,7 +513,7 @@ public class PolarPftpDeviceSupport extends AbstractBTLESingleDeviceSupport {
     private void removeNotification(final int id, final boolean evenIfUnknown) {
         final PolarNotificationProto.PbPftpPnsHDNotification removal = notifications.remove(id, evenIfUnknown);
         if (removal != null) {
-            sendNotification(PftpConstants.H2D_PNS_HD_NOTIFICATION, removal.toByteArray());
+            sendNow(PftpConstants.H2D_PNS_HD_NOTIFICATION, removal.toByteArray());
         }
     }
 
@@ -586,7 +599,7 @@ public class PolarPftpDeviceSupport extends AbstractBTLESingleDeviceSupport {
                 }
             }
         }
-        sendNotification(PftpConstants.H2D_MEDIA_DATA, data.build().toByteArray());
+        sendNow(PftpConstants.H2D_MEDIA_DATA, data.build().toByteArray());
     }
 
     private void sendPlaybackState() {
@@ -615,7 +628,7 @@ public class PolarPftpDeviceSupport extends AbstractBTLESingleDeviceSupport {
                 }
             }
         }
-        sendNotification(PftpConstants.H2D_MEDIA_PLAYBACK_STATE, state.build().toByteArray());
+        sendNow(PftpConstants.H2D_MEDIA_PLAYBACK_STATE, state.build().toByteArray());
     }
 
     private int volumePercent() {
