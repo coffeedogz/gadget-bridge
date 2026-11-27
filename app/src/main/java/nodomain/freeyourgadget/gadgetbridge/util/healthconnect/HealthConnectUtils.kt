@@ -1,4 +1,4 @@
-/*  Copyright (C) 2025 LLan, Gideon Zenz
+/*  Copyright (C) 2025-2026 LLan, Gideon Zenz, Thomas Kuehne
 
     This file is part of Gadgetbridge.
 
@@ -722,6 +722,10 @@ class HealthConnectUtils {
                         }
                     }
                 }
+                HealthConnectPermissionManager.HealthConnectDataType.FLOORS_CLIMBED -> sliceStats.add(FloorsClimbedSyncer.sync(
+                    healthConnectClient, gbDevice, metadata, offset,
+                    currentSliceStartTs, currentSliceEndTs, grantedPermissions
+                ))
                 HealthConnectPermissionManager.HealthConnectDataType.SLEEP -> {
                     // Handled statefully in the slice loop; identity carried across slices.
                 }
@@ -850,6 +854,14 @@ class HealthConnectUtils {
             dataType: HealthConnectPermissionManager.HealthConnectDataType
         ): Instant? {
             return when (val provider = getProviderForDataType(deviceCoordinator, device, db, dataType)) {
+                is GenericMetricSampleProvider -> {
+                    val sample = if (dataType == HealthConnectPermissionManager.HealthConnectDataType.FLOORS_CLIMBED) {
+                        provider.getFirstSample(MetricSample.Metric.DAILY_TOTAL_ASCENT)
+                    } else {
+                        provider.firstSample
+                    }
+                    sample?.timestamp?.takeIf { it > MIN_VALID_SAMPLE_MILLIS }?.let { Instant.ofEpochMilli(it) }
+                }
                 is TimeSampleProvider<*> -> {
                     provider.firstSample?.timestamp?.takeIf { it > MIN_VALID_SAMPLE_MILLIS }?.let { Instant.ofEpochMilli(it) }
                 }
@@ -883,7 +895,12 @@ class HealthConnectUtils {
                 // The metrics table holds every metric: bound the range by the synced metric only,
                 // otherwise samples of other metrics widen it for nothing.
                 is GenericMetricSampleProvider -> {
-                    provider.getLatestSample(MetricSample.Metric.GENERIC_RESTING_METABOLIC_RATE)?.timestamp?.takeIf { it > 0 }?.let { Instant.ofEpochMilli(it) }
+                    val metric = if (dataType == HealthConnectPermissionManager.HealthConnectDataType.FLOORS_CLIMBED) {
+                        MetricSample.Metric.DAILY_TOTAL_ASCENT
+                    } else {
+                        MetricSample.Metric.GENERIC_RESTING_METABOLIC_RATE
+                    }
+                    provider.getLatestSample(metric)?.timestamp?.takeIf { it > 0 }?.let { Instant.ofEpochMilli(it) }
                 }
                 is TimeSampleProvider<*> -> {
                     provider.latestSample?.timestamp?.takeIf { it > 0 }?.let { Instant.ofEpochMilli(it) }
@@ -921,6 +938,7 @@ class HealthConnectUtils {
                 HealthConnectPermissionManager.HealthConnectDataType.RESPIRATORY_RATE -> coordinator.getRespiratoryRateSampleProvider(device, db.daoSession)
                 HealthConnectPermissionManager.HealthConnectDataType.RESTING_HEART_RATE -> coordinator.getHeartRateRestingSampleProvider(device, db.daoSession)
                 HealthConnectPermissionManager.HealthConnectDataType.BASAL_METABOLIC_RATE -> coordinator.getMetricsSampleProvider(device, db.daoSession)
+                HealthConnectPermissionManager.HealthConnectDataType.FLOORS_CLIMBED -> coordinator.getMetricsSampleProvider(device, db.daoSession)
                 HealthConnectPermissionManager.HealthConnectDataType.BLOOD_GLUCOSE -> GlucoseSampleProvider(device, db.daoSession)
                 HealthConnectPermissionManager.HealthConnectDataType.BLOOD_PRESSURE -> coordinator.getBloodPressureSampleProvider(device, db.daoSession)
                 HealthConnectPermissionManager.HealthConnectDataType.WEIGHT -> coordinator.getWeightSampleProvider(device, db.daoSession)

@@ -1,4 +1,4 @@
-/*  Copyright (C) 2025 Gideon Zenz
+/*  Copyright (C) 2025-2026 Gideon Zenz, Thomas Kuehne
 
     This file is part of Gadgetbridge.
 
@@ -54,6 +54,7 @@ object HealthConnectPermissionManager {
 
     enum class HealthConnectDataType {
         ACTIVITY,
+        FLOORS_CLIMBED,
         SLEEP,
         VO2MAX,
         HRV,
@@ -79,6 +80,7 @@ object HealthConnectPermissionManager {
                 HealthPermission.getWritePermission(TotalCaloriesBurnedRecord::class),
                 HealthPermission.getWritePermission(DistanceRecord::class)
             )
+            HealthConnectDataType.FLOORS_CLIMBED -> setOf(HealthPermission.getWritePermission(FloorsClimbedRecord::class))
             HealthConnectDataType.SLEEP -> setOf(HealthPermission.getWritePermission(SleepSessionRecord::class))
             HealthConnectDataType.VO2MAX -> setOf(HealthPermission.getWritePermission(Vo2MaxRecord::class))
             HealthConnectDataType.HRV -> setOf(HealthPermission.getWritePermission(HeartRateVariabilityRmssdRecord::class))

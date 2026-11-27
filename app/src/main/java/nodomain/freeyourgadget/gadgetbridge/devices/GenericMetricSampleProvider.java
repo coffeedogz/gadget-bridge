@@ -200,6 +200,30 @@ public class GenericMetricSampleProvider extends AbstractTimeSampleProvider<Gene
         return new GenericMetricSample();
     }
 
+    @Nullable
+    public GenericMetricSample getFirstSample(@NonNull final MetricSample.Metric metric) {
+        final Device dbDevice = DBHelper.findDevice(getDevice(), getSession());
+        if (dbDevice == null) {
+            // no device, no sample
+            return null;
+        }
+
+        final AbstractDao<GenericMetricSample, ?> dao = getSampleDao();
+        final QueryBuilder<GenericMetricSample> qb = dao.queryBuilder();
+        final List<GenericMetricSample> samples = qb
+                .where(
+                        GenericMetricSampleDao.Properties.DeviceId.eq(dbDevice.getId()),
+                        GenericMetricSampleDao.Properties.MetricType.eq(metric.dbId)
+                )
+                .orderAsc(GenericMetricSampleDao.Properties.Timestamp)
+                .limit(1)
+                .list();
+        if (samples.isEmpty()) {
+            return null;
+        }
+        return samples.get(0);
+    }
+
     @NonNull
     public List<GenericMetricSample> getAllSamples(@NonNull final MetricSample.Metric metric, final long timestampFrom, final long timestampTo) {
         final Device dbDevice = DBHelper.findDevice(getDevice(), getSession());
