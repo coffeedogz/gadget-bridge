@@ -600,6 +600,10 @@ public class PolarPftpDeviceSupport extends AbstractBTLESingleDeviceSupport {
                 return;
             case PftpConstants.D2H_SYNC_REQUIRED:
                 LOG.info("Watch requests a sync: {}", GB.hexdump(params));
+                if (settingsChangedOnWatch(params)) {
+                    getFile(PATH_DEVICE_SETTINGS, this::handleDeviceSettings);
+                    getFile(PATH_GENERAL_PREFERENCES, this::handleGeneralPreferences);
+                }
                 syncHealthData();
                 return;
             case PftpConstants.D2H_REST_API_EVENT:
@@ -608,6 +612,20 @@ public class PolarPftpDeviceSupport extends AbstractBTLESingleDeviceSupport {
             default:
                 LOG.debug("Unhandled PFTP notification {}: {}", id, GB.hexdump(params));
         }
+    }
+
+    /** Sync trigger {source: FEATURE, feature_name: "USERSSET"}: settings changed on the watch */
+    private static boolean settingsChangedOnWatch(final byte[] params) {
+        try {
+            for (final PolarPftpProto.PbPFtpSyncTrigger trigger : PolarPftpProto.PbPFtpSyncRequiredParams.parseFrom(params).getSyncTriggersList()) {
+                if ("USERSSET".equals(trigger.getFeatureName())) {
+                    return true;
+                }
+            }
+        } catch (final InvalidProtocolBufferException e) {
+            LOG.warn("Unreadable sync request: {}", GB.hexdump(params));
+        }
+        return false;
     }
 
     private void handleRestApiEvent(final byte[] params) {
