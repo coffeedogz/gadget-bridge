@@ -33,9 +33,7 @@ public class PolarPftpActivityTrackProvider implements ActivityTrackProvider {
         } catch (final InvalidProtocolBufferException e) {
             return null;
         }
-        final PolarTypesProto.PbDuration interval = samples.getRecordingInterval();
-        final long intervalMillis = (interval.getHours() * 3600L + interval.getMinutes() * 60L + interval.getSeconds()) * 1000L
-                + interval.getMillis();
+        final long intervalMillis = millis(samples.getRecordingInterval());
         if (intervalMillis <= 0) {
             return null;
         }
@@ -47,7 +45,7 @@ public class PolarPftpActivityTrackProvider implements ActivityTrackProvider {
         final PolarTrainingProto.PbExerciseRouteSamples route = readRoute(summary.getRawDetailsPath());
         if (route == null) {
             for (int i = 0; i < samples.getHeartRateSamplesCount(); i++) {
-                final ActivityPoint point = new ActivityPoint(new Date(start + i * intervalMillis));
+                final ActivityPoint point = new ActivityPoint(new Date(wallClock(start, i * intervalMillis, samples)));
                 point.setHeartRate(samples.getHeartRateSamples(i));
                 track.addTrackPoint(point);
             }
@@ -57,7 +55,7 @@ public class PolarPftpActivityTrackProvider implements ActivityTrackProvider {
         final int points = Math.min(route.getDurationCount(), Math.min(route.getLatitudeCount(), route.getLongitudeCount()));
         for (int i = 0; i < points; i++) {
             final long offset = route.getDuration(i);
-            final ActivityPoint point = new ActivityPoint(new Date(start + offset));
+            final ActivityPoint point = new ActivityPoint(new Date(wallClock(start, offset, samples)));
             point.setLocation(i < route.getGpsAltitudeCount()
                     ? new GPSCoordinate(route.getLongitude(i), route.getLatitude(i), route.getGpsAltitude(i))
                     : new GPSCoordinate(route.getLongitude(i), route.getLatitude(i)));
@@ -68,6 +66,21 @@ public class PolarPftpActivityTrackProvider implements ActivityTrackProvider {
             track.addTrackPoint(point);
         }
         return track;
+    }
+
+    /** Sample and route offsets count moving time only, as do the pause start times */
+    private static long wallClock(final long start, final long moving, final PolarTrainingProto.PbExerciseSamples samples) {
+        long paused = 0;
+        for (final PolarTrainingProto.PbPauseTime pause : samples.getPauseTimesList()) {
+            if (millis(pause.getStartTime()) <= moving) {
+                paused += millis(pause.getDuration());
+            }
+        }
+        return start + moving + paused;
+    }
+
+    private static long millis(final PolarTypesProto.PbDuration duration) {
+        return (duration.getHours() * 3600L + duration.getMinutes() * 60L + duration.getSeconds()) * 1000L + duration.getMillis();
     }
 
     @Nullable
