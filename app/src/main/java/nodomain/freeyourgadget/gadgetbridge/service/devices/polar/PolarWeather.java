@@ -65,7 +65,8 @@ public final class PolarWeather {
                 continue;
             }
             hourly.computeIfAbsent(at.toLocalDate(), d -> new ArrayList<>()).add(hour(at.getHour(),
-                    h.getConditionCode(), h.getTemp(), 0, h.getHumidity(), h.getWindSpeed(), h.getWindDirection(), 0,
+                    h.getConditionCode(), h.getTemp(), 0, h.getHumidity(), h.getWindSpeed(), h.getWindDirection(),
+                    h.getPressure() > 0 ? h.getPressure() : spec.getPressure(),
                     isNight(spec, at.toLocalTime(), zone)));
         }
 
@@ -76,8 +77,13 @@ public final class PolarWeather {
             if (hours != null) {
                 daily.setHourlyWeatherForecasts(PolarWeatherProto.PbDailyWeatherForecast.PbHourlyWeatherForecasts.newBuilder()
                         .addAllHourlyWeatherForecasts(hours));
-                daily.setThreeHourWeatherForecasts(blocks(hours, 3));
-                daily.setSixHourWeatherForecasts(blocks(hours, 6));
+                // Both block fields or neither: a day with only one of them breaks the watch's detail screen
+                final PolarWeatherProto.PbDailyWeatherForecast.PbMultihourWeatherForecasts threeHour = blocks(hours, 3);
+                final PolarWeatherProto.PbDailyWeatherForecast.PbMultihourWeatherForecasts sixHour = blocks(hours, 6);
+                if (threeHour.getMultihourWeatherForecastsCount() > 0 && sixHour.getMultihourWeatherForecastsCount() > 0) {
+                    daily.setThreeHourWeatherForecasts(threeHour);
+                    daily.setSixHourWeatherForecasts(sixHour);
+                }
             } else {
                 // Days beyond the hourly forecast: the whole day in six hour blocks of the daily values
                 final WeatherSpec.Daily d = dailyFor(spec, i);
@@ -124,14 +130,16 @@ public final class PolarWeather {
                 .setFeelsLikeTemperature(celsius(feelsLikeKelvin != 0 ? feelsLikeKelvin : kelvin))
                 .setHumidity(humidity)
                 .setWindSpeed(windKmh / 3.6f)
-                .setWindDirection(windDirection);
+                .setWindDirection(windDirection)
+                // Polar Flow sends it on every hour; Gadgetbridge has no amount, only a probability
+                .setPrecipitation(0f);
         if (pressure > 0) {
             builder.setSeaLevelPressure(pressure);
         }
         return builder.build();
     }
 
-    /** Hours grouped into blocks of {@code length} hours, starting at multiples of it. */
+    /** Hours grouped into blocks of {@code length} hours, starting at multiples of it; whole blocks only, as Polar Flow sends them. */
     private static PolarWeatherProto.PbDailyWeatherForecast.PbMultihourWeatherForecasts blocks(
             final List<PolarWeatherProto.PbHourlyWeatherForecast> hours, final int length) {
         final Map<Integer, List<PolarWeatherProto.PbHourlyWeatherForecast>> byBlock = new TreeMap<>();
@@ -142,6 +150,9 @@ public final class PolarWeather {
                 PolarWeatherProto.PbDailyWeatherForecast.PbMultihourWeatherForecasts.newBuilder();
         for (final Map.Entry<Integer, List<PolarWeatherProto.PbHourlyWeatherForecast>> entry : byBlock.entrySet()) {
             final List<PolarWeatherProto.PbHourlyWeatherForecast> block = entry.getValue();
+            if (block.size() < length) {
+                continue;
+            }
             float min = Float.MAX_VALUE;
             float max = -Float.MAX_VALUE;
             for (final PolarWeatherProto.PbHourlyWeatherForecast hour : block) {

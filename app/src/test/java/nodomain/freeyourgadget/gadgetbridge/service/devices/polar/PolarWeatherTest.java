@@ -66,7 +66,7 @@ public class PolarWeatherTest {
         spec.setWindSpeed(36f); // km/h
         spec.setTodayMinTemp(278);
         spec.setTodayMaxTemp(285);
-        for (int h = 1; h <= 3; h++) {
+        for (int h = 1; h <= 6; h++) {
             final WeatherSpec.Hourly hourly = new WeatherSpec.Hourly();
             hourly.setTimestamp((int) (noon + h * 3600L));
             hourly.setTemp(283 + h);
@@ -85,14 +85,16 @@ public class PolarWeatherTest {
         assertEquals(2, forecast.getDailyForecastsCount());
         final PolarWeatherProto.PbDailyWeatherForecast today = forecast.getDailyForecasts(0);
         assertEquals(30, today.getDate().getDay());
-        assertEquals(4, today.getHourlyWeatherForecasts().getHourlyWeatherForecastsCount());
+        assertEquals(7, today.getHourlyWeatherForecasts().getHourlyWeatherForecastsCount());
         final PolarWeatherProto.PbHourlyWeatherForecast now = today.getHourlyWeatherForecasts().getHourlyWeatherForecasts(0);
         assertEquals(12, now.getHour());
         assertEquals(9.85f, now.getTemperature(), 0.01f);
         assertEquals(10f, now.getWindSpeed(), 0.01f);
-        // 12-14 and 15 in three hour blocks
+        assertTrue(now.hasPrecipitation());
+        // Whole blocks only: 12-14 and 15-17, then 12-17; hour 18 alone makes none
         assertEquals(2, today.getThreeHourWeatherForecasts().getMultihourWeatherForecastsCount());
         assertEquals(12, today.getThreeHourWeatherForecasts().getMultihourWeatherForecasts(0).getHour());
+        assertEquals(1, today.getSixHourWeatherForecasts().getMultihourWeatherForecastsCount());
 
         final PolarWeatherProto.PbDailyWeatherForecast next = forecast.getDailyForecasts(1);
         assertEquals(4, next.getSixHourWeatherForecasts().getMultihourWeatherForecastsCount());
