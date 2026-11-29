@@ -155,18 +155,46 @@ public final class PolarWeather {
             }
             float min = Float.MAX_VALUE;
             float max = -Float.MAX_VALUE;
+            PolarWeatherProto.PbWeatherIcon icon = block.get(0).getWeatherIcon();
             for (final PolarWeatherProto.PbHourlyWeatherForecast hour : block) {
                 min = Math.min(min, hour.getTemperature());
                 max = Math.max(max, hour.getTemperature());
+                if (notability(hour.getWeatherIcon()) > notability(icon)) {
+                    icon = hour.getWeatherIcon();
+                }
             }
             blocks.addMultihourWeatherForecasts(PolarWeatherProto.PbMultihourWeatherForecast.newBuilder()
                     .setHour(entry.getKey())
                     .setLength(length)
-                    .setWeatherIcon(block.get(block.size() / 2).getWeatherIcon())
+                    .setWeatherIcon(icon)
                     .setMinTemperature(min)
                     .setMaxTemperature(max));
         }
         return blocks.build();
+    }
+
+    /** A block shows its most notable hour: thunder, then snow, sleet, rain, drizzle, mist, then the cloudiest sky. */
+    private static int notability(final PolarWeatherProto.PbWeatherIcon icon) {
+        if (icon.getIconType() == PolarWeatherProto.PbWeatherIcon.PbWeatherIconType.MIST_ICON) {
+            return 20;
+        }
+        final PbStandardWeatherIcon standard = icon.getStandardWeatherIcon();
+        if (standard.getThunder()) {
+            return 60;
+        }
+        if (standard.hasPrecipitation()) {
+            switch (standard.getPrecipitation().getPrecipitationType()) {
+                case SNOW:
+                    return 50;
+                case SLEET:
+                    return 45;
+                case RAIN:
+                    return 40;
+                case DRIZZLE:
+                    return 30;
+            }
+        }
+        return 10 + standard.getCloudiness().getNumber();
     }
 
     private static boolean isNight(final WeatherSpec spec, final LocalTime time, final ZoneId zone) {
@@ -246,7 +274,8 @@ public final class PolarWeather {
     }
 
     private static float celsius(final int kelvin) {
-        return kelvin - 273.15f;
+        // Gadgetbridge's integer Kelvin are Celsius + 273
+        return kelvin - 273f;
     }
 
     private static PolarTypesProto.PbDate date(final LocalDate date) {

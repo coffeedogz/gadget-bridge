@@ -70,7 +70,7 @@ public class PolarWeatherTest {
             final WeatherSpec.Hourly hourly = new WeatherSpec.Hourly();
             hourly.setTimestamp((int) (noon + h * 3600L));
             hourly.setTemp(283 + h);
-            hourly.setConditionCode(500);
+            hourly.setConditionCode(h == 2 ? 500 : 800);
             spec.getHourly().add(hourly);
         }
         final WeatherSpec.Daily tomorrow = new WeatherSpec.Daily();
@@ -88,16 +88,19 @@ public class PolarWeatherTest {
         assertEquals(7, today.getHourlyWeatherForecasts().getHourlyWeatherForecastsCount());
         final PolarWeatherProto.PbHourlyWeatherForecast now = today.getHourlyWeatherForecasts().getHourlyWeatherForecasts(0);
         assertEquals(12, now.getHour());
-        assertEquals(9.85f, now.getTemperature(), 0.01f);
+        assertEquals(10f, now.getTemperature(), 0.01f);
         assertEquals(10f, now.getWindSpeed(), 0.01f);
         assertTrue(now.hasPrecipitation());
         // Whole blocks only: 12-14 and 15-17, then 12-17; hour 18 alone makes none
         assertEquals(2, today.getThreeHourWeatherForecasts().getMultihourWeatherForecastsCount());
         assertEquals(12, today.getThreeHourWeatherForecasts().getMultihourWeatherForecasts(0).getHour());
+        // The rain at 14:00 stands for the whole block
+        assertEquals(PbStandardWeatherIcon.PbPrecipitation.PbPrecipitationType.RAIN, today.getThreeHourWeatherForecasts()
+                .getMultihourWeatherForecasts(0).getWeatherIcon().getStandardWeatherIcon().getPrecipitation().getPrecipitationType());
         assertEquals(1, today.getSixHourWeatherForecasts().getMultihourWeatherForecastsCount());
 
         final PolarWeatherProto.PbDailyWeatherForecast next = forecast.getDailyForecasts(1);
         assertEquals(4, next.getSixHourWeatherForecasts().getMultihourWeatherForecastsCount());
-        assertEquals(1.85f, next.getSixHourWeatherForecasts().getMultihourWeatherForecasts(0).getMinTemperature(), 0.01f);
+        assertEquals(2f, next.getSixHourWeatherForecasts().getMultihourWeatherForecasts(0).getMinTemperature(), 0.01f);
     }
 }
