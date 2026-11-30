@@ -76,5 +76,34 @@ public interface DeviceDiscovery {
     int getDefaultIconResource();
 
     @NonNull
-    DeviceCoordinator.DeviceKind getDeviceKind(@NonNull final GBDevice device);
+    DeviceKind getDeviceKind(@NonNull final GBDevice device);
+
+    enum DeviceKind {
+        UNKNOWN,
+        WATCH,
+        PHONE,
+        SCALE,
+        RING,
+        HEAD_MOUNTED,
+        FITNESS_BAND,
+        CHEST_STRAP,
+        SMART_DISPLAY,
+        SPEAKER,
+        HEADPHONES,
+        SMART_GLASSES,
+        EARBUDS,
+        BIKE_COMPUTER,
+        SMART_CLOCK,
+        THERMOMETER,
+        PV_EQUIPMENT,
+        GLUCOSE_METER,
+        BLOOD_PRESSURE_METER,
+        BATTERY_MONITOR,
+        SCOOTER,
+        CAMERA,
+        VACUUM,
+        GAMEPAD,
+        GYM_EQUIPMENT,
+        PULSE_OXIMETER,
+    }
 }

@@ -23,7 +23,7 @@ import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.Device
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.components.enumList
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.deviceSettings
 import nodomain.freeyourgadget.gadgetbridge.devices.AbstractBLClassicDeviceCoordinator
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceDiscovery
 import nodomain.freeyourgadget.gadgetbridge.devices.cards.QuickControl
 import nodomain.freeyourgadget.gadgetbridge.devices.cards.QuickControls
 import nodomain.freeyourgadget.gadgetbridge.devices.nothing.prefs.NothingAudioMode
@@ -50,8 +50,8 @@ abstract class AbstractEarCoordinator : AbstractBLClassicDeviceCoordinator() {
 
     override fun supportsCallControl(device: GBDevice): Boolean = true
 
-    override fun getDeviceKind(device: GBDevice): DeviceCoordinator.DeviceKind {
-        return DeviceCoordinator.DeviceKind.EARBUDS
+    override fun getDeviceKind(device: GBDevice): DeviceDiscovery.DeviceKind {
+        return DeviceDiscovery.DeviceKind.EARBUDS
     }
 
     override fun getBatteryCount(device: GBDevice): Int {

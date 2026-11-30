@@ -8,7 +8,7 @@ import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.Device
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.components.equalizerPreset
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.deviceSettings
 import nodomain.freeyourgadget.gadgetbridge.devices.AbstractBLClassicDeviceCoordinator
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceDiscovery
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import nodomain.freeyourgadget.gadgetbridge.model.BatteryConfig
 import nodomain.freeyourgadget.gadgetbridge.service.DeviceSupport
@@ -29,8 +29,8 @@ class BaseusBowieMc1Coordinator : AbstractBLClassicDeviceCoordinator() {
 
     override fun getBondingStyle(): Int = BONDING_STYLE_NONE
 
-    override fun getDeviceKind(device: GBDevice): DeviceCoordinator.DeviceKind =
-        DeviceCoordinator.DeviceKind.EARBUDS
+    override fun getDeviceKind(device: GBDevice): DeviceDiscovery.DeviceKind =
+        DeviceDiscovery.DeviceKind.EARBUDS
 
     override fun isExperimental(): Boolean = true
 

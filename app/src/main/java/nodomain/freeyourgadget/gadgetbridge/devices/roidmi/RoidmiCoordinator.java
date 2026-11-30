@@ -23,7 +23,7 @@ import nodomain.freeyourgadget.gadgetbridge.R;
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSpecificSettings;
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSpecificSettingsScreen;
 import nodomain.freeyourgadget.gadgetbridge.devices.AbstractBLClassicDeviceCoordinator;
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceDiscovery;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 
 public abstract class RoidmiCoordinator extends AbstractBLClassicDeviceCoordinator {
@@ -54,8 +54,8 @@ public abstract class RoidmiCoordinator extends AbstractBLClassicDeviceCoordinat
     }
 
     @Override
-    public DeviceCoordinator.DeviceKind getDeviceKind(@NonNull GBDevice device) {
-        return DeviceCoordinator.DeviceKind.UNKNOWN;
+    public DeviceDiscovery.DeviceKind getDeviceKind(@NonNull GBDevice device) {
+        return DeviceDiscovery.DeviceKind.UNKNOWN;
     }
 
     @Override

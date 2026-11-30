@@ -26,8 +26,8 @@ import nodomain.freeyourgadget.gadgetbridge.BuildConfig
 import nodomain.freeyourgadget.gadgetbridge.R
 import nodomain.freeyourgadget.gadgetbridge.activities.AbstractGBActivity
 import nodomain.freeyourgadget.gadgetbridge.databinding.ActivityDeviceTypePickerBinding
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator.ConnectionType
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator.DeviceKind
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceConnection.ConnectionType
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceDiscovery.DeviceKind
 import nodomain.freeyourgadget.gadgetbridge.model.DeviceType
 import nodomain.freeyourgadget.gadgetbridge.util.preferences.MacAddressInputFilter
 import java.util.Random

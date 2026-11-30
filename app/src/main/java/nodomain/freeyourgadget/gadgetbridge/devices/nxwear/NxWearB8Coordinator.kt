@@ -34,7 +34,7 @@ import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.ListEn
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.deviceSettings
 import nodomain.freeyourgadget.gadgetbridge.capabilities.HeartRateCapability
 import nodomain.freeyourgadget.gadgetbridge.devices.AbstractBLEDeviceCoordinator
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceDiscovery
 import nodomain.freeyourgadget.gadgetbridge.devices.SampleProvider
 import nodomain.freeyourgadget.gadgetbridge.devices.GenericSpo2SampleProvider
 import nodomain.freeyourgadget.gadgetbridge.devices.GenericStressSampleProvider
@@ -233,7 +233,7 @@ class NxWearB8Coordinator : AbstractBLEDeviceCoordinator() {
         HeartRateCapability.MeasurementInterval.HOUR_1,
     )
 
-    override fun getDeviceKind(device: GBDevice): DeviceCoordinator.DeviceKind = DeviceCoordinator.DeviceKind.WATCH
+    override fun getDeviceKind(device: GBDevice): DeviceDiscovery.DeviceKind = DeviceDiscovery.DeviceKind.WATCH
 
     override fun supportsPowerOff(device: GBDevice): Boolean = true
 

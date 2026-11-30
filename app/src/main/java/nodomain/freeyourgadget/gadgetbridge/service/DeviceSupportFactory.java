@@ -42,7 +42,6 @@ import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.GBException;
 import nodomain.freeyourgadget.gadgetbridge.R;
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceConnection;
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.pebble.PebbleSupport;
 import nodomain.freeyourgadget.gadgetbridge.util.preferences.DevicePrefs;
@@ -64,7 +63,7 @@ public class DeviceSupportFactory {
 
     @Nullable
     public synchronized DeviceSupport createDeviceSupport(final @NonNull GBDevice device) throws GBException {
-        if (device.getDeviceCoordinator().getConnectionType() == DeviceCoordinator.ConnectionType.USB) {
+        if (device.getDeviceCoordinator().getConnectionType() == DeviceConnection.ConnectionType.USB) {
             return createUsbDeviceSupport(device);
         }
 

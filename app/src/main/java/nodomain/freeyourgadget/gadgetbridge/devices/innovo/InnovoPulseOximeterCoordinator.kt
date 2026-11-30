@@ -2,7 +2,7 @@ package nodomain.freeyourgadget.gadgetbridge.devices.innovo
 
 import nodomain.freeyourgadget.gadgetbridge.R
 import nodomain.freeyourgadget.gadgetbridge.devices.AbstractBLEDeviceCoordinator
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceDiscovery
 import nodomain.freeyourgadget.gadgetbridge.devices.GenericRespiratoryRateSampleProvider
 import nodomain.freeyourgadget.gadgetbridge.devices.GenericSpo2SampleProvider
 import nodomain.freeyourgadget.gadgetbridge.devices.SampleProvider
@@ -42,8 +42,8 @@ class InnovoPulseOximeterCoordinator : AbstractBLEDeviceCoordinator() {
         return false
     }
 
-    override fun getDeviceKind(device: GBDevice): DeviceCoordinator.DeviceKind {
-        return DeviceCoordinator.DeviceKind.PULSE_OXIMETER
+    override fun getDeviceKind(device: GBDevice): DeviceDiscovery.DeviceKind {
+        return DeviceDiscovery.DeviceKind.PULSE_OXIMETER
     }
 
     override fun supportsHeartRateMeasurement(device: GBDevice): Boolean {

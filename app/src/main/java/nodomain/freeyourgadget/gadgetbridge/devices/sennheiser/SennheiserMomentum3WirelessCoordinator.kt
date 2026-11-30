@@ -11,7 +11,7 @@ import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.compon
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.components.multipointPairing
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.deviceSettings
 import nodomain.freeyourgadget.gadgetbridge.devices.AbstractBLClassicDeviceCoordinator
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceDiscovery
 import nodomain.freeyourgadget.gadgetbridge.devices.cards.QuickControl
 import nodomain.freeyourgadget.gadgetbridge.devices.cards.QuickControlDialog
 import nodomain.freeyourgadget.gadgetbridge.devices.cards.QuickControlOption
@@ -33,8 +33,8 @@ class SennheiserMomentum3WirelessCoordinator : AbstractBLClassicDeviceCoordinato
 
     override fun getSupportedDeviceName(): Pattern = Pattern.compile("MOMENTUM 3")
 
-    override fun getDeviceKind(device: GBDevice): DeviceCoordinator.DeviceKind =
-        DeviceCoordinator.DeviceKind.HEADPHONES
+    override fun getDeviceKind(device: GBDevice): DeviceDiscovery.DeviceKind =
+        DeviceDiscovery.DeviceKind.HEADPHONES
 
     override fun getBatteryCount(device: GBDevice): Int = 1
 

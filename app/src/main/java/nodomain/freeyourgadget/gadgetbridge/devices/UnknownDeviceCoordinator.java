@@ -157,7 +157,7 @@ public class UnknownDeviceCoordinator extends AbstractDeviceCoordinator {
     }
 
     @Override
-    public DeviceCoordinator.DeviceKind getDeviceKind(@NonNull GBDevice device) {
-        return DeviceCoordinator.DeviceKind.UNKNOWN;
+    public DeviceDiscovery.DeviceKind getDeviceKind(@NonNull GBDevice device) {
+        return DeviceDiscovery.DeviceKind.UNKNOWN;
     }
 }

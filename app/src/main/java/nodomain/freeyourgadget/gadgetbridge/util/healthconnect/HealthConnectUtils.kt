@@ -33,7 +33,7 @@ import nodomain.freeyourgadget.gadgetbridge.GBApplication
 import nodomain.freeyourgadget.gadgetbridge.R
 import nodomain.freeyourgadget.gadgetbridge.database.DBHandler
 import nodomain.freeyourgadget.gadgetbridge.database.DBHelper
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceDiscovery
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceHealthData
 import nodomain.freeyourgadget.gadgetbridge.devices.GenericMetricSampleProvider
 import nodomain.freeyourgadget.gadgetbridge.devices.GlucoseSampleProvider
@@ -273,14 +273,14 @@ class HealthConnectUtils {
             }
             val device = Device(
                 type = when (deviceCoordinator.getDeviceKind(gbDevice)) {
-                    DeviceCoordinator.DeviceKind.WATCH -> Device.TYPE_WATCH
-                    DeviceCoordinator.DeviceKind.PHONE -> Device.TYPE_PHONE
-                    DeviceCoordinator.DeviceKind.SCALE -> Device.TYPE_SCALE
-                    DeviceCoordinator.DeviceKind.RING -> Device.TYPE_RING
-                    DeviceCoordinator.DeviceKind.HEAD_MOUNTED -> Device.TYPE_HEAD_MOUNTED
-                    DeviceCoordinator.DeviceKind.FITNESS_BAND -> Device.TYPE_FITNESS_BAND
-                    DeviceCoordinator.DeviceKind.CHEST_STRAP -> Device.TYPE_CHEST_STRAP
-                    DeviceCoordinator.DeviceKind.SMART_DISPLAY -> Device.TYPE_SMART_DISPLAY
+                    DeviceDiscovery.DeviceKind.WATCH -> Device.TYPE_WATCH
+                    DeviceDiscovery.DeviceKind.PHONE -> Device.TYPE_PHONE
+                    DeviceDiscovery.DeviceKind.SCALE -> Device.TYPE_SCALE
+                    DeviceDiscovery.DeviceKind.RING -> Device.TYPE_RING
+                    DeviceDiscovery.DeviceKind.HEAD_MOUNTED -> Device.TYPE_HEAD_MOUNTED
+                    DeviceDiscovery.DeviceKind.FITNESS_BAND -> Device.TYPE_FITNESS_BAND
+                    DeviceDiscovery.DeviceKind.CHEST_STRAP -> Device.TYPE_CHEST_STRAP
+                    DeviceDiscovery.DeviceKind.SMART_DISPLAY -> Device.TYPE_SMART_DISPLAY
                     else -> Device.TYPE_UNKNOWN
                 },
                 manufacturer = manufacturer,

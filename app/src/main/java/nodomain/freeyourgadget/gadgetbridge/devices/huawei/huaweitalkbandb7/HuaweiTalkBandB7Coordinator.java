@@ -5,7 +5,7 @@ import androidx.annotation.NonNull;
 import java.util.regex.Pattern;
 
 import nodomain.freeyourgadget.gadgetbridge.R;
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceDiscovery;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.HuaweiBRCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.HuaweiConstants;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
@@ -27,7 +27,7 @@ public class HuaweiTalkBandB7Coordinator extends HuaweiBRCoordinator {
     }
 
     @Override
-    public DeviceCoordinator.DeviceKind getDeviceKind(@NonNull GBDevice device) {
-        return DeviceCoordinator.DeviceKind.FITNESS_BAND;
+    public DeviceDiscovery.DeviceKind getDeviceKind(@NonNull GBDevice device) {
+        return DeviceDiscovery.DeviceKind.FITNESS_BAND;
     }
 }

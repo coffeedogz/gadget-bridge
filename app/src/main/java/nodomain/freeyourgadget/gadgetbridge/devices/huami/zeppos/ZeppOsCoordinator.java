@@ -49,7 +49,7 @@ import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSpec
 import nodomain.freeyourgadget.gadgetbridge.capabilities.HeartRateCapability;
 import nodomain.freeyourgadget.gadgetbridge.capabilities.loyaltycards.BarcodeFormat;
 import nodomain.freeyourgadget.gadgetbridge.capabilities.password.PasswordCapabilityImpl;
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceConnection;
 import nodomain.freeyourgadget.gadgetbridge.devices.InstallHandler;
 import nodomain.freeyourgadget.gadgetbridge.devices.SampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.devices.huami.HuamiConst;
@@ -121,8 +121,8 @@ public abstract class ZeppOsCoordinator extends HuamiCoordinator {
     @Override
     public final DeviceSupport createDeviceSupport(@NonNull final GBDevice device) {
         // Prioritize user choice
-        DeviceCoordinator.ConnectionType connType = GBApplication.getDevicePrefs(device).getForcedConnectionTypeFromPrefs();
-        if (connType == DeviceCoordinator.ConnectionType.BOTH) {
+        DeviceConnection.ConnectionType connType = GBApplication.getDevicePrefs(device).getForcedConnectionTypeFromPrefs();
+        if (connType == DeviceConnection.ConnectionType.BOTH) {
             connType = getConnectionType();
         }
 

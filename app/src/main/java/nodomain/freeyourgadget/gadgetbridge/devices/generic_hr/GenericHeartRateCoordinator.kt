@@ -2,7 +2,7 @@ package nodomain.freeyourgadget.gadgetbridge.devices.generic_hr
 
 import nodomain.freeyourgadget.gadgetbridge.R
 import nodomain.freeyourgadget.gadgetbridge.devices.AbstractBLEDeviceCoordinator
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceDiscovery
 import nodomain.freeyourgadget.gadgetbridge.devices.SampleProvider
 import nodomain.freeyourgadget.gadgetbridge.entities.AbstractActivitySample
 import nodomain.freeyourgadget.gadgetbridge.entities.DaoSession
@@ -63,7 +63,7 @@ class GenericHeartRateCoordinator : AbstractBLEDeviceCoordinator() {
         return GenericHeartRateActivitySampleProvider(device, session)
     }
 
-    override fun getDeviceKind(device: GBDevice): DeviceCoordinator.DeviceKind {
-        return DeviceCoordinator.DeviceKind.CHEST_STRAP
+    override fun getDeviceKind(device: GBDevice): DeviceDiscovery.DeviceKind {
+        return DeviceDiscovery.DeviceKind.CHEST_STRAP
     }
 }

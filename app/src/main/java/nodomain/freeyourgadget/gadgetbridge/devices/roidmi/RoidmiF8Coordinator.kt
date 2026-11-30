@@ -24,7 +24,7 @@ import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.ListEn
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.deviceSettings
 import nodomain.freeyourgadget.gadgetbridge.devices.AbstractBLEDeviceCoordinator
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCardAction
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceDiscovery
 import nodomain.freeyourgadget.gadgetbridge.devices.deviceCardAction
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import nodomain.freeyourgadget.gadgetbridge.model.TemperatureUnit
@@ -137,8 +137,8 @@ class RoidmiF8Coordinator : AbstractBLEDeviceCoordinator() {
         }
     }
 
-    override fun getDeviceKind(device: GBDevice): DeviceCoordinator.DeviceKind =
-        DeviceCoordinator.DeviceKind.VACUUM
+    override fun getDeviceKind(device: GBDevice): DeviceDiscovery.DeviceKind =
+        DeviceDiscovery.DeviceKind.VACUUM
 
     /**
      * Extra live readings shown on the device card:

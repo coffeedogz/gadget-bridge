@@ -4,7 +4,7 @@ import nodomain.freeyourgadget.gadgetbridge.R
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.DeviceSettingsSpec
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.deviceSettings
 import nodomain.freeyourgadget.gadgetbridge.devices.AbstractBLEDeviceCoordinator
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceDiscovery
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import nodomain.freeyourgadget.gadgetbridge.service.DeviceSupport
 import nodomain.freeyourgadget.gadgetbridge.service.devices.dji.ble.DjiBleSupport
@@ -30,8 +30,8 @@ abstract class AbstractDjiCameraCoordinator : AbstractBLEDeviceCoordinator() {
         return R.drawable.ic_device_camera
     }
 
-    override fun getDeviceKind(device: GBDevice): DeviceCoordinator.DeviceKind {
-        return DeviceCoordinator.DeviceKind.CAMERA
+    override fun getDeviceKind(device: GBDevice): DeviceDiscovery.DeviceKind {
+        return DeviceDiscovery.DeviceKind.CAMERA
     }
 
     override fun supportsGallery(device: GBDevice): Boolean {

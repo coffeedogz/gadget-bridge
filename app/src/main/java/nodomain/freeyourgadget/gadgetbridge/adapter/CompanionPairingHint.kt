@@ -7,7 +7,7 @@ import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.core.content.edit
 import nodomain.freeyourgadget.gadgetbridge.GBApplication
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceConnection
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import nodomain.freeyourgadget.gadgetbridge.util.CompanionDeviceUtil
 import org.slf4j.LoggerFactory
@@ -26,7 +26,7 @@ object CompanionPairingHint {
         if (!device.isInitialized) {
             return false
         }
-        if (device.deviceCoordinator.connectionType == DeviceCoordinator.ConnectionType.USB) {
+        if (device.deviceCoordinator.connectionType == DeviceConnection.ConnectionType.USB) {
             return false
         }
         if (!BluetoothAdapter.checkBluetoothAddress(device.address)) {

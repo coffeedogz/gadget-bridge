@@ -5,7 +5,7 @@ import androidx.annotation.NonNull;
 import java.util.regex.Pattern;
 
 import nodomain.freeyourgadget.gadgetbridge.R;
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceDiscovery;
 import nodomain.freeyourgadget.gadgetbridge.devices.garmin.watches.GarminWatchCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 
@@ -28,8 +28,8 @@ public class GarminVivosmartCoordinator extends GarminWatchCoordinator {
     }
 
     @Override
-    public DeviceCoordinator.DeviceKind getDeviceKind(@NonNull final GBDevice device) {
-        return DeviceCoordinator.DeviceKind.FITNESS_BAND;
+    public DeviceDiscovery.DeviceKind getDeviceKind(@NonNull final GBDevice device) {
+        return DeviceDiscovery.DeviceKind.FITNESS_BAND;
     }
 
     @Override

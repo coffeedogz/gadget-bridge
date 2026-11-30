@@ -5,7 +5,7 @@ import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.Device
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.components.bloodPressureActiveUser
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.deviceSettings
 import nodomain.freeyourgadget.gadgetbridge.devices.AbstractBLEDeviceCoordinator
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceDiscovery
 import nodomain.freeyourgadget.gadgetbridge.devices.GenericBloodPressureSampleProvider
 import nodomain.freeyourgadget.gadgetbridge.entities.DaoSession
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
@@ -34,8 +34,8 @@ class BeurerBm69Coordinator : AbstractBLEDeviceCoordinator() {
         return GenericBloodPressureSupport()
     }
 
-    override fun getDeviceKind(device: GBDevice): DeviceCoordinator.DeviceKind {
-        return DeviceCoordinator.DeviceKind.BLOOD_PRESSURE_METER
+    override fun getDeviceKind(device: GBDevice): DeviceDiscovery.DeviceKind {
+        return DeviceDiscovery.DeviceKind.BLOOD_PRESSURE_METER
     }
 
     override fun getBatteryCount(device: GBDevice): Int {

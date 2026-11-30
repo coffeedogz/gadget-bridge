@@ -28,7 +28,7 @@ import nodomain.freeyourgadget.gadgetbridge.devices.ColmiSpo2SampleProvider
 import nodomain.freeyourgadget.gadgetbridge.devices.ColmiStressSampleProvider
 import nodomain.freeyourgadget.gadgetbridge.devices.ColmiTemperatureSampleProvider
 import nodomain.freeyourgadget.gadgetbridge.devices.ComputedHrvSummarySampleProvider
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceDiscovery
 import nodomain.freeyourgadget.gadgetbridge.devices.SleepSessionProvider
 import nodomain.freeyourgadget.gadgetbridge.devices.yawell.ring.samples.ColmiSleepSessionProvider
 import nodomain.freeyourgadget.gadgetbridge.devices.SampleProvider
@@ -319,7 +319,7 @@ abstract class AbstractYawellRingCoordinator : AbstractBLEDeviceCoordinator() {
         return 2000
     }
 
-    override fun getDeviceKind(device: GBDevice): DeviceCoordinator.DeviceKind {
-        return DeviceCoordinator.DeviceKind.RING
+    override fun getDeviceKind(device: GBDevice): DeviceDiscovery.DeviceKind {
+        return DeviceDiscovery.DeviceKind.RING
     }
 }

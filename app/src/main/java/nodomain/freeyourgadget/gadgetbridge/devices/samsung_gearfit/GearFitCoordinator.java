@@ -26,7 +26,7 @@ import java.util.regex.Pattern;
 import nodomain.freeyourgadget.gadgetbridge.R;
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSpecificSettingsCustomizer;
 import nodomain.freeyourgadget.gadgetbridge.devices.AbstractBLClassicDeviceCoordinator;
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceDiscovery;
 import nodomain.freeyourgadget.gadgetbridge.devices.SampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.entities.DaoSession;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
@@ -172,7 +172,7 @@ public class GearFitCoordinator extends AbstractBLClassicDeviceCoordinator {
 
     @NonNull
     @Override
-    public DeviceCoordinator.DeviceKind getDeviceKind(@NonNull final GBDevice device) {
-        return DeviceCoordinator.DeviceKind.WATCH;
+    public DeviceDiscovery.DeviceKind getDeviceKind(@NonNull final GBDevice device) {
+        return DeviceDiscovery.DeviceKind.WATCH;
     }
 }

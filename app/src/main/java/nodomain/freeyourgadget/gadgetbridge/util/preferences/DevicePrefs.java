@@ -30,7 +30,7 @@ import androidx.annotation.NonNull;
 
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.Language;
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceConnection;
 import nodomain.freeyourgadget.gadgetbridge.model.BatteryConfig;
 import nodomain.freeyourgadget.gadgetbridge.util.Prefs;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
@@ -137,17 +137,17 @@ public class DevicePrefs extends Prefs {
         return getBoolean(PREF_CONNECTION_FORCE_LEGACY_GATT, Build.VERSION.SDK_INT < Build.VERSION_CODES.Q);
     }
 
-    public DeviceCoordinator.ConnectionType getForcedConnectionTypeFromPrefs() {
+    public DeviceConnection.ConnectionType getForcedConnectionTypeFromPrefs() {
         final String connTypePref = getString(DeviceSettingsPreferenceConst.PREF_FORCE_CONNECTION_TYPE, "BOTH");
 
         if ("BLE".equals(connTypePref))
-            return DeviceCoordinator.ConnectionType.BLE;
+            return DeviceConnection.ConnectionType.BLE;
 
         if ("BT_CLASSIC".equals(connTypePref))
-            return DeviceCoordinator.ConnectionType.BT_CLASSIC;
+            return DeviceConnection.ConnectionType.BT_CLASSIC;
 
         // either set to default, unknown option selected, or has not been set
-        return DeviceCoordinator.ConnectionType.BOTH;
+        return DeviceConnection.ConnectionType.BOTH;
     }
 
     public int getHeartRateHighThreshold() {

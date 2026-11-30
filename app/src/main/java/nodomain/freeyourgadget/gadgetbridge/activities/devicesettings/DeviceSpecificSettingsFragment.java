@@ -111,6 +111,7 @@ import nodomain.freeyourgadget.gadgetbridge.activities.musicmanager.MusicManager
 import nodomain.freeyourgadget.gadgetbridge.activities.widgets.WidgetScreensListActivity;
 import nodomain.freeyourgadget.gadgetbridge.capabilities.HeartRateCapability;
 import nodomain.freeyourgadget.gadgetbridge.capabilities.password.PasswordCapabilityImpl;
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceConnection;
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceUiResources;
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceManager;
@@ -1936,7 +1937,7 @@ public class DeviceSpecificSettingsFragment extends AbstractPreferenceFragment i
             );
             deviceSpecificSettings.addRootScreen(R.xml.devicesettings_permissions);
 
-            if (coordinator.getConnectionType() != DeviceCoordinator.ConnectionType.USB) {
+            if (coordinator.getConnectionType() != DeviceConnection.ConnectionType.USB) {
                 // USB devices do not support it (and should not need it)
                 deviceSpecificSettings.addRootScreen(
                         DeviceSpecificSettingsScreen.DEVELOPER,

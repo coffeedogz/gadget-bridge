@@ -78,6 +78,7 @@ import nodomain.freeyourgadget.gadgetbridge.GBException;
 import nodomain.freeyourgadget.gadgetbridge.R;
 import nodomain.freeyourgadget.gadgetbridge.activities.HeartRateUtils;
 import nodomain.freeyourgadget.gadgetbridge.capabilities.loyaltycards.CatimaManager;
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceConnection;
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.externalevents.BluetoothConnectReceiver;
 import nodomain.freeyourgadget.gadgetbridge.externalevents.CalendarReceiver;
@@ -617,7 +618,7 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
                 continue;
             }
 
-            final DeviceCoordinator.ConnectionType connectionType = gbDevice.getDeviceCoordinator().getConnectionType();
+            final DeviceConnection.ConnectionType connectionType = gbDevice.getDeviceCoordinator().getConnectionType();
             if ((connectionType.usesBluetoothLE() || connectionType.usesBluetoothClassic()) && !GBPermission.BLUETOOTH.isGranted(this)) {
                 LOG.warn("connectToDevice - {} skipped, Bluetooth permission not granted", deviceAddress);
                 continue;

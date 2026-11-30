@@ -22,7 +22,7 @@ import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.Device
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.deviceSettings
 import nodomain.freeyourgadget.gadgetbridge.devices.AbstractBLEDeviceCoordinator
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCardAction
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceDiscovery
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import nodomain.freeyourgadget.gadgetbridge.service.DeviceSupport
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.magic_touch.MagicTouchJj02Support
@@ -52,8 +52,8 @@ class MagicTouchJj02Coordinator : AbstractBLEDeviceCoordinator() {
 
     override fun isExperimental(): Boolean = true
 
-    override fun getDeviceKind(device: GBDevice): DeviceCoordinator.DeviceKind =
-        DeviceCoordinator.DeviceKind.UNKNOWN
+    override fun getDeviceKind(device: GBDevice): DeviceDiscovery.DeviceKind =
+        DeviceDiscovery.DeviceKind.UNKNOWN
 
     override fun createDeviceSupport(device: GBDevice): DeviceSupport =
         MagicTouchJj02Support()

@@ -31,7 +31,7 @@ import nodomain.freeyourgadget.gadgetbridge.R;
 import nodomain.freeyourgadget.gadgetbridge.activities.AbstractGBActivity;
 import nodomain.freeyourgadget.gadgetbridge.activities.permissions.DevicePermissionsActivity;
 import nodomain.freeyourgadget.gadgetbridge.adapter.DeviceCandidateAdapter;
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceConnection;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDeviceCandidate;
 import nodomain.freeyourgadget.gadgetbridge.model.ItemWithDetails;
@@ -143,7 +143,7 @@ public class G1PairingActivity extends AbstractGBActivity
         Intent intent = getIntent();
         intent.setExtrasClassLoader(GBDeviceCandidate.class.getClassLoader());
         initialDeviceCandidate =
-                intent.getParcelableExtra(DeviceCoordinator.EXTRA_DEVICE_CANDIDATE);
+                intent.getParcelableExtra(DeviceConnection.EXTRA_DEVICE_CANDIDATE);
 
         // Extract the name of the device and null check it.
         String name = initialDeviceCandidate.getName();
@@ -195,7 +195,7 @@ public class G1PairingActivity extends AbstractGBActivity
         // Populate the list of next side candidates. We examine all other devices in the discovery
         // list and filter them based on name.
         final List<Parcelable> allCandidates =
-                intent.getParcelableArrayListExtra(DeviceCoordinator.EXTRA_DEVICE_ALL_CANDIDATES);
+                intent.getParcelableArrayListExtra(DeviceConnection.EXTRA_DEVICE_ALL_CANDIDATES);
         if (allCandidates != null) {
             nextLensCandidates.clear();
             for (final Parcelable p : allCandidates) {

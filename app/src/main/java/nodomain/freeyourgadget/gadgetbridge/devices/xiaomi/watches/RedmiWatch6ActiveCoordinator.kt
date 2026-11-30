@@ -18,7 +18,8 @@ package nodomain.freeyourgadget.gadgetbridge.devices.xiaomi.watches
 
 import android.util.Size
 import nodomain.freeyourgadget.gadgetbridge.R
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceConnection
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceDiscovery
 import nodomain.freeyourgadget.gadgetbridge.devices.xiaomi.XiaomiCoordinator
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import java.util.regex.Pattern
@@ -36,10 +37,10 @@ class RedmiWatch6ActiveCoordinator : XiaomiCoordinator() {
         return Pattern.compile("^REDMI Watch 6 Active [0-9A-F]{4}$", Pattern.CASE_INSENSITIVE)
     }
 
-    override fun getConnectionType(): DeviceCoordinator.ConnectionType {
+    override fun getConnectionType(): DeviceConnection.ConnectionType {
         // this device likely supports both connection types if we indicate
         // that we are an iOS device in the final auth step
-        return DeviceCoordinator.ConnectionType.BT_CLASSIC
+        return DeviceConnection.ConnectionType.BT_CLASSIC
     }
 
     override fun getDefaultIconResource(): Int {
@@ -54,8 +55,8 @@ class RedmiWatch6ActiveCoordinator : XiaomiCoordinator() {
         return 10
     }
 
-    override fun getDeviceKind(device: GBDevice): DeviceCoordinator.DeviceKind {
-        return DeviceCoordinator.DeviceKind.WATCH
+    override fun getDeviceKind(device: GBDevice): DeviceDiscovery.DeviceKind {
+        return DeviceDiscovery.DeviceKind.WATCH
     }
 
     override fun getScreenSize(): Size {

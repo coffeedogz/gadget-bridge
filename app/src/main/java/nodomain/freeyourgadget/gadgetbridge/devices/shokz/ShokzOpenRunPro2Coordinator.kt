@@ -1,7 +1,7 @@
 package nodomain.freeyourgadget.gadgetbridge.devices.shokz
 
 import nodomain.freeyourgadget.gadgetbridge.R
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceDiscovery
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import nodomain.freeyourgadget.gadgetbridge.service.devices.shokz.ShokzEqualizer
 import java.util.regex.Pattern
@@ -15,8 +15,8 @@ class ShokzOpenRunPro2Coordinator : ShokzCoordinator() {
         return R.string.devicetype_shokz_openrun_pro_2
     }
 
-    override fun getDeviceKind(device: GBDevice): DeviceCoordinator.DeviceKind {
-        return DeviceCoordinator.DeviceKind.HEADPHONES
+    override fun getDeviceKind(device: GBDevice): DeviceDiscovery.DeviceKind {
+        return DeviceDiscovery.DeviceKind.HEADPHONES
     }
 
     // Confirmed against a real device: it does not have onboard storage, so it doesn't

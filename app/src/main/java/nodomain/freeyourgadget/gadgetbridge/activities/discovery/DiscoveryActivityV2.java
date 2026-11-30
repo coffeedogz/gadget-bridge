@@ -88,6 +88,7 @@ import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSett
 import nodomain.freeyourgadget.gadgetbridge.activities.pairing.DevicePairingActivity;
 import nodomain.freeyourgadget.gadgetbridge.adapter.DeviceCandidateAdapter;
 import nodomain.freeyourgadget.gadgetbridge.adapter.SimpleIconListAdapter;
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceConnection;
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceUiResources;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
@@ -660,8 +661,8 @@ public class DiscoveryActivityV2 extends AbstractGBActivity implements AdapterVi
     private void startPair(final GBDeviceCandidate deviceCandidate, final DeviceCoordinator coordinator) {
         final Class<? extends Activity> pairingActivity = coordinator.getPairingActivity();
         final Intent intent = new Intent(this, pairingActivity != null ? pairingActivity : DevicePairingActivity.class);
-        intent.putExtra(DeviceCoordinator.EXTRA_DEVICE_CANDIDATE, deviceCandidate);
-        intent.putParcelableArrayListExtra(DeviceCoordinator.EXTRA_DEVICE_ALL_CANDIDATES, deviceCandidates);
+        intent.putExtra(DeviceConnection.EXTRA_DEVICE_CANDIDATE, deviceCandidate);
+        intent.putParcelableArrayListExtra(DeviceConnection.EXTRA_DEVICE_ALL_CANDIDATES, deviceCandidates);
         startActivityForResult(intent, CHILD_RESULT);
     }
 
@@ -748,7 +749,7 @@ public class DiscoveryActivityV2 extends AbstractGBActivity implements AdapterVi
         forceDeviceTypeLauncher.launch(new PickDeviceType.Input(
                 R.string.add_test_device,
                 deviceCandidate.getMacAddress(),
-                EnumSet.complementOf(EnumSet.of(DeviceCoordinator.ConnectionType.USB))
+                EnumSet.complementOf(EnumSet.of(DeviceConnection.ConnectionType.USB))
         ));
     }
 

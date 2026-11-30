@@ -40,7 +40,7 @@ import java.util.UUID;
 
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventUpdatePreferences;
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceConnection;
 import nodomain.freeyourgadget.gadgetbridge.devices.SleepAsAndroidFeature;
 import nodomain.freeyourgadget.gadgetbridge.devices.xiaomi.XiaomiCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.xiaomi.XiaomiFWHelper;
@@ -141,9 +141,9 @@ public class XiaomiSupport extends AbstractBluetoothDeviceSupport {
     }
 
     private XiaomiConnectionSupport createConnectionSpecificSupport() {
-        DeviceCoordinator.ConnectionType connType = getCoordinator().getConnectionType();
+        DeviceConnection.ConnectionType connType = getCoordinator().getConnectionType();
 
-        if (connType == DeviceCoordinator.ConnectionType.BOTH) {
+        if (connType == DeviceConnection.ConnectionType.BOTH) {
             connType = getDevicePrefs().getForcedConnectionTypeFromPrefs();
         }
 

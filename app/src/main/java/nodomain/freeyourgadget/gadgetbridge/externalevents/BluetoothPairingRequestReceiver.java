@@ -26,7 +26,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceConnection;
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.service.DeviceCommunicationService;
 
@@ -58,7 +57,7 @@ public class BluetoothPairingRequestReceiver extends BroadcastReceiver {
 
             DeviceConnection coordinator = gbDevice.getDeviceCoordinator();
             try {
-                if (coordinator.getBondingStyle() == DeviceCoordinator.BONDING_STYLE_NONE) {
+                if (coordinator.getBondingStyle() == DeviceConnection.BONDING_STYLE_NONE) {
                     LOG.info("Aborting unwanted pairing request");
                     abortBroadcast();
                 }

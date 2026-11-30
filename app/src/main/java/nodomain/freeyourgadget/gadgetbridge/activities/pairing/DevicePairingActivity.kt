@@ -21,7 +21,7 @@ import nodomain.freeyourgadget.gadgetbridge.activities.AuthKeyActivity
 import nodomain.freeyourgadget.gadgetbridge.activities.permissions.DevicePermissionsActivity
 import nodomain.freeyourgadget.gadgetbridge.databinding.ActivityDevicePairingBinding
 import nodomain.freeyourgadget.gadgetbridge.databinding.ItemPairingStepBinding
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceConnection
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDeviceCandidate
 import nodomain.freeyourgadget.gadgetbridge.util.CompanionDeviceUtil
 import nodomain.freeyourgadget.gadgetbridge.util.GB
@@ -38,7 +38,7 @@ class DevicePairingActivity : AbstractGBActivity() {
             initializer {
                 DevicePairingViewModel(
                     application,
-                    intent.getParcelableCompat<GBDeviceCandidate>(DeviceCoordinator.EXTRA_DEVICE_CANDIDATE)!!
+                    intent.getParcelableCompat<GBDeviceCandidate>(DeviceConnection.EXTRA_DEVICE_CANDIDATE)!!
                 )
             }
         }
@@ -53,7 +53,7 @@ class DevicePairingActivity : AbstractGBActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (intent.getParcelableCompat<GBDeviceCandidate>(DeviceCoordinator.EXTRA_DEVICE_CANDIDATE) == null) {
+        if (intent.getParcelableCompat<GBDeviceCandidate>(DeviceConnection.EXTRA_DEVICE_CANDIDATE) == null) {
             LOG.error("No device candidate provided")
             finish()
             return
@@ -106,8 +106,8 @@ class DevicePairingActivity : AbstractGBActivity() {
         // A bonded device is found in the bonded devices, a device that is not bonded only by a scan
         val useLe = bluetoothDevice?.bondState != BluetoothDevice.BOND_BONDED &&
             when (viewModel.coordinator.connectionType) {
-                DeviceCoordinator.ConnectionType.BLE -> true
-                DeviceCoordinator.ConnectionType.BT_CLASSIC -> false
+                DeviceConnection.ConnectionType.BLE -> true
+                DeviceConnection.ConnectionType.BT_CLASSIC -> false
                 else -> bluetoothDevice?.type == BluetoothDevice.DEVICE_TYPE_LE ||
                     bluetoothDevice?.type == BluetoothDevice.DEVICE_TYPE_DUAL
             }

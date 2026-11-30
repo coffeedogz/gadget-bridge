@@ -16,7 +16,8 @@
     along with this program.  If not, see <https://www.gnu.org/licenses/>. */
 package nodomain.freeyourgadget.gadgetbridge.devices.soundpeats
 
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceConnection
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceDiscovery
 import nodomain.freeyourgadget.gadgetbridge.devices.MockCoordinatorDependencies
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import nodomain.freeyourgadget.gadgetbridge.model.DeviceType
@@ -51,9 +52,9 @@ class SoundpeatsQ3ProCoordinatorTest {
 
     @Test
     fun testDeviceKindAndManufacturer() {
-        assertEquals(DeviceCoordinator.DeviceKind.EARBUDS, coordinator.getDeviceKind(device))
+        assertEquals(DeviceDiscovery.DeviceKind.EARBUDS, coordinator.getDeviceKind(device))
         assertEquals("Soundpeats", coordinator.manufacturer)
-        assertEquals(DeviceCoordinator.BONDING_STYLE_NONE, coordinator.bondingStyle)
+        assertEquals(DeviceConnection.BONDING_STYLE_NONE, coordinator.bondingStyle)
         assertTrue(coordinator.isExperimental())
     }
 

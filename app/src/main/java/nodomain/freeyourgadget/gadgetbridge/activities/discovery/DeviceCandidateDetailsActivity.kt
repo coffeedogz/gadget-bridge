@@ -25,7 +25,7 @@ import nodomain.freeyourgadget.gadgetbridge.activities.AbstractGBActivity
 import nodomain.freeyourgadget.gadgetbridge.databinding.ActivityDeviceCandidateDetailsBinding
 import nodomain.freeyourgadget.gadgetbridge.databinding.ItemDeviceCandidateDetailsRowBinding
 import nodomain.freeyourgadget.gadgetbridge.databinding.ItemDeviceCandidateDetailsSectionBinding
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceConnection
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDeviceCandidate
 import nodomain.freeyourgadget.gadgetbridge.service.btle.BleNamesResolver
 import nodomain.freeyourgadget.gadgetbridge.util.DeviceHelper
@@ -58,7 +58,7 @@ class DeviceCandidateDetailsActivity : AbstractGBActivity(), MenuProvider {
         setContentView(binding.root)
         addMenuProvider(this)
 
-        val extraCandidate = intent.getParcelableCompat<GBDeviceCandidate>(DeviceCoordinator.EXTRA_DEVICE_CANDIDATE)
+        val extraCandidate = intent.getParcelableCompat<GBDeviceCandidate>(DeviceConnection.EXTRA_DEVICE_CANDIDATE)
         if (extraCandidate == null) {
             GB.toast("Missing device candidate", Toast.LENGTH_LONG, GB.ERROR)
             finish()
@@ -494,7 +494,7 @@ class DeviceCandidateDetailsActivity : AbstractGBActivity(), MenuProvider {
         @JvmStatic
         fun newIntent(context: Context, candidate: GBDeviceCandidate): Intent {
             return Intent(context, DeviceCandidateDetailsActivity::class.java)
-                .putExtra(DeviceCoordinator.EXTRA_DEVICE_CANDIDATE, candidate)
+                .putExtra(DeviceConnection.EXTRA_DEVICE_CANDIDATE, candidate)
         }
 
         /**

@@ -49,6 +49,7 @@ import nodomain.freeyourgadget.gadgetbridge.activities.discovery.DiscoveryActivi
 import nodomain.freeyourgadget.gadgetbridge.activities.permissions.DevicePermissionsActivity;
 import nodomain.freeyourgadget.gadgetbridge.database.DBHandler;
 import nodomain.freeyourgadget.gadgetbridge.database.DBHelper;
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceConnection;
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.entities.DaoSession;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
@@ -76,7 +77,7 @@ public class MiBandPairingActivity extends AbstractGBActivity implements Bonding
         setContentView(R.layout.activity_mi_band_pairing);
 
         message = findViewById(R.id.miband_pair_message);
-        this.deviceCandidate = getIntent().getParcelableExtra(DeviceCoordinator.EXTRA_DEVICE_CANDIDATE);
+        this.deviceCandidate = getIntent().getParcelableExtra(DeviceConnection.EXTRA_DEVICE_CANDIDATE);
         if (deviceCandidate == null && savedInstanceState != null) {
             this.deviceCandidate = savedInstanceState.getParcelable(STATE_DEVICE_CANDIDATE);
         }

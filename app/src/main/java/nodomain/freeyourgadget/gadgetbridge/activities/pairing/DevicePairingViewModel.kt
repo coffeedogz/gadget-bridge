@@ -22,7 +22,6 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import nodomain.freeyourgadget.gadgetbridge.GBApplication
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceConnection
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDeviceCandidate
 import nodomain.freeyourgadget.gadgetbridge.service.AbstractDeviceSupport
@@ -126,7 +125,7 @@ class DevicePairingViewModel(
         val context = getApplication<Application>()
         val address = candidate.macAddress
         val needsAssociation = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-            coordinator.connectionType != DeviceCoordinator.ConnectionType.USB &&
+            coordinator.connectionType != DeviceConnection.ConnectionType.USB &&
             BluetoothAdapter.checkBluetoothAddress(address) &&
             CompanionDeviceUtil.getCompanionDeviceManager(context) != null &&
             !CompanionDeviceUtil.isCompanionAssociated(context, address)
@@ -135,8 +134,8 @@ class DevicePairingViewModel(
             BondMode.NONE
         } else {
             when (coordinator.bondingStyle) {
-                DeviceCoordinator.BONDING_STYLE_NONE, DeviceCoordinator.BONDING_STYLE_LAZY -> BondMode.NONE
-                DeviceCoordinator.BONDING_STYLE_ASK -> BondMode.ASK
+                DeviceConnection.BONDING_STYLE_NONE, DeviceConnection.BONDING_STYLE_LAZY -> BondMode.NONE
+                DeviceConnection.BONDING_STYLE_ASK -> BondMode.ASK
                 else -> BondMode.BOND
             }
         }

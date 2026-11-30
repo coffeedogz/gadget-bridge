@@ -31,7 +31,7 @@ import org.slf4j.LoggerFactory;
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.R;
 import nodomain.freeyourgadget.gadgetbridge.activities.AbstractGBActivity;
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceConnection;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDeviceCandidate;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.gree.GreeAcPrefs;
@@ -115,7 +115,7 @@ public class GreeAcPairingActivity extends AbstractGBActivity {
         super.onCreate(savedInstanceState);
 
         final Intent intent = getIntent();
-        deviceCandidate = intent.getParcelableExtra(DeviceCoordinator.EXTRA_DEVICE_CANDIDATE);
+        deviceCandidate = intent.getParcelableExtra(DeviceConnection.EXTRA_DEVICE_CANDIDATE);
 
         if (deviceCandidate == null) {
             GB.toast(this, "Device candidate missing", Toast.LENGTH_LONG, GB.ERROR);

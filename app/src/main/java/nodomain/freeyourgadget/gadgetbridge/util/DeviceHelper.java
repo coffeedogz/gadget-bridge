@@ -52,6 +52,7 @@ import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.R;
 import nodomain.freeyourgadget.gadgetbridge.database.DBHandler;
 import nodomain.freeyourgadget.gadgetbridge.database.DBHelper;
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceConnection;
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.entities.Device;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
@@ -167,7 +168,7 @@ public class DeviceHelper {
             for (DeviceType type : getOrderedDeviceTypes()) {
                 final DeviceCoordinator coordinator = type.getDeviceCoordinator();
                 // Older coordinators are not prepared for a candidate with a null device, so filter those out
-                if (coordinator.getConnectionType() == DeviceCoordinator.ConnectionType.USB) {
+                if (coordinator.getConnectionType() == DeviceConnection.ConnectionType.USB) {
                     if (deviceCandidate.getAccessory() == null) {
                         continue;
                     }

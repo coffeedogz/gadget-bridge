@@ -18,7 +18,8 @@ package nodomain.freeyourgadget.gadgetbridge.devices.concept2
 
 import nodomain.freeyourgadget.gadgetbridge.R
 import nodomain.freeyourgadget.gadgetbridge.devices.AbstractBLEDeviceCoordinator
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceConnection
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceDiscovery
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import nodomain.freeyourgadget.gadgetbridge.service.DeviceSupport
 import nodomain.freeyourgadget.gadgetbridge.service.devices.concept2.Concept2PM5Support
@@ -37,7 +38,7 @@ class Concept2PM5Coordinator : AbstractBLEDeviceCoordinator() {
 
     override fun isExperimental(): Boolean = true
 
-    override fun getBondingStyle(): Int = DeviceCoordinator.BONDING_STYLE_NONE
+    override fun getBondingStyle(): Int = DeviceConnection.BONDING_STYLE_NONE
 
     override fun suggestUnbindBeforePair(): Boolean = false
 
@@ -50,5 +51,5 @@ class Concept2PM5Coordinator : AbstractBLEDeviceCoordinator() {
     // The monitor runs on batteries but does not report their level.
     override fun getBatteryCount(device: GBDevice): Int = 0
 
-    override fun getDeviceKind(device: GBDevice): DeviceCoordinator.DeviceKind = DeviceCoordinator.DeviceKind.GYM_EQUIPMENT
+    override fun getDeviceKind(device: GBDevice): DeviceDiscovery.DeviceKind = DeviceDiscovery.DeviceKind.GYM_EQUIPMENT
 }

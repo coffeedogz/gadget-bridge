@@ -36,6 +36,7 @@ import nodomain.freeyourgadget.gadgetbridge.activities.install.InstallLauncher
 import nodomain.freeyourgadget.gadgetbridge.activities.workouts.WorkoutListActivity
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCardAction
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceDiscovery
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import nodomain.freeyourgadget.gadgetbridge.model.DeviceType
 import nodomain.freeyourgadget.gadgetbridge.model.FindDeviceTarget
@@ -294,7 +295,7 @@ object DefaultDeviceCardItems {
                 .setNegativeButton(R.string.cancel, null)
 
             if (!coordinator.supportsFindDevicePerEarbud(device)) {
-                if (coordinator.getDeviceKind(device) == DeviceCoordinator.DeviceKind.HEADPHONES) {
+                if (coordinator.getDeviceKind(device) == DeviceDiscovery.DeviceKind.HEADPHONES) {
                     // For headphones, display a warning
                     builder.setMessage(message + "\n\n" + context.getString(R.string.earfun_find_headphones_hint))
                 } else {

@@ -15,7 +15,7 @@ import nodomain.freeyourgadget.gadgetbridge.GBApplication
 import nodomain.freeyourgadget.gadgetbridge.R
 import nodomain.freeyourgadget.gadgetbridge.activities.discovery.PickDeviceType
 import nodomain.freeyourgadget.gadgetbridge.databinding.ActivityUsbConnectBinding
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceConnection
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import nodomain.freeyourgadget.gadgetbridge.util.DeviceHelper
 import nodomain.freeyourgadget.gadgetbridge.util.kotlin.getParcelableCompat
@@ -136,7 +136,7 @@ class UsbAccessoryConnectActivity : AbstractGBActivity() {
                 PickDeviceType.Input(
                     R.string.usb_connect_select_device_type,
                     address,
-                    setOf(DeviceCoordinator.ConnectionType.USB)
+                    setOf(DeviceConnection.ConnectionType.USB)
                 )
             )
             return

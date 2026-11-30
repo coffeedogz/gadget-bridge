@@ -30,7 +30,7 @@ import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.compon
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.deviceSettings
 import nodomain.freeyourgadget.gadgetbridge.activities.multipoint.MultipointPairingActivity
 import nodomain.freeyourgadget.gadgetbridge.devices.AbstractBLClassicDeviceCoordinator
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceDiscovery
 import nodomain.freeyourgadget.gadgetbridge.devices.cards.QuickControl
 import nodomain.freeyourgadget.gadgetbridge.devices.cards.QuickControlOption
 import nodomain.freeyourgadget.gadgetbridge.devices.cards.QuickControlToggleGroup
@@ -264,7 +264,7 @@ abstract class SoundcoreEarbudsCoordinator : AbstractBLClassicDeviceCoordinator(
         getCapabilities(device).contains(Capability.FindDevice)
 
     override fun supportsFindDevicePerEarbud(device: GBDevice): Boolean =
-        supportsFindDevice(device) && getDeviceKind(device) == DeviceCoordinator.DeviceKind.EARBUDS
+        supportsFindDevice(device) && getDeviceKind(device) == DeviceDiscovery.DeviceKind.EARBUDS
 
     override fun supportsLedColor(device: GBDevice): Boolean =
         supports(device, Capability.ColorfulLights)
@@ -885,6 +885,6 @@ abstract class SoundcoreEarbudsCoordinator : AbstractBLClassicDeviceCoordinator(
         }
     }
 
-    override fun getDeviceKind(device: GBDevice): DeviceCoordinator.DeviceKind =
-        DeviceCoordinator.DeviceKind.EARBUDS
+    override fun getDeviceKind(device: GBDevice): DeviceDiscovery.DeviceKind =
+        DeviceDiscovery.DeviceKind.EARBUDS
 }

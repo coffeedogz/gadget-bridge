@@ -17,7 +17,7 @@
 package nodomain.freeyourgadget.gadgetbridge.devices.soundcore
 
 import nodomain.freeyourgadget.gadgetbridge.R
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceDiscovery
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import nodomain.freeyourgadget.gadgetbridge.service.devices.soundcore.devices.SoundcoreSportX20Protocol
 import nodomain.freeyourgadget.gadgetbridge.activities.multipoint.MultipointPairingActivity
@@ -34,8 +34,8 @@ class SoundcoreR50iNCCoordinator : SoundcoreEarbudsCoordinator() {
 
     override fun getDefaultIconResource(): Int = R.drawable.ic_device_galaxy_buds
 
-    override fun getDeviceKind(device: GBDevice): DeviceCoordinator.DeviceKind =
-        DeviceCoordinator.DeviceKind.EARBUDS
+    override fun getDeviceKind(device: GBDevice): DeviceDiscovery.DeviceKind =
+        DeviceDiscovery.DeviceKind.EARBUDS
 
     override fun getBatteryCount(device: GBDevice): Int = 2
 

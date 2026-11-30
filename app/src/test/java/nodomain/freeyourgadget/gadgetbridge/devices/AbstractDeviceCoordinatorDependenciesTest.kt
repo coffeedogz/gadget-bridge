@@ -58,6 +58,6 @@ class AbstractDeviceCoordinatorDependenciesTest {
 
         override fun getDeviceNameResource(): Int = throw UnsupportedOperationException()
 
-        override fun getDeviceKind(device: GBDevice): DeviceCoordinator.DeviceKind = throw UnsupportedOperationException()
+        override fun getDeviceKind(device: GBDevice): DeviceDiscovery.DeviceKind = throw UnsupportedOperationException()
     }
 }

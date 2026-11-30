@@ -30,7 +30,7 @@ import android.graphics.Color
 import android.content.SharedPreferences
 import com.google.android.material.color.MaterialColors
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCardAction
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceDiscovery
 import nodomain.freeyourgadget.gadgetbridge.devices.cards.ActionCardItem
 import nodomain.freeyourgadget.gadgetbridge.devices.cards.DeviceCardItem
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
@@ -65,7 +65,7 @@ class NinebotScooterCoordinator : AbstractBLEDeviceCoordinator() {
 
     override fun getDefaultIconResource(): Int = R.drawable.ic_device_scooter
 
-    override fun getDeviceKind(device: GBDevice): DeviceCoordinator.DeviceKind = DeviceCoordinator.DeviceKind.SCOOTER
+    override fun getDeviceKind(device: GBDevice): DeviceDiscovery.DeviceKind = DeviceDiscovery.DeviceKind.SCOOTER
 
     // The battery comes from the default items and is drawn as a battery icon with the percentage
     override fun getCardItems(device: GBDevice): List<DeviceCardItem> =

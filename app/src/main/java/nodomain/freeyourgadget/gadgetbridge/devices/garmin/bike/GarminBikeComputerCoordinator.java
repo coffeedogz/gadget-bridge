@@ -2,13 +2,13 @@ package nodomain.freeyourgadget.gadgetbridge.devices.garmin.bike;
 
 import androidx.annotation.NonNull;
 
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceDiscovery;
 import nodomain.freeyourgadget.gadgetbridge.devices.garmin.GarminCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 
 public abstract class GarminBikeComputerCoordinator extends GarminCoordinator {
     @Override
-    public DeviceCoordinator.DeviceKind getDeviceKind(@NonNull GBDevice device) {
+    public DeviceDiscovery.DeviceKind getDeviceKind(@NonNull GBDevice device) {
         return DeviceKind.BIKE_COMPUTER;
     }
 

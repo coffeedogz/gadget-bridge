@@ -41,7 +41,7 @@ public class FixedSampleDeviceCoordinator extends AbstractDeviceCoordinator {
 
     @NonNull
     @Override
-    public DeviceCoordinator.DeviceKind getDeviceKind(@NonNull final GBDevice device) {
-        return DeviceCoordinator.DeviceKind.UNKNOWN;
+    public DeviceDiscovery.DeviceKind getDeviceKind(@NonNull final GBDevice device) {
+        return DeviceDiscovery.DeviceKind.UNKNOWN;
     }
 }

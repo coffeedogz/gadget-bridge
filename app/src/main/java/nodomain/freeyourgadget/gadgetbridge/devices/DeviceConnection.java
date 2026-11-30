@@ -19,13 +19,67 @@ import nodomain.freeyourgadget.gadgetbridge.service.ServiceDeviceSupport;
  * support that talks to it.
  */
 public interface DeviceConnection {
+    String EXTRA_DEVICE_CANDIDATE = "nodomain.freeyourgadget.gadgetbridge.impl.GBDeviceCandidate.EXTRA_DEVICE_CANDIDATE";
+    String EXTRA_DEVICE_ALL_CANDIDATES =
+        "nodomain.freeyourgadget.gadgetbridge.impl.GBDeviceCandidate.EXTRA_DEVICE_ALL_CANDIDATES";
+    /**
+     * Do not attempt to bond after discovery.
+     */
+    int BONDING_STYLE_NONE = 0;
+    /**
+     * Bond after discovery.
+     * This is not recommended, as there are mobile devices on which bonding does not work.
+     * Prefer to use #BONDING_STYLE_ASK instead.
+     */
+    int BONDING_STYLE_BOND = 1;
+    /**
+     * Let the user decide whether to bond or not after discovery.
+     * Prefer this over #BONDING_STYLE_BOND
+     */
+    int BONDING_STYLE_ASK = 2;
+
+    /**
+     * A secret key has to be entered before connecting
+     * @deprecated override {@link #requiresAuthKey} instead
+     */
+    @Deprecated
+    int BONDING_STYLE_REQUIRE_KEY = 3;
+
+    /**
+     * Lazy pairing, i.e. device initiated pairing is requested
+     */
+    int BONDING_STYLE_LAZY = 4;
+
+    enum ConnectionType{
+        BLE(false, true),
+        BT_CLASSIC(true, false),
+        BOTH(true, true),
+        // Neither classic BT nor BLE - e.g. USB accessory mode.
+        USB(false, false)
+        ;
+        boolean usesBluetoothClassic, usesBluetoothLE;
+
+        ConnectionType(boolean usesBluetoothClassic, boolean usesBluetoothLE) {
+            this.usesBluetoothClassic = usesBluetoothClassic;
+            this.usesBluetoothLE = usesBluetoothLE;
+        }
+
+        public boolean usesBluetoothLE(){
+            return usesBluetoothLE;
+        }
+
+        public boolean usesBluetoothClassic(){
+            return usesBluetoothClassic;
+        }
+    }
+
     /**
      * Returns the type of connection, Classic of BLE
      *
      * @return ConnectionType
      */
     @NonNull
-    DeviceCoordinator.ConnectionType getConnectionType();
+    ConnectionType getConnectionType();
 
     /**
      * Returns false is the Device is not connectable,
