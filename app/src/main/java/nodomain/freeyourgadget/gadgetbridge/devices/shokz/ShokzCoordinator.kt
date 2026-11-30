@@ -28,7 +28,7 @@ import nodomain.freeyourgadget.gadgetbridge.service.devices.shokz.ShokzMp3Playba
 import nodomain.freeyourgadget.gadgetbridge.service.devices.shokz.ShokzSupport
 
 abstract class ShokzCoordinator : AbstractBLClassicDeviceCoordinator() {
-    override fun getManufacturer(): String? {
+    override fun getManufacturer(): String {
         return "Shokz"
     }
 

@@ -42,6 +42,7 @@ public interface DeviceDiscovery {
      * @param type      - The type of the device.
      * @return - The constructed GBDevice.
      */
+    @NonNull
     GBDevice createDevice(@NonNull final GBDeviceCandidate candidate, @NonNull final DeviceType type);
 
     /**
@@ -52,11 +53,13 @@ public interface DeviceDiscovery {
      * @param type     - The type of the device.
      * @return - The constructed GBDevice.
      */
+    @NonNull
     GBDevice createDevice(@NonNull final Device dbDevice, @NonNull final DeviceType type);
 
     /**
      * Returns the readable name of the manufacturer.
      */
+    @NonNull
     String getManufacturer();
 
     /**
@@ -72,5 +75,6 @@ public interface DeviceDiscovery {
     @DrawableRes
     int getDefaultIconResource();
 
+    @NonNull
     DeviceCoordinator.DeviceKind getDeviceKind(@NonNull final GBDevice device);
 }

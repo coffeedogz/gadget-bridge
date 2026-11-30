@@ -46,7 +46,7 @@ import nodomain.freeyourgadget.gadgetbridge.service.DeviceSupport
 import nodomain.freeyourgadget.gadgetbridge.service.devices.yawell.ring.YawellRingDeviceSupport
 
 abstract class AbstractYawellRingCoordinator : AbstractBLEDeviceCoordinator() {
-    override fun getManufacturer(): String? {
+    override fun getManufacturer(): String {
         return "Colmi"
     }
 
@@ -319,7 +319,7 @@ abstract class AbstractYawellRingCoordinator : AbstractBLEDeviceCoordinator() {
         return 2000
     }
 
-    override fun getDeviceKind(device: GBDevice): DeviceCoordinator.DeviceKind? {
+    override fun getDeviceKind(device: GBDevice): DeviceCoordinator.DeviceKind {
         return DeviceCoordinator.DeviceKind.RING
     }
 }

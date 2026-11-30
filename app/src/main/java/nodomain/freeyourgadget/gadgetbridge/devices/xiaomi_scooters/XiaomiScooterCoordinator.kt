@@ -38,9 +38,9 @@ abstract class XiaomiScooterCoordinator : AbstractBLEDeviceCoordinator() {
         return XiaomiScooterSupport()
     }
 
-    override fun createDevice(candidate: GBDeviceCandidate, deviceType: DeviceType): GBDevice? {
+    override fun createDevice(candidate: GBDeviceCandidate, deviceType: DeviceType): GBDevice {
         val gbDevice = super.createDevice(candidate, deviceType)
-        gbDevice?.alias = GBApplication.getContext().getString(deviceNameResource)
+        gbDevice.alias = GBApplication.getContext().getString(deviceNameResource)
         return gbDevice
     }
 
