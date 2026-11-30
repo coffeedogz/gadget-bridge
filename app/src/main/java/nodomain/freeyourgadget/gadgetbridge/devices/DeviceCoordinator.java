@@ -30,7 +30,6 @@ import androidx.annotation.StringRes;
 
 import java.io.File;
 import java.io.IOException;
-import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 
@@ -79,8 +78,6 @@ import nodomain.freeyourgadget.gadgetbridge.model.Vo2MaxSample;
 import nodomain.freeyourgadget.gadgetbridge.model.WeightSample;
 import nodomain.freeyourgadget.gadgetbridge.model.WorkoutLoadSample;
 import nodomain.freeyourgadget.gadgetbridge.model.heartratezones.HeartRateZonesSpec;
-import nodomain.freeyourgadget.gadgetbridge.service.DeviceSupport;
-import nodomain.freeyourgadget.gadgetbridge.service.ServiceDeviceSupport;
 import nodomain.freeyourgadget.gadgetbridge.vendorimport.VendorDataImporter;
 import nodomain.freeyourgadget.gadgetbridge.widgets.DeviceWidgetsProvider;
 
@@ -93,7 +90,7 @@ import nodomain.freeyourgadget.gadgetbridge.widgets.DeviceWidgetsProvider;
  * device. If a coordinator answers true, it will be used to assist in handling
  * the given device.
  */
-public interface DeviceCoordinator extends DeviceManagement, DeviceDiscovery {
+public interface DeviceCoordinator extends DeviceManagement, DeviceDiscovery, DeviceConnection {
     String EXTRA_DEVICE_CANDIDATE = "nodomain.freeyourgadget.gadgetbridge.impl.GBDeviceCandidate.EXTRA_DEVICE_CANDIDATE";
     String EXTRA_DEVICE_ALL_CANDIDATES =
         "nodomain.freeyourgadget.gadgetbridge.impl.GBDeviceCandidate.EXTRA_DEVICE_ALL_CANDIDATES";
@@ -176,37 +173,6 @@ public interface DeviceCoordinator extends DeviceManagement, DeviceDiscovery {
         GYM_EQUIPMENT,
         PULSE_OXIMETER,
     }
-
-    /**
-     * Returns the type of connection, Classic of BLE
-     *
-     * @return ConnectionType
-     */
-    ConnectionType getConnectionType();
-
-    /**
-     * Returns false is the Device is not connectable,
-     * only scannable, like beacons
-     *
-     * @return boolean
-     */
-    boolean isConnectable();
-
-    /**
-     * Returns the Activity class to be started in order to perform a pairing of a
-     * given device after its discovery.
-     *
-     * @return the activity class for pairing/initial authentication, or null for the default pairing activity
-     */
-    @Nullable
-    Class<? extends Activity> getPairingActivity();
-
-    /**
-     * Returns a text that the default pairing activity displays during the pairing, for example a PIN or an
-     * action to do on the device.
-     */
-    @Nullable
-    CharSequence getPairingHint(Context context, GBDeviceCandidate candidate);
 
     @Nullable
     Class<? extends Activity> getCalibrationActivity();
@@ -450,7 +416,6 @@ public interface DeviceCoordinator extends DeviceManagement, DeviceDiscovery {
     @Nullable
     TimeSampleProvider<? extends GenericTrainingLoadAcuteSample> getTrainingAcuteLoadSampleProvider(@NonNull final GBDevice device, @NonNull final DaoSession session);
 
-
     /**
      * Returns the sample provider for training chronic load values, for the device being supported.
      * @deprecated see {@link #getMetricsSampleProvider(GBDevice, DaoSession)} and {@link MetricSample.Metric#GENERIC_TRAINING_LOAD_CHRONIC}
@@ -458,7 +423,6 @@ public interface DeviceCoordinator extends DeviceManagement, DeviceDiscovery {
     @Deprecated
     @Nullable
     TimeSampleProvider<? extends GenericTrainingLoadChronicSample> getTrainingChronicLoadSampleProvider(@NonNull final GBDevice device, @NonNull final DaoSession session);
-
 
     /**
      * The latest training-load status the device itself reported at or before {@code untilTs} (in
@@ -469,7 +433,6 @@ public interface DeviceCoordinator extends DeviceManagement, DeviceDiscovery {
     default TrainingLoadStatus getTrainingLoadStatus(@NonNull final GBDevice device, @NonNull final DaoSession session, final long untilTs) {
         return null;
     }
-
 
     /**
      * Returns the sample provider for VO2 max values, for the device being supported.
@@ -807,30 +770,6 @@ public interface DeviceCoordinator extends DeviceManagement, DeviceDiscovery {
     boolean supportsAppReordering(@NonNull final GBDevice device);
 
     /**
-     * Returns how/if the given device should be bonded before connecting to it.
-     */
-    int getBondingStyle();
-
-    /**
-     * Whether the given device requires the user to input an auth key before connecting to it.
-     */
-    boolean requiresAuthKey();
-
-    /**
-     * Returns the preferred BLE PHY mask for GATT connections, as passed to
-     * {@link android.bluetooth.BluetoothDevice#connectGatt}. Defaults to
-     * {@link android.bluetooth.BluetoothDevice#PHY_LE_1M_MASK} and
-     * {@link android.bluetooth.BluetoothDevice#PHY_LE_CODED_MASK}.
-     */
-    int getBlePhyMask();
-
-    /**
-     * Whether it is recommended to unbind the device before pairing due to compatibility issues. Returns false
-     * if the device is known to pair without issues even when already bound in Android bluetooth settings.
-     */
-    boolean suggestUnbindBeforePair();
-
-    /**
      * Indicates whether the device has some kind of calendar we can sync to.
      * Also used for generated sunrise/sunset events
      */
@@ -1079,7 +1018,6 @@ public interface DeviceCoordinator extends DeviceManagement, DeviceDiscovery {
      */
     boolean supportsOSBatteryLevel(@NonNull final GBDevice device);
 
-
     boolean addBatteryPollingSettings();
 
     boolean supportsPowerOff(@NonNull final GBDevice device);
@@ -1141,14 +1079,6 @@ public interface DeviceCoordinator extends DeviceManagement, DeviceDiscovery {
     boolean supportsGpsSharing(@NonNull final GBDevice device);
 
     /**
-     * Instantiates a new {@link  DeviceSupport}.
-     */
-    @NonNull
-    DeviceSupport createDeviceSupport(@NonNull final GBDevice device);
-
-    EnumSet<ServiceDeviceSupport.Flags> getInitialFlags();
-
-    /**
      * Whether the device supports a variety of vibration patterns for notifications.
      */
     boolean supportsNotificationVibrationPatterns(@NonNull final GBDevice device);
@@ -1182,28 +1112,6 @@ public interface DeviceCoordinator extends DeviceManagement, DeviceDiscovery {
      */
     AbstractNotificationPattern[] getNotificationLedPatterns();
 
-    boolean validateAuthKey(String authKey);
-
-    /**
-     * Returns a url to the authentication help page, if necessary, to instruct the user on how to
-     * obtain an auth key for the device.
-     */
-    @Nullable
-    String getAuthHelp();
-
-    /**
-     * Returns the preference key of a second credential this device needs alongside the auth key,
-     * or null if the auth key is enough. When set, the pairing screen asks for it as well.
-     */
-    @Nullable
-    String getSecondaryAuthKeyPref();
-
-    /**
-     * Returns the label to show for the second credential, if there is one.
-     */
-    @StringRes
-    int getSecondaryAuthKeyHint();
-
     /**
      * @deprecated for new implementations, prefer adding an {@link nodomain.freeyourgadget.gadgetbridge.devices.cards.ActionCardItem}
      * to {@link #getCardItems}.
@@ -1233,17 +1141,6 @@ public interface DeviceCoordinator extends DeviceManagement, DeviceDiscovery {
      * Whether the device can request a sync of loyalty cards.
      */
     boolean supportsLoyaltyCardsSyncRequest(@NonNull final GBDevice device);
-
-    /**
-     * @return delay in ms for this device to wait before a reconnection attempt is made.
-     */
-    int getReconnectionDelay();
-
-    /**
-     * Returns whether the device supports changing bluetooth connection priority.
-     * @return
-     */
-    boolean supportsConnectionPriority();
 
     /// @see MetricSample
     /// @see #getMetricsSampleProvider(GBDevice, DaoSession)

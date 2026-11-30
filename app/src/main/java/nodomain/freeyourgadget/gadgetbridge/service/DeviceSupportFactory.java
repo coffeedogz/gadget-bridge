@@ -41,6 +41,7 @@ import nodomain.freeyourgadget.gadgetbridge.BuildConfig;
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.GBException;
 import nodomain.freeyourgadget.gadgetbridge.R;
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceConnection;
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.pebble.PebbleSupport;
@@ -101,7 +102,7 @@ public class DeviceSupportFactory {
     }
 
     private ServiceDeviceSupport createServiceDeviceSupport(GBDevice device) throws GBException {
-        final DeviceCoordinator coordinator = device.getDeviceCoordinator();
+        final DeviceConnection coordinator = device.getDeviceCoordinator();
 
         final DeviceSupport supportInstance = coordinator.createDeviceSupport(device);
 

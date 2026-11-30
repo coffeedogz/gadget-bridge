@@ -13,7 +13,7 @@ import nodomain.freeyourgadget.gadgetbridge.GBApplication
 import nodomain.freeyourgadget.gadgetbridge.R
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSettingsPreferenceConst
 import nodomain.freeyourgadget.gadgetbridge.databinding.ActivityAuthKeyBinding
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceConnection
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDeviceCandidate
 import nodomain.freeyourgadget.gadgetbridge.util.DeviceHelper
 import nodomain.freeyourgadget.gadgetbridge.util.GB
@@ -22,7 +22,7 @@ import nodomain.freeyourgadget.gadgetbridge.util.kotlin.getParcelableCompat
 class AuthKeyActivity : AbstractGBActivity() {
     private lateinit var binding: ActivityAuthKeyBinding
     private var deviceCandidate: GBDeviceCandidate? = null
-    private var coordinator: DeviceCoordinator? = null
+    private var coordinator: DeviceConnection? = null
     private var secondaryAuthKeyPref: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {

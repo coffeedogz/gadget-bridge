@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import nodomain.freeyourgadget.gadgetbridge.GBApplication
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceConnection
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDeviceCandidate
@@ -39,7 +40,7 @@ class DevicePairingViewModel(
     application: Application,
     val candidate: GBDeviceCandidate,
 ) : AndroidViewModel(application) {
-    val coordinator: DeviceCoordinator = DeviceHelper.getInstance().resolveCoordinator(candidate)
+    val coordinator: DeviceConnection = DeviceHelper.getInstance().resolveCoordinator(candidate)
     private val device: GBDevice = GBApplication.app().deviceManager.getDeviceByAddress(candidate.macAddress)
         ?.takeIf { it.deviceCoordinator == coordinator }
         ?: DeviceHelper.getInstance().toSupportedDevice(candidate)
