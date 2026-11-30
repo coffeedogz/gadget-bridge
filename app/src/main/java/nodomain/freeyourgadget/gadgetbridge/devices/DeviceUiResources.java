@@ -22,18 +22,21 @@ public interface DeviceUiResources {
      *
      * @return int[]
      */
+    @NonNull
     int[] getSupportedDeviceSpecificConnectionSettings();
 
     /**
      * Returns device specific settings related to the Auth key
      * @return int[]
      */
+    @NonNull
     int[] getSupportedDeviceSpecificAuthenticationSettings();
 
     /**
      * Returns device specific debug settings. This section is only shown in debug builds, and all behavior-altering
      * preferences should be gate-kept by the BuildConfig.DEBUG flag.
      */
+    @NonNull
     int[] getSupportedDebugSettings(@NonNull final GBDevice device);
 
     /**
@@ -97,6 +100,7 @@ public interface DeviceUiResources {
      * to {@link #getCardItems}.
      */
     @Deprecated
+    @NonNull
     List<DeviceCardAction> getCustomActions();
 
     /**
@@ -104,10 +108,12 @@ public interface DeviceUiResources {
      * default display order. The preset items are built from the capabilities, and then appended
      * {@link #getCustomActions()}.
      */
+    @NonNull
     List<DeviceCardItem> getCardItems(@NonNull final GBDevice device);
 
     /**
      * Returns the quick controls of the device card, in display order.
      */
+    @NonNull
     List<QuickControl> getQuickControls(@NonNull final GBDevice device);
 }

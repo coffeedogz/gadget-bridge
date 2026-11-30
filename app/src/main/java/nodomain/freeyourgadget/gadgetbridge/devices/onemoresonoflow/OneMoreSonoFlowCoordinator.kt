@@ -91,7 +91,7 @@ open class OneMoreSonoFlowCoordinator : AbstractBLClassicDeviceCoordinator() {
         )
     }
 
-    override fun getQuickControls(device: GBDevice): List<QuickControl?>? {
+    override fun getQuickControls(device: GBDevice): List<QuickControl?> {
         return listOf(
             QuickControlToggleGroup.forPreference(
                 key = DeviceSettingsPreferenceConst.PREF_NOISE_CONTROL_SELECTOR,
