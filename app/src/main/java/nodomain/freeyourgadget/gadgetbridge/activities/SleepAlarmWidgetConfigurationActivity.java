@@ -34,7 +34,7 @@ import java.util.stream.Collectors;
 
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.R;
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceFeatures;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.util.AndroidUtils;
 import nodomain.freeyourgadget.gadgetbridge.util.WidgetPreferenceStorage;
@@ -79,7 +79,7 @@ public class SleepAlarmWidgetConfigurationActivity extends Activity implements G
 
         allDevices = GBApplication.app().getDeviceManager().getDevices().stream()
                 .filter(device -> {
-                    final DeviceCoordinator coordinator = device.getDeviceCoordinator();
+                    final DeviceFeatures coordinator = device.getDeviceCoordinator();
                     return coordinator.getAlarmSlotCount(device) > 0;
                 }).collect(Collectors.toList());
 

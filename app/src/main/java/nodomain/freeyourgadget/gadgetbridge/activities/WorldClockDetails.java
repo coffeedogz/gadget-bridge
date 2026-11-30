@@ -47,7 +47,7 @@ import nodomain.freeyourgadget.gadgetbridge.adapter.TimeZonePickerAdapter;
 import nodomain.freeyourgadget.gadgetbridge.database.DBHelper;
 import nodomain.freeyourgadget.gadgetbridge.databinding.ActivityWorldClockDetailsBinding;
 import nodomain.freeyourgadget.gadgetbridge.databinding.DialogTimezonePickerBinding;
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceFeatures;
 import nodomain.freeyourgadget.gadgetbridge.entities.WorldClock;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.util.DateTimeUtils;
@@ -91,7 +91,7 @@ public class WorldClockDetails extends AbstractGBActivity {
 
         isNew = getIntent().getBooleanExtra(EXTRA_NEW, false);
 
-        final DeviceCoordinator coordinator = device.getDeviceCoordinator();
+        final DeviceFeatures coordinator = device.getDeviceCoordinator();
 
         binding.cardTimezone.setOnClickListener(v -> showTimeZonePicker());
 

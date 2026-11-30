@@ -41,7 +41,7 @@ import de.greenrobot.dao.query.QueryBuilder;
 import de.greenrobot.dao.query.WhereCondition;
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSettingsPreferenceConst;
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceFeatures;
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceDiscovery;
 import nodomain.freeyourgadget.gadgetbridge.entities.ActivityDescription;
 import nodomain.freeyourgadget.gadgetbridge.entities.ActivityDescriptionDao;
@@ -604,7 +604,7 @@ public class DBHelper {
      */
     @NonNull
     public static List<Alarm> getAlarms(@NonNull GBDevice gbDevice) {
-        DeviceCoordinator coordinator = gbDevice.getDeviceCoordinator();
+        DeviceFeatures coordinator = gbDevice.getDeviceCoordinator();
         GBPrefs prefs = new GBPrefs(GBApplication.getDeviceSpecificSharedPrefs(gbDevice.getAddress()));
 
         int reservedSlots = prefs.getInt(DeviceSettingsPreferenceConst.PREF_RESERVER_ALARMS_CALENDAR, 0);
@@ -650,7 +650,7 @@ public class DBHelper {
      * @param alarms list of alarms to fill
      */
     public static void fillMissingAlarms(@NonNull GBDevice gbDevice, List<Alarm> alarms) {
-        DeviceCoordinator coordinator = gbDevice.getDeviceCoordinator();
+        DeviceFeatures coordinator = gbDevice.getDeviceCoordinator();
         int supportedNumAlarms = coordinator.getAlarmSlotCount(gbDevice);
         if (supportedNumAlarms > alarms.size()) {
             try (DBHandler db = GBApplication.acquireDB()) {
@@ -693,7 +693,7 @@ public class DBHelper {
      */
     @NonNull
     public static List<Reminder> getReminders(@NonNull GBDevice gbDevice) {
-        final DeviceCoordinator coordinator = gbDevice.getDeviceCoordinator();
+        final DeviceFeatures coordinator = gbDevice.getDeviceCoordinator();
 
         final int reservedSlots = GBApplication.getDevicePrefs(gbDevice).getReservedReminderCalendarSlots();
         final int reminderSlots = coordinator.getReminderSlotCount(gbDevice);

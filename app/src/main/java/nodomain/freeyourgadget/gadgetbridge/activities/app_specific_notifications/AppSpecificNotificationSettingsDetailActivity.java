@@ -30,7 +30,7 @@ import nodomain.freeyourgadget.gadgetbridge.R;
 import nodomain.freeyourgadget.gadgetbridge.activities.AbstractGBActivity;
 import nodomain.freeyourgadget.gadgetbridge.adapter.AppSpecificNotificationSettingsAppListAdapter;
 import nodomain.freeyourgadget.gadgetbridge.database.AppSpecificNotificationSettingsRepository;
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceFeatures;
 import nodomain.freeyourgadget.gadgetbridge.entities.AppSpecificNotificationSetting;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.model.AbstractNotificationPattern;
@@ -40,7 +40,7 @@ public class AppSpecificNotificationSettingsDetailActivity extends AbstractGBAct
     private String bundleId = null;
 
     private GBDevice mDevice;
-    private DeviceCoordinator mCoordinator;
+    private DeviceFeatures mCoordinator;
 
     private final List<String> mLedPatternValues = new ArrayList<>();
     private final List<String> mVibrationPatternValues = new ArrayList<>();

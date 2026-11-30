@@ -46,7 +46,7 @@ import nodomain.freeyourgadget.gadgetbridge.R;
 import nodomain.freeyourgadget.gadgetbridge.adapter.GBContactListAdapter;
 import nodomain.freeyourgadget.gadgetbridge.database.DBHandler;
 import nodomain.freeyourgadget.gadgetbridge.database.DBHelper;
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceFeatures;
 import nodomain.freeyourgadget.gadgetbridge.entities.Contact;
 import nodomain.freeyourgadget.gadgetbridge.entities.DaoSession;
 import nodomain.freeyourgadget.gadgetbridge.entities.Device;
@@ -91,7 +91,7 @@ public class ConfigureContacts extends AbstractGBActivity {
 
         final FloatingActionButton fab = findViewById(R.id.fab);
         fab.setOnClickListener(v -> {
-            final DeviceCoordinator coordinator = gbDevice.getDeviceCoordinator();
+            final DeviceFeatures coordinator = gbDevice.getDeviceCoordinator();
 
             int deviceSlots = coordinator.getContactsSlotCount(gbDevice);
 

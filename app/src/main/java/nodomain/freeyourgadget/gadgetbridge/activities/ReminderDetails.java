@@ -48,7 +48,7 @@ import java.util.Locale;
 
 import nodomain.freeyourgadget.gadgetbridge.R;
 import nodomain.freeyourgadget.gadgetbridge.database.DBHelper;
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceFeatures;
 import nodomain.freeyourgadget.gadgetbridge.entities.Reminder;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.util.DateTimeUtils;
@@ -87,7 +87,7 @@ public class ReminderDetails extends AbstractGBActivity {
         reminderText = findViewById(R.id.reminder_message);
 
         device = getIntent().getParcelableExtra(GBDevice.EXTRA_DEVICE);
-        final DeviceCoordinator coordinator = device.getDeviceCoordinator();
+        final DeviceFeatures coordinator = device.getDeviceCoordinator();
 
         final String[] repeatStrings = getResources().getStringArray(R.array.reminder_repeat);
         repeatAdapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, repeatStrings);
@@ -206,7 +206,7 @@ public class ReminderDetails extends AbstractGBActivity {
     }
 
     private void onDateSet(final LocalDate selectedDate) {
-        final DeviceCoordinator coordinator = device.getDeviceCoordinator();
+        final DeviceFeatures coordinator = device.getDeviceCoordinator();
         final int year = selectedDate.getYear();
         final int month = selectedDate.getMonthValue() - 1;
         final int dayOfMonth = selectedDate.getDayOfMonth();
