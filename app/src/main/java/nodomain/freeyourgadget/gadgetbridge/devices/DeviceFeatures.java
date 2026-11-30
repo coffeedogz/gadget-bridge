@@ -109,6 +109,7 @@ public interface DeviceFeatures {
 
     boolean supportsAlarmTitlePresets(@NonNull final GBDevice device);
 
+    @NonNull
     List<Alarm.ALARM_LABEL> getAlarmTitlePresets(@NonNull final GBDevice device);
 
     /**
@@ -232,6 +233,7 @@ public interface DeviceFeatures {
      * Returns the set of supported sleep as Android features
       * @return Set
      */
+    @NonNull
     Set<SleepAsAndroidFeature> getSleepAsAndroidFeatures(@NonNull final GBDevice device);
 
     /**
@@ -251,6 +253,7 @@ public interface DeviceFeatures {
      */
     int getBatteryCount(@NonNull final GBDevice device);
 
+    @NonNull
     BatteryConfig[] getBatteryConfig(@NonNull final GBDevice device);
 
     /**
@@ -264,8 +267,10 @@ public interface DeviceFeatures {
      * @deprecated prefer to use {@link nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.components.PasswordComponentKt}
      */
     @Deprecated
+    @NonNull
     PasswordCapabilityImpl.Mode getPasswordCapability();
 
+    @NonNull
     List<HeartRateCapability.MeasurementInterval> getHeartRateMeasurementIntervals();
 
     /**
@@ -340,6 +345,7 @@ public interface DeviceFeatures {
     /**
      * What vibration pattern repetitions for notifications are supported by the device.
      */
+    @NonNull
      AbstractNotificationPattern[] getNotificationVibrationPatterns();
 
     /**
@@ -347,13 +353,16 @@ public interface DeviceFeatures {
      * Technote: this is not an int or a range because some devices (e.g. Wena 3) only allow
      * a very specific set of value combinations here.
      */
+    @NonNull
     AbstractNotificationPattern[] getNotificationVibrationRepetitionPatterns();
 
     /**
      * What LED patterns for notifications are supported by the device.
      */
+    @NonNull
     AbstractNotificationPattern[] getNotificationLedPatterns();
 
+    @NonNull
     Set<BarcodeFormat> getSupportedBarcodeFormats(@NonNull final GBDevice device);
 
     boolean supportsLoyaltyCards(@NonNull final GBDevice device);
