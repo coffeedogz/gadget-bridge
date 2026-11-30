@@ -24,6 +24,7 @@ public interface DeviceConnection {
      *
      * @return ConnectionType
      */
+    @NonNull
     DeviceCoordinator.ConnectionType getConnectionType();
 
     /**
@@ -48,7 +49,7 @@ public interface DeviceConnection {
      * action to do on the device.
      */
     @Nullable
-    CharSequence getPairingHint(Context context, GBDeviceCandidate candidate);
+    CharSequence getPairingHint(@NonNull Context context, @NonNull GBDeviceCandidate candidate);
 
     /**
      * Returns how/if the given device should be bonded before connecting to it.
@@ -80,9 +81,10 @@ public interface DeviceConnection {
     @NonNull
     DeviceSupport createDeviceSupport(@NonNull final GBDevice device);
 
+    @NonNull
     EnumSet<ServiceDeviceSupport.Flags> getInitialFlags();
 
-    boolean validateAuthKey(String authKey);
+    boolean validateAuthKey(@NonNull String authKey);
 
     /**
      * Returns a url to the authentication help page, if necessary, to instruct the user on how to
