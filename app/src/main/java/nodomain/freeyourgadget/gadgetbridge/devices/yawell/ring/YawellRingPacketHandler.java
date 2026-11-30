@@ -186,7 +186,51 @@ public final class YawellRingPacketHandler {
                                          @NonNull final byte[] value) {
         int hrResponse = value[1] & 0xff;
         LOG.info("Received realtime heart rate response: {} bpm", hrResponse);
+        handleRealtimeHeartRateValue(device, context, hrmContext, hrResponse);
+    }
 
+    /**
+     * Parses a CMD_PHONE_SPORT_NOTIFY packet (H59 training session).
+     *
+     * @return the heart rate in bpm (0 while the sensor has no reading yet), or -1 if the
+     * packet is not a valid sport data packet for an active session.
+     */
+    public static int parseSportHeartRate(@NonNull final byte[] value) {
+        if (value.length != 16 || value[0] != YawellRingConstants.CMD_PHONE_SPORT_NOTIFY) {
+            return -1;
+        }
+        int checksum = 0;
+        for (int i = 0; i < 15; i++) {
+            checksum += value[i] & 0xff;
+        }
+        if ((checksum & 0xff) != (value[15] & 0xff)) {
+            return -1;
+        }
+        if (value[2] != YawellRingConstants.SPORT_STATE_ACTIVE) {
+            // While paused the sensor keeps repeating the last value
+            return -1;
+        }
+        return value[5] & 0xff;
+    }
+
+    public static void sportHeartRate(@NonNull final GBDevice device,
+                                      @NonNull final Context context,
+                                      @NonNull final YawellRingLiveActivityContext hrmContext,
+                                      @NonNull final byte[] value) {
+        final int hr = parseSportHeartRate(value);
+        if (hr < 0) {
+            LOG.debug("Ignoring sport data packet: {}", StringUtils.bytesToHex(value));
+            return;
+        }
+        final int counter = ((value[3] & 0xff) << 8) | (value[4] & 0xff);
+        LOG.info("Received sport heart rate: {} bpm (session counter {})", hr, counter);
+        handleRealtimeHeartRateValue(device, context, hrmContext, hr);
+    }
+
+    private static void handleRealtimeHeartRateValue(@NonNull final GBDevice device,
+                                                     @NonNull final Context context,
+                                                     @NonNull final YawellRingLiveActivityContext hrmContext,
+                                                     final int hrResponse) {
         // Ignore realtime heart rate data if it arrives too fast
         Calendar calendar = Calendar.getInstance();
         int sampleTimestamp = (int)(calendar.getTimeInMillis() / 1000);

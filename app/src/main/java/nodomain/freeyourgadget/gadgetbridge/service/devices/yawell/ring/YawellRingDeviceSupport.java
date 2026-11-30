@@ -21,10 +21,15 @@ import static nodomain.freeyourgadget.gadgetbridge.util.DateTimeUtils.formatIso8
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothGatt;
 import android.bluetooth.BluetoothGattCharacteristic;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.os.Handler;
 import android.os.Looper;
+import android.widget.Toast;
+
+import androidx.localbroadcastmanager.content.LocalBroadcastManager;
 
 import androidx.annotation.NonNull;
 
@@ -54,13 +59,19 @@ import nodomain.freeyourgadget.gadgetbridge.database.DBHandler;
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventBatteryInfo;
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventMusicControl;
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventVersionInfo;
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.yawell.ring.AbstractYawellRingCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.ColmiHeartRateSampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.devices.yawell.ring.YawellRingLiveActivityContext;
 import nodomain.freeyourgadget.gadgetbridge.devices.yawell.ring.YawellRingConstants;
 import nodomain.freeyourgadget.gadgetbridge.devices.yawell.ring.YawellRingPacketHandler;
+import nodomain.freeyourgadget.gadgetbridge.devices.yawell.ring.YawellRingTraining;
+import nodomain.freeyourgadget.gadgetbridge.devices.yawell.ring.YawellRingTrainingRecorder;
+import nodomain.freeyourgadget.gadgetbridge.entities.DaoSession;
 import nodomain.freeyourgadget.gadgetbridge.entities.ColmiHeartRateSample;
 import nodomain.freeyourgadget.gadgetbridge.externalevents.opentracks.OpenTracksController;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
+import nodomain.freeyourgadget.gadgetbridge.model.ActivityKind;
 import nodomain.freeyourgadget.gadgetbridge.model.ActivityUser;
 import nodomain.freeyourgadget.gadgetbridge.model.Alarm;
 import nodomain.freeyourgadget.gadgetbridge.model.BatteryState;
@@ -106,6 +117,10 @@ public class YawellRingDeviceSupport extends AbstractBTLESingleDeviceSupport {
     private ByteBuffer bigDataPacket;
 
     private static final int LIVE_ACTIVITY_BUFFER_INTERVAL = 2000;
+
+    private static final long CARD_REFRESH_MS = 5_000;
+    private long lastCardRefresh = 0;
+    private BroadcastReceiver trainingReceiver;
     private final YawellRingLiveActivityContext liveActivityContext = new YawellRingLiveActivityContext();
 
     public YawellRingDeviceSupport() {
@@ -131,6 +146,15 @@ public class YawellRingDeviceSupport extends AbstractBTLESingleDeviceSupport {
         synchronized (ConnectionMonitor) {
             backgroundTasksHandler.removeCallbacksAndMessages(null);
 
+            if (trainingReceiver != null) {
+                try {
+                    LocalBroadcastManager.getInstance(getContext()).unregisterReceiver(trainingReceiver);
+                } catch (final Exception e) {
+                    LOG.warn("Failed to unregister training receiver", e);
+                }
+                trainingReceiver = null;
+            }
+
             LOG.info("Stopping live activity timeout scheduler");
             if (liveActivityContext.getRealtimeStepsScheduler() != null) {
                 liveActivityContext.getRealtimeStepsScheduler().shutdown();
@@ -147,6 +171,28 @@ public class YawellRingDeviceSupport extends AbstractBTLESingleDeviceSupport {
             setCachedFirmwareVersion(gbDevice.getFirmwareVersion());
         }
         super.setContext(gbDevice, btAdapter, context);
+
+        if (trainingReceiver == null && getDevice().getDeviceCoordinator() instanceof AbstractYawellRingCoordinator
+                && ((AbstractYawellRingCoordinator) getDevice().getDeviceCoordinator()).supportsSportModeRealtimeHeartRate()) {
+            trainingReceiver = new BroadcastReceiver() {
+                @Override
+                public void onReceive(final Context ctx, final Intent intent) {
+                    final String address = intent.getStringExtra(YawellRingConstants.EXTRA_TRAINING_ADDRESS);
+                    if (address == null || !address.equalsIgnoreCase(getDevice().getAddress())) {
+                        return;
+                    }
+                    handleTrainingCommand(intent.getStringExtra(YawellRingConstants.EXTRA_TRAINING_COMMAND),
+                            intent.getIntExtra(YawellRingConstants.EXTRA_TRAINING_ACTIVITY_KIND, 0));
+                }
+            };
+            LocalBroadcastManager.getInstance(context).registerReceiver(trainingReceiver,
+                    new IntentFilter(YawellRingConstants.ACTION_TRAINING_COMMAND));
+
+            final int lastKind = getDevicePrefs().getInt(YawellRingConstants.PREF_TRAINING_LAST_ACTIVITY_KIND, 0);
+            if (lastKind != 0 && training().getLastActivityKind() == 0) {
+                training().setLastActivityKind(lastKind);
+            }
+        }
     }
 
     public String getCachedFirmwareVersion() {
@@ -202,6 +248,101 @@ public class YawellRingDeviceSupport extends AbstractBTLESingleDeviceSupport {
         if (getDevice().getDeviceCoordinator().getAlarmSlotCount(getDevice()) > 0) {
             fetchAlarms();
         }
+
+        if (usesSportModeRealtimeHeartRate()) {
+            if (training().getState() == YawellRingTraining.State.ACTIVE) {
+                LOG.info("Training was running before the (re)connection, restarting the sport session");
+                sendSportControl(YawellRingConstants.SPORT_CONTROL_START);
+            }
+            refreshTrainingCard(true);
+        }
+    }
+
+    // ------------------------------------------------------------------ training session
+
+    private YawellRingTraining training() {
+        return YawellRingTraining.get(getDevice().getAddress());
+    }
+
+    private void sendSportControl(final byte state) {
+        byte[] packet = buildPacket(new byte[]{YawellRingConstants.CMD_PHONE_SPORT, state, YawellRingConstants.SPORT_TYPE_TRAINING});
+        LOG.info("Sport control request sent: {}", StringUtils.bytesToHex(packet));
+        sendWrite("sportControlRequest", packet);
+    }
+
+    private static YawellRingTraining.UserData trainingUserData() {
+        final ActivityUser user = new ActivityUser();
+        return new YawellRingTraining.UserData(
+                user.getGender() == ActivityUser.GENDER_MALE,
+                user.getWeightKg(),
+                user.getHeightCm(),
+                user.getAge()
+        );
+    }
+
+    private void handleTrainingCommand(final String command, final int activityKind) {
+        if (command == null) return;
+        final YawellRingTraining training = training();
+        final long now = System.currentTimeMillis();
+        LOG.info("Training command {} (state {})", command, training.getState());
+        switch (command) {
+            case YawellRingConstants.TRAINING_COMMAND_START:
+                if (training.isRunning()) break;
+                if (!getDevice().isInitialized()) {
+                    GB.toast(getContext(), getContext().getString(R.string.yawell_training_not_connected), Toast.LENGTH_LONG, GB.WARN);
+                    break;
+                }
+                final int kind = activityKind != 0 ? activityKind : ActivityKind.STRENGTH_TRAINING.getCode();
+                training.start(now, kind);
+                getDevicePrefs().getPreferences().edit()
+                        .putInt(YawellRingConstants.PREF_TRAINING_LAST_ACTIVITY_KIND, kind)
+                        .apply();
+                sendSportControl(YawellRingConstants.SPORT_CONTROL_START);
+                break;
+            case YawellRingConstants.TRAINING_COMMAND_PAUSE_RESUME:
+                if (training.getState() == YawellRingTraining.State.ACTIVE) {
+                    training.pause(now);
+                    sendSportControl(YawellRingConstants.SPORT_CONTROL_PAUSE);
+                } else if (training.getState() == YawellRingTraining.State.PAUSED) {
+                    training.resume(now);
+                    sendSportControl(YawellRingConstants.SPORT_CONTROL_RESUME);
+                }
+                break;
+            case YawellRingConstants.TRAINING_COMMAND_STOP:
+                if (!training.isRunning()) break;
+                final YawellRingTraining.Summary summary = training.stop(now);
+                if (getDevice().isInitialized() && !liveActivityContext.isRealtimeHrm()) {
+                    sendSportControl(YawellRingConstants.SPORT_CONTROL_STOP);
+                }
+                saveTraining(summary);
+                break;
+            default:
+                LOG.warn("Unknown training command {}", command);
+        }
+        refreshTrainingCard(true);
+    }
+
+    private void onTrainingSportPacket(final byte[] value) {
+        final YawellRingTraining training = training();
+        if (!training.isRunning()) return;
+        final int hr = YawellRingPacketHandler.parseSportHeartRate(value);
+        if (hr < 0) return; // paused packet or invalid
+        final long now = System.currentTimeMillis();
+        if (hr > 0) {
+            training.addSample(now, hr, trainingUserData());
+        }
+        refreshTrainingCard(false);
+    }
+
+    private void refreshTrainingCard(final boolean force) {
+        final long now = System.currentTimeMillis();
+        if (!force && now - lastCardRefresh < CARD_REFRESH_MS) return;
+        lastCardRefresh = now;
+        getDevice().sendDeviceUpdateIntent(getContext());
+    }
+
+    private void saveTraining(final YawellRingTraining.Summary summary) {
+        YawellRingTrainingRecorder.save(getDevice(), getContext(), summary);
     }
 
     @Override
@@ -392,6 +533,13 @@ public class YawellRingDeviceSupport extends AbstractBTLESingleDeviceSupport {
                         sendWrite("continueRealtimeHRMRequest", measureHeartRatePacket);
                     }
 
+                    break;
+                case YawellRingConstants.CMD_PHONE_SPORT:
+                    LOG.info("Received sport control response: {}", StringUtils.bytesToHex(value));
+                    break;
+                case YawellRingConstants.CMD_PHONE_SPORT_NOTIFY:
+                    YawellRingPacketHandler.sportHeartRate(getDevice(), getContext(), liveActivityContext, value);
+                    onTrainingSportPacket(value);
                     break;
                 case YawellRingConstants.CMD_NOTIFICATION:
                     switch (value[1]) {
@@ -936,6 +1084,12 @@ public class YawellRingDeviceSupport extends AbstractBTLESingleDeviceSupport {
         }
     }
 
+    private boolean usesSportModeRealtimeHeartRate() {
+        final DeviceCoordinator coordinator = getDevice().getDeviceCoordinator();
+        return coordinator instanceof AbstractYawellRingCoordinator
+                && ((AbstractYawellRingCoordinator) coordinator).supportsSportModeRealtimeHeartRate();
+    }
+
     @Override
     public void onHeartRateTest() {
         byte[] measureHeartRatePacket = buildPacket(new byte[]{YawellRingConstants.CMD_MANUAL_HEART_RATE, 0x01});
@@ -948,6 +1102,20 @@ public class YawellRingDeviceSupport extends AbstractBTLESingleDeviceSupport {
         if (enable == liveActivityContext.isRealtimeHrm()) return;
         liveActivityContext.setRealtimeHrm(enable);
         liveActivityContext.setRealtimeHrmPacketCount(0);
+
+        if (usesSportModeRealtimeHeartRate() && training().isRunning()) {
+            LOG.info("Training running, sport session left as is for realtime HRM (enable={})", enable);
+            return;
+        }
+        if (usesSportModeRealtimeHeartRate()) {
+            // The H59 only streams live heart rate inside a training session, which then
+            // keeps running on its own (no keep-alive needed)
+            final byte state = enable ? YawellRingConstants.SPORT_CONTROL_START : YawellRingConstants.SPORT_CONTROL_STOP;
+            byte[] sportPacket = buildPacket(new byte[]{YawellRingConstants.CMD_PHONE_SPORT, state, YawellRingConstants.SPORT_TYPE_TRAINING});
+            LOG.info("{} sport session for realtime HRM: {}", enable ? "Starting" : "Stopping", StringUtils.bytesToHex(sportPacket));
+            sendWrite(enable ? "startSportSessionRequest" : "stopSportSessionRequest", sportPacket);
+            return;
+        }
 
         byte enableByte;
         if(enable) enableByte = 0x01;

@@ -114,6 +114,14 @@ abstract class AbstractYawellRingCoordinator : AbstractBLEDeviceCoordinator() {
         return true
     }
 
+    /**
+     * Whether realtime heart rate should be obtained through a sport/training session
+     * (CMD_PHONE_SPORT / CMD_PHONE_SPORT_NOTIFY) instead of CMD_REALTIME_HEART_RATE.
+     */
+    open fun supportsSportModeRealtimeHeartRate(): Boolean {
+        return false
+    }
+
     open fun hasDisplay(): Boolean {
         return false
     }

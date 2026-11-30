@@ -18,9 +18,12 @@ package nodomain.freeyourgadget.gadgetbridge.devices.yawell.ring;
 
 import androidx.annotation.NonNull;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.regex.Pattern;
 
 import nodomain.freeyourgadget.gadgetbridge.R;
+import nodomain.freeyourgadget.gadgetbridge.devices.cards.DeviceCardItem;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 
 public class H59Coordinator extends AbstractYawellRingCoordinator {
@@ -71,6 +74,25 @@ public class H59Coordinator extends AbstractYawellRingCoordinator {
 
     @Override
     public boolean supportsAppNotifications(@NonNull final GBDevice device) {
+        return true;
+    }
+
+    @Override
+    public boolean supportsRecordedActivities(@NonNull final GBDevice device) {
+        // Training sessions started from the device card are stored as workouts
+        return true;
+    }
+
+    @Override
+    public List<DeviceCardItem> getCardItems(@NonNull final GBDevice device) {
+        final List<DeviceCardItem> items = new ArrayList<>(super.getCardItems(device));
+        items.addAll(YawellRingTrainingCardItems.items());
+        return items;
+    }
+
+    @Override
+    public boolean supportsSportModeRealtimeHeartRate() {
+        // The H59 streams live heart rate once per second during a training session
         return true;
     }
 

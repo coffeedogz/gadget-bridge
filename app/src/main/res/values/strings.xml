@@ -6989,4 +6989,17 @@ The result is the average of all the measurements.</string>
     <string name="magic_touch_head_init_title">Massage head init</string>
     <string name="magic_touch_unplug_charger">Unplug the charger to control the massager</string>
     <string name="magic_touch_turn_on_first">Turn the massager on first</string>
+    <string name="yawell_training">Training</string>
+    <string name="yawell_training_start">Start training</string>
+    <string name="yawell_training_stop">Stop training</string>
+    <string name="yawell_training_pause">Pause training</string>
+    <string name="yawell_training_resume">Resume training</string>
+    <string name="yawell_training_stop_question">Stop the training and save it as a workout?</string>
+    <string name="yawell_training_kcal">%d kcal</string>
+    <string name="yawell_training_choose_type">Training type</string>
+    <string name="yawell_training_more_types">More…</string>
+    <string name="yawell_training_saved">Training saved: %1$s, %2$d kcal, average %3$d bpm</string>
+    <string name="yawell_training_too_short">Training shorter than one minute, not saved</string>
+    <string name="yawell_training_not_connected">Connect the device to start a training</string>
+    <string name="yawell_training_save_error">Error saving the training</string>
 </resources>

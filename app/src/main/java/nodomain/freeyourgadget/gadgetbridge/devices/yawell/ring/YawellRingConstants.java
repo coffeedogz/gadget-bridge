@@ -48,6 +48,10 @@ public class YawellRingConstants {
     public static final byte CMD_FIND_DEVICE = 0x50;
     public static final byte CMD_MANUAL_HEART_RATE = 0x69;
     public static final byte CMD_PUSH_MESSAGE = 0x72;
+    // Sport / training session, names as in the QRing command list posted in PR #3896.
+    // Payloads observed on the H59 via QWatch HCI captures.
+    public static final byte CMD_PHONE_SPORT = 0x77;
+    public static final byte CMD_PHONE_SPORT_NOTIFY = 0x78;
     public static final byte CMD_NOTIFICATION = 0x73;
     public static final byte CMD_BIG_DATA_V2 = (byte) 0xbc;
     public static final byte CMD_FACTORY_RESET = (byte) 0xff;
@@ -61,6 +65,28 @@ public class YawellRingConstants {
     public static final byte NOTIFICATION_NEW_STEPS_DATA = 0x04;
     public static final byte NOTIFICATION_BATTERY_LEVEL = 0x0c;
     public static final byte NOTIFICATION_LIVE_ACTIVITY = 0x12;
+
+    // Sport session control states, sent as CMD_PHONE_SPORT <state> <sport type>.
+    // START, PAUSE, RESUME and STOP were all verified on an H59 (firmware H59_2.00.15).
+    public static final byte SPORT_CONTROL_START = 0x01;
+    public static final byte SPORT_CONTROL_PAUSE = 0x02;
+    public static final byte SPORT_CONTROL_RESUME = 0x03;
+    public static final byte SPORT_CONTROL_STOP = 0x04;
+    // Sport type used by QWatch when starting a training session on the H59
+    public static final byte SPORT_TYPE_TRAINING = 0x18;
+    // CMD_PHONE_SPORT_NOTIFY packet: 78 <type> <state> <counter hi> <counter lo> <bpm> ... <checksum>
+    public static final byte SPORT_STATE_ACTIVE = 0x01;
+    public static final byte SPORT_STATE_PAUSED = 0x02;
+
+    // Phone-side training session controls (device card -> device support)
+    public static final String ACTION_TRAINING_COMMAND = "nodomain.freeyourgadget.gadgetbridge.yawell.TRAINING_COMMAND";
+    public static final String EXTRA_TRAINING_ADDRESS = "address";
+    public static final String EXTRA_TRAINING_COMMAND = "command";
+    public static final String EXTRA_TRAINING_ACTIVITY_KIND = "activity_kind";
+    public static final String PREF_TRAINING_LAST_ACTIVITY_KIND = "yawell_training_last_activity_kind";
+    public static final String TRAINING_COMMAND_START = "start";
+    public static final String TRAINING_COMMAND_PAUSE_RESUME = "pause_resume";
+    public static final String TRAINING_COMMAND_STOP = "stop";
 
     // Push message types. The H59 firmware vibrates for types 0x01-0x0e
     // (all with the same short buzz) and ignores 0x0f and above.
