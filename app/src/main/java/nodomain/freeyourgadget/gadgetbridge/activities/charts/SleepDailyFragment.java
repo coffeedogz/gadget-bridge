@@ -70,7 +70,7 @@ import nodomain.freeyourgadget.gadgetbridge.activities.workouts.WorkoutValueForm
 import nodomain.freeyourgadget.gadgetbridge.activities.workouts.entries.ActivitySummarySimpleEntry;
 import nodomain.freeyourgadget.gadgetbridge.database.DBHandler;
 import nodomain.freeyourgadget.gadgetbridge.databinding.FragmentSleepchartBinding;
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceHealthData;
 import nodomain.freeyourgadget.gadgetbridge.devices.TimeSampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.model.ActivityKind;
@@ -168,7 +168,7 @@ public class SleepDailyFragment extends SleepFragment<SleepDailyFragment.MyChart
             return 0f;
         }
 
-        final DeviceCoordinator coordinator = device.getDeviceCoordinator();
+        final DeviceHealthData coordinator = device.getDeviceCoordinator();
         final TimeSampleProvider<? extends Spo2Sample> provider = coordinator.getSpo2SampleProvider(device, db.getDaoSession());
         if (provider == null) {
             return 0f;
@@ -207,7 +207,7 @@ public class SleepDailyFragment extends SleepFragment<SleepDailyFragment.MyChart
                                                       final Triple<Float, Integer, Integer> hrData) {
         final long tsStart = samples.get(0).getTimestamp() * 1000L;
         final long tsEnd = samples.get(samples.size() - 1).getTimestamp() * 1000L;
-        final DeviceCoordinator coordinator = device.getDeviceCoordinator();
+        final DeviceHealthData coordinator = device.getDeviceCoordinator();
         final WorkoutValueFormatter formatter = new WorkoutValueFormatter();
         switch (currentOverlay) {
             case HEART_RATE: {
@@ -540,17 +540,17 @@ public class SleepDailyFragment extends SleepFragment<SleepDailyFragment.MyChart
     private OverlayType currentOverlay = OverlayType.NONE;
 
     public boolean supportsSpO2(GBDevice device) {
-        DeviceCoordinator coordinator = device.getDeviceCoordinator();
+        DeviceHealthData coordinator = device.getDeviceCoordinator();
         return coordinator.supportsSpo2(device);
     }
 
     public boolean supportsTemperature(GBDevice device) {
-        DeviceCoordinator coordinator = device.getDeviceCoordinator();
+        DeviceHealthData coordinator = device.getDeviceCoordinator();
         return coordinator.supportsTemperatureMeasurement(device);
     }
 
     public boolean supportsSleepRespiratoryRate(GBDevice device) {
-        DeviceCoordinator coordinator = device.getDeviceCoordinator();
+        DeviceHealthData coordinator = device.getDeviceCoordinator();
         return coordinator.supportsSleepRespiratoryRate(device);
     }
 

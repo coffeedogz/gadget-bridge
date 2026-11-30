@@ -77,7 +77,7 @@ import nodomain.freeyourgadget.gadgetbridge.R;
 import nodomain.freeyourgadget.gadgetbridge.activities.AbstractGBActivity;
 import nodomain.freeyourgadget.gadgetbridge.activities.AbstractGBFragment;
 import nodomain.freeyourgadget.gadgetbridge.database.DBHandler;
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceHealthData;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.model.ActivityAmounts;
 import nodomain.freeyourgadget.gadgetbridge.model.RecordedDataTypes;
@@ -301,7 +301,7 @@ public class ActivityChartsActivity extends AbstractGBActivity implements Charts
     }
 
     private static List<String> fillChartsTabsList(final GBDevice device) {
-        final DeviceCoordinator coordinator = device.getDeviceCoordinator();
+        final DeviceHealthData coordinator = device.getDeviceCoordinator();
 
         return coordinator.getChartsProvider().getEnabledCharts(device);
     }
@@ -496,7 +496,7 @@ public class ActivityChartsActivity extends AbstractGBActivity implements Charts
     }
 
     protected boolean supportsRefresh() {
-        final DeviceCoordinator coordinator = getDevice().getDeviceCoordinator();
+        final DeviceHealthData coordinator = getDevice().getDeviceCoordinator();
         return coordinator.supportsDataFetching(getDevice());
     }
 
@@ -518,7 +518,7 @@ public class ActivityChartsActivity extends AbstractGBActivity implements Charts
     }
 
     public CharSequence getPageTitle(int position) {
-        final DeviceCoordinator coordinator = getDevice().getDeviceCoordinator();
+        final DeviceHealthData coordinator = getDevice().getDeviceCoordinator();
         final DeviceChartsProvider chartsProvider = coordinator.getChartsProvider();
         return chartsProvider.getChartLabel(
             this,
@@ -539,7 +539,7 @@ public class ActivityChartsActivity extends AbstractGBActivity implements Charts
         @NonNull
         @Override
         public Fragment createFragment(int position) {
-            final DeviceCoordinator coordinator = getDevice().getDeviceCoordinator();
+            final DeviceHealthData coordinator = getDevice().getDeviceCoordinator();
             final DeviceChartsProvider chartsProvider = coordinator.getChartsProvider();
             return chartsProvider.getChartFragment(
                 getDevice(),

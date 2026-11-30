@@ -42,7 +42,7 @@ import nodomain.freeyourgadget.gadgetbridge.activities.charts.spec.ChartTheme;
 import nodomain.freeyourgadget.gadgetbridge.activities.workouts.StatTileData;
 import nodomain.freeyourgadget.gadgetbridge.activities.workouts.StatTileGridUtilKt;
 import nodomain.freeyourgadget.gadgetbridge.database.DBHandler;
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceHealthData;
 import nodomain.freeyourgadget.gadgetbridge.devices.TimeSampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.model.BodyEnergySample;
@@ -216,7 +216,7 @@ public class BodyEnergyFragment extends AbstractChartFragment<BodyEnergyFragment
         tsFrom = (int) (day.getTimeInMillis() / 1000);
         tsTo = tsFrom + 24 * 60 * 60 - 1;
 
-        final DeviceCoordinator coordinator = device.getDeviceCoordinator();
+        final DeviceHealthData coordinator = device.getDeviceCoordinator();
         final TimeSampleProvider<? extends BodyEnergySample> sampleProvider = coordinator.getBodyEnergySampleProvider(device, db.getDaoSession());
         return sampleProvider.getAllSamples(tsFrom * 1000L, tsTo * 1000L);
     }
@@ -236,7 +236,7 @@ public class BodyEnergyFragment extends AbstractChartFragment<BodyEnergyFragment
         // Go back one more day to exclude today
         cal.add(Calendar.DAY_OF_YEAR, -1);
 
-        final DeviceCoordinator coordinator = device.getDeviceCoordinator();
+        final DeviceHealthData coordinator = device.getDeviceCoordinator();
         final TimeSampleProvider<? extends BodyEnergySample> sampleProvider = coordinator.getBodyEnergySampleProvider(device, db.getDaoSession());
 
         for (int i = 0; i < daysCount; i++) {

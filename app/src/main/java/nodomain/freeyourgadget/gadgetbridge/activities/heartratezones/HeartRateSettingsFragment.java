@@ -43,7 +43,7 @@ import java.util.List;
 import nodomain.freeyourgadget.gadgetbridge.R;
 import nodomain.freeyourgadget.gadgetbridge.activities.AbstractGBFragment;
 import nodomain.freeyourgadget.gadgetbridge.databinding.FragmentHeartRateSettingsBinding;
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceHealthData;
 import nodomain.freeyourgadget.gadgetbridge.model.heartratezones.HeartRateZones;
 import nodomain.freeyourgadget.gadgetbridge.model.heartratezones.HeartRateZonesConfig;
 import nodomain.freeyourgadget.gadgetbridge.model.heartratezones.HeartRateZonesSpec;
@@ -75,7 +75,7 @@ public class HeartRateSettingsFragment extends AbstractGBFragment implements Men
             return null;
         }
 
-        final DeviceCoordinator coordinator = device.getDeviceCoordinator();
+        final DeviceHealthData coordinator = device.getDeviceCoordinator();
 
         binding = FragmentHeartRateSettingsBinding.inflate(inflater);
         View view = binding.getRoot();

@@ -38,7 +38,7 @@ import nodomain.freeyourgadget.gadgetbridge.activities.charts.mpchart.ChartSelec
 import nodomain.freeyourgadget.gadgetbridge.activities.charts.mpchart.GbChartView;
 import nodomain.freeyourgadget.gadgetbridge.activities.charts.spec.ChartSpec;
 import nodomain.freeyourgadget.gadgetbridge.database.DBHandler;
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceHealthData;
 import nodomain.freeyourgadget.gadgetbridge.devices.TimeSampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.model.AltitudeSample;
@@ -76,7 +76,7 @@ public class AltitudeChartFragment extends AbstractChartFragment<AltitudeChartFr
         final long tsStart = getTSStart() * 1000L;
         final long tsEnd = getTSEnd() * 1000L;
 
-        final DeviceCoordinator coordinator = device.getDeviceCoordinator();
+        final DeviceHealthData coordinator = device.getDeviceCoordinator();
         final TimeSampleProvider<? extends AltitudeSample> provider = coordinator.getAltitudeSampleProvider(device, db.getDaoSession());
         final List<? extends AltitudeSample> samples = provider.getAllSamples(tsStart, tsEnd);
         return new AltitudeChartsData(samples);

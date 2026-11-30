@@ -281,7 +281,7 @@ public interface DeviceFeatures {
     /**
      * Gets the {@link WidgetManager} for this device. Must not be null if supportsWidgets is true.
      * <p/>
-     * Not to be confused with {@link DeviceCoordinator#getWidgetsProvider()}, which lets this coordinator
+     * Not to be confused with {@link DeviceHealthData#getWidgetsProvider()}, which lets this coordinator
      * declare its own dashboard widgets.
      */
     @Nullable

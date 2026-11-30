@@ -34,6 +34,7 @@ import nodomain.freeyourgadget.gadgetbridge.R
 import nodomain.freeyourgadget.gadgetbridge.database.DBHandler
 import nodomain.freeyourgadget.gadgetbridge.database.DBHelper
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceHealthData
 import nodomain.freeyourgadget.gadgetbridge.devices.GenericMetricSampleProvider
 import nodomain.freeyourgadget.gadgetbridge.devices.GlucoseSampleProvider
 import nodomain.freeyourgadget.gadgetbridge.devices.SampleProvider
@@ -601,7 +602,7 @@ class HealthConnectUtils {
         internal fun getSyncTimestampRange(
             context: Context,
             gbDevice: GBDevice,
-            deviceCoordinator: DeviceCoordinator,
+            deviceCoordinator: DeviceHealthData,
             dataType: HealthConnectPermissionManager.HealthConnectDataType
         ): Pair<Instant, Instant>? {
             return GBApplication.acquireDbReadOnly().use { db ->
@@ -652,7 +653,7 @@ class HealthConnectUtils {
         private fun getStartTimestamp(
             context: Context,
             gbDevice: GBDevice,
-            deviceCoordinator: DeviceCoordinator,
+            deviceCoordinator: DeviceHealthData,
             db: DBHandler,
             dataType: HealthConnectPermissionManager.HealthConnectDataType,
             syncState: HealthConnectSyncState?
@@ -844,7 +845,7 @@ class HealthConnectUtils {
         }
 
         private fun getFirstSampleTimestamp(
-            deviceCoordinator: DeviceCoordinator,
+            deviceCoordinator: DeviceHealthData,
             device: GBDevice,
             db: DBHandler,
             dataType: HealthConnectPermissionManager.HealthConnectDataType
@@ -874,7 +875,7 @@ class HealthConnectUtils {
         }
 
         private fun getLastSampleTimestamp(
-            deviceCoordinator: DeviceCoordinator,
+            deviceCoordinator: DeviceHealthData,
             device: GBDevice,
             db: DBHandler,
             dataType: HealthConnectPermissionManager.HealthConnectDataType
@@ -909,7 +910,7 @@ class HealthConnectUtils {
         }
 
         private fun getProviderForDataType(
-            coordinator: DeviceCoordinator,
+            coordinator: DeviceHealthData,
             device: GBDevice,
             db: DBHandler,
             dataType: HealthConnectPermissionManager.HealthConnectDataType

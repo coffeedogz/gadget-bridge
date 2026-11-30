@@ -57,7 +57,7 @@ import nodomain.freeyourgadget.gadgetbridge.activities.workouts.StatTileData;
 import nodomain.freeyourgadget.gadgetbridge.activities.workouts.StatTileGridUtilKt;
 import nodomain.freeyourgadget.gadgetbridge.activities.workouts.WorkoutValueFormatter;
 import nodomain.freeyourgadget.gadgetbridge.database.DBHandler;
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceHealthData;
 import nodomain.freeyourgadget.gadgetbridge.devices.TimeSampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.model.SolarChargeSample;
@@ -198,7 +198,7 @@ public class SolarChargingPeriodFragment extends AbstractChartFragment<SolarChar
     }
 
     private List<? extends SolarChargeSample> getSamples(final DBHandler db, final GBDevice device, final int tsFrom, final int tsTo) {
-        final DeviceCoordinator coordinator = device.getDeviceCoordinator();
+        final DeviceHealthData coordinator = device.getDeviceCoordinator();
         final TimeSampleProvider<? extends SolarChargeSample> sampleProvider = coordinator.getSolarChargeSampleProvider(device, db.getDaoSession());
         return sampleProvider.getAllSamples(tsFrom * 1000L, tsTo * 1000L);
     }

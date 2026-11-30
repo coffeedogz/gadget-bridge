@@ -53,7 +53,7 @@ import nodomain.freeyourgadget.gadgetbridge.activities.charts.spec.ChartTheme;
 import nodomain.freeyourgadget.gadgetbridge.activities.workouts.WorkoutValueFormatter;
 import nodomain.freeyourgadget.gadgetbridge.database.DBHandler;
 import nodomain.freeyourgadget.gadgetbridge.database.DBHelper;
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceHealthData;
 import nodomain.freeyourgadget.gadgetbridge.devices.SampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.entities.AbstractActivitySample;
 import nodomain.freeyourgadget.gadgetbridge.entities.BaseActivitySummary;
@@ -71,17 +71,17 @@ public abstract class AbstractActivityChartFragment<D extends ChartsData> extend
     public static final float Y_VALUE_DEEP_SLEEP = 0.01f;
 
     public boolean supportsHeartrate(GBDevice device) {
-        DeviceCoordinator coordinator = device.getDeviceCoordinator();
+        DeviceHealthData coordinator = device.getDeviceCoordinator();
         return coordinator.supportsHeartRateMeasurement(device);
     }
 
     public boolean supportsRemSleep(GBDevice device) {
-        DeviceCoordinator coordinator = device.getDeviceCoordinator();
+        DeviceHealthData coordinator = device.getDeviceCoordinator();
         return coordinator.supportsRemSleep(device);
     }
 
     public boolean supportsAwakeSleep(GBDevice device) {
-        DeviceCoordinator coordinator = device.getDeviceCoordinator();
+        DeviceHealthData coordinator = device.getDeviceCoordinator();
         return coordinator.supportsAwakeSleep(device);
     }
 
@@ -162,7 +162,7 @@ public abstract class AbstractActivityChartFragment<D extends ChartsData> extend
     }
 
     protected SampleProvider<? extends AbstractActivitySample> getProvider(DBHandler db, GBDevice device) {
-        DeviceCoordinator coordinator = device.getDeviceCoordinator();
+        DeviceHealthData coordinator = device.getDeviceCoordinator();
         return coordinator.getSampleProvider(device, db.getDaoSession());
     }
 

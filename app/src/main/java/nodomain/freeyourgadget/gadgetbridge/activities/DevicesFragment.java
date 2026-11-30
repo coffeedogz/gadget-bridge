@@ -54,7 +54,7 @@ import nodomain.freeyourgadget.gadgetbridge.activities.discovery.DiscoveryActivi
 import nodomain.freeyourgadget.gadgetbridge.adapter.GBDeviceAdapterv2;
 import nodomain.freeyourgadget.gadgetbridge.database.DBAccess;
 import nodomain.freeyourgadget.gadgetbridge.database.DBHandler;
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceHealthData;
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceManager;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.model.ActivitySample;
@@ -292,7 +292,7 @@ public class DevicesFragment extends Fragment implements HeaderShadePage {
         }
 
         private void updateDevice(final DBHandler db, final GBDevice gbDevice) {
-            final DeviceCoordinator coordinator = gbDevice.getDeviceCoordinator();
+            final DeviceHealthData coordinator = gbDevice.getDeviceCoordinator();
             final boolean showActivityCard = GBApplication.getDevicePrefs(gbDevice).getBoolean(DeviceSettingsPreferenceConst.PREFS_ACTIVITY_IN_DEVICE_CARD, true);
             if ((coordinator.supportsStepCounter(gbDevice) || coordinator.supportsSleepMeasurement(gbDevice)) && showActivityCard) {
                 final DailyTotals stepsAndSleepData = getSteps(gbDevice, db);

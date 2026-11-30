@@ -23,7 +23,7 @@ import androidx.core.content.ContextCompat;
 import java.util.List;
 
 import nodomain.freeyourgadget.gadgetbridge.R;
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceHealthData;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryData;
 import nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries;
@@ -70,7 +70,7 @@ public class HeartRateZonesResolver {
 
     public static HeartRateZones resolve(GBDevice device, ActivityUser user) {
         if (device != null) {
-            DeviceCoordinator coordinator = device.getDeviceCoordinator();
+            DeviceHealthData coordinator = device.getDeviceCoordinator();
             HeartRateZonesSpec spec = coordinator != null ? coordinator.getHeartRateZonesSpec(device) : null;
             if (spec != null) {
                 List<HeartRateZonesConfig> configs = spec.getDeviceConfig();

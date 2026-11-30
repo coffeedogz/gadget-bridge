@@ -59,7 +59,7 @@ import nodomain.freeyourgadget.gadgetbridge.activities.charts.stress.StressChart
 import nodomain.freeyourgadget.gadgetbridge.activities.workouts.StatTileData;
 import nodomain.freeyourgadget.gadgetbridge.activities.workouts.StatTileGridUtilKt;
 import nodomain.freeyourgadget.gadgetbridge.database.DBHandler;
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceHealthData;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.model.StressSample;
 import nodomain.freeyourgadget.gadgetbridge.util.DateTimeUtils;
@@ -302,7 +302,7 @@ public class StressPeriodFragment extends StressFragment<StressPeriodFragment.My
         int[] stressRanges = device.getDeviceCoordinator().getStressRanges();
         boolean showStressLevelInPercents = device.getDeviceCoordinator().showStressLevelInPercents();
 
-        DeviceCoordinator coordinator = device.getDeviceCoordinator();
+        DeviceHealthData coordinator = device.getDeviceCoordinator();
         int sampleRate = 60; // Default sample rate
         int[] params = coordinator.getStressChartParameters();
         if (params != null && params.length > 0) {
@@ -358,7 +358,7 @@ public class StressPeriodFragment extends StressFragment<StressPeriodFragment.My
         final double[][] minutes = new double[BAR_LEVELS.length][TOTAL_DAYS];
         final int[] averages = new int[TOTAL_DAYS];
 
-        DeviceCoordinator coordinator = device.getDeviceCoordinator();
+        DeviceHealthData coordinator = device.getDeviceCoordinator();
         int sampleRate = 60;
         int[] params = coordinator.getStressChartParameters();
         if (params != null && params.length > 0) {

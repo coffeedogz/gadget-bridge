@@ -33,7 +33,7 @@ import java.util.stream.Collectors;
 
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.R;
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceHealthData;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.util.AndroidUtils;
 import nodomain.freeyourgadget.gadgetbridge.util.WidgetPreferenceStorage;
@@ -73,7 +73,7 @@ public class WidgetConfigurationActivity extends Activity implements GBActivity 
 
         allDevices = GBApplication.app().getDeviceManager().getDevices().stream()
                 .filter(device -> {
-                    final DeviceCoordinator coordinator = device.getDeviceCoordinator();
+                    final DeviceHealthData coordinator = device.getDeviceCoordinator();
                     return coordinator.supportsDataFetching(device) || coordinator.supportsActivityTracking(device);
                 }).collect(Collectors.toList());
 
