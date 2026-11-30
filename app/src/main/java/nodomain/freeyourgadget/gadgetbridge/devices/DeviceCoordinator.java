@@ -31,16 +31,11 @@ import java.util.List;
 import java.util.Set;
 
 import nodomain.freeyourgadget.gadgetbridge.activities.charts.DeviceChartsProvider;
-import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSpecificSettings;
-import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSpecificSettingsCustomizer;
-import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.DeviceSettingsSpec;
 import nodomain.freeyourgadget.gadgetbridge.model.workouts.spec.WorkoutTemplateSpec;
 import nodomain.freeyourgadget.gadgetbridge.capabilities.HeartRateCapability;
 import nodomain.freeyourgadget.gadgetbridge.capabilities.loyaltycards.BarcodeFormat;
 import nodomain.freeyourgadget.gadgetbridge.capabilities.password.PasswordCapabilityImpl;
 import nodomain.freeyourgadget.gadgetbridge.capabilities.widgets.WidgetManager;
-import nodomain.freeyourgadget.gadgetbridge.devices.cards.DeviceCardItem;
-import nodomain.freeyourgadget.gadgetbridge.devices.cards.QuickControl;
 import nodomain.freeyourgadget.gadgetbridge.entities.BaseActivitySummary;
 import nodomain.freeyourgadget.gadgetbridge.entities.CyclingSample;
 import nodomain.freeyourgadget.gadgetbridge.entities.DaoSession;
@@ -86,7 +81,7 @@ import nodomain.freeyourgadget.gadgetbridge.widgets.DeviceWidgetsProvider;
  * device. If a coordinator answers true, it will be used to assist in handling
  * the given device.
  */
-public interface DeviceCoordinator extends DeviceManagement, DeviceDiscovery, DeviceConnection, DeviceApps {
+public interface DeviceCoordinator extends DeviceManagement, DeviceDiscovery, DeviceConnection, DeviceApps, DeviceUiResources {
     String EXTRA_DEVICE_CANDIDATE = "nodomain.freeyourgadget.gadgetbridge.impl.GBDeviceCandidate.EXTRA_DEVICE_CANDIDATE";
     String EXTRA_DEVICE_ALL_CANDIDATES =
         "nodomain.freeyourgadget.gadgetbridge.impl.GBDeviceCandidate.EXTRA_DEVICE_ALL_CANDIDATES";
@@ -813,55 +808,6 @@ public interface DeviceCoordinator extends DeviceManagement, DeviceDiscovery, De
     Set<SleepAsAndroidFeature> getSleepAsAndroidFeatures(@NonNull final GBDevice device);
 
     /**
-     * Returns device specific settings related to connection
-     *
-     * @return int[]
-     */
-    int[] getSupportedDeviceSpecificConnectionSettings();
-
-    /**
-     * Returns device specific settings related to the Auth key
-     * @return int[]
-     */
-    int[] getSupportedDeviceSpecificAuthenticationSettings();
-
-    /**
-     * Returns device specific debug settings. This section is only shown in debug builds, and all behavior-altering
-     * preferences should be gate-kept by the BuildConfig.DEBUG flag.
-     */
-    int[] getSupportedDebugSettings(@NonNull final GBDevice device);
-
-    /**
-     * Returns device specific experimental settings. This screen is only shown when the global experimental settings
-     * is enabled.
-     */
-    @Nullable
-    int[] getSupportedDeviceSpecificExperimentalSettings(@NonNull final GBDevice device);
-
-    /**
-     * Indicates which device specific settings the device supports (not per device type or family, but unique per device).
-     *
-     * @deprecated use {@link #getDeviceSettings} instead
-     */
-    @Deprecated
-    @Nullable
-    int[] getSupportedDeviceSpecificSettings(@NonNull final GBDevice device);
-
-    /**
-     * Returns the programmatic settings model for this device. When non-null, this supersedes
-     * {@link #getDeviceSpecificSettings(GBDevice)} for the device-specific portion of the
-     * settings screen. Generic screens (Battery, Connection, Developer, etc.) are always added.
-     * <p>
-     * Use {@link nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.DeviceSettingsDslKt#deviceSettings}
-     * to build the spec. {@link nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.XmlScreenSetting}
-     * nodes can be used as an escape hatch to include legacy XML-based preferences.
-     */
-    @Nullable
-    default DeviceSettingsSpec getDeviceSettings(@NonNull final GBDevice device) {
-        return null;
-    }
-
-    /**
      * An importer for data exports of the vendor app, null if not supported for this device.
      */
     @Nullable
@@ -879,30 +825,6 @@ public interface DeviceCoordinator extends DeviceManagement, DeviceDiscovery, De
     }
 
     /**
-     * Returns the device-specific settings supported by this specific device. See
-     * {@link DeviceSpecificSettings} for more information
-     * @deprecated use {@link #getDeviceSettings} instead
-     */
-    @Nullable
-    @Deprecated
-    DeviceSpecificSettings getDeviceSpecificSettings(@NonNull final GBDevice device);
-
-    /**
-     * Returns the {@link DeviceSpecificSettingsCustomizer}, allowing for the customization of the devices specific settings screen.
-     */
-    @Nullable
-    DeviceSpecificSettingsCustomizer getDeviceSpecificSettingsCustomizer(@NonNull final GBDevice device);
-
-    /**
-     * Indicates which device specific language the device supports
-     *
-     * @deprecated for new implementations, prefer adding it to {@link #getDeviceSettings}
-     */
-    @Nullable
-    @Deprecated
-    String[] getSupportedLanguageSettings(@NonNull final GBDevice device);
-
-    /**
      *
      * Multiple battery support: Indicates how many batteries the device has.
      * 1 is default, 3 is maximum at the moment (as per UI layout)
@@ -916,8 +838,6 @@ public interface DeviceCoordinator extends DeviceManagement, DeviceDiscovery, De
      * Returns true if the device battery level is reported by the OS (usually for headsets)
      */
     boolean supportsOSBatteryLevel(@NonNull final GBDevice device);
-
-    boolean addBatteryPollingSettings();
 
     boolean supportsPowerOff(@NonNull final GBDevice device);
 
@@ -1010,25 +930,6 @@ public interface DeviceCoordinator extends DeviceManagement, DeviceDiscovery, De
      * What LED patterns for notifications are supported by the device.
      */
     AbstractNotificationPattern[] getNotificationLedPatterns();
-
-    /**
-     * @deprecated for new implementations, prefer adding an {@link nodomain.freeyourgadget.gadgetbridge.devices.cards.ActionCardItem}
-     * to {@link #getCardItems}.
-     */
-    @Deprecated
-    List<DeviceCardAction> getCustomActions();
-
-    /**
-     * Returns all the items that the device supports in the device list card's icon row, in the
-     * default display order. The preset items are built from the capabilities, and then appended
-     * {@link #getCustomActions()}.
-     */
-    List<DeviceCardItem> getCardItems(@NonNull final GBDevice device);
-
-    /**
-     * Returns the quick controls of the device card, in display order.
-     */
-    List<QuickControl> getQuickControls(@NonNull final GBDevice device);
 
     HeartRateZonesSpec getHeartRateZonesSpec(@NonNull final GBDevice device);
 

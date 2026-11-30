@@ -112,6 +112,7 @@ import nodomain.freeyourgadget.gadgetbridge.activities.widgets.WidgetScreensList
 import nodomain.freeyourgadget.gadgetbridge.capabilities.HeartRateCapability;
 import nodomain.freeyourgadget.gadgetbridge.capabilities.password.PasswordCapabilityImpl;
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceUiResources;
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceManager;
 import nodomain.freeyourgadget.gadgetbridge.devices.cards.DeviceCardLayout;
 import nodomain.freeyourgadget.gadgetbridge.devices.huami.HuamiConst;
@@ -2008,7 +2009,7 @@ public class DeviceSpecificSettingsFragment extends AbstractPreferenceFragment i
     }
 
     static DeviceSpecificSettingsFragment newInstance(GBDevice device, DeviceSettingsActivity.MENU_ENTRY_POINTS applicationSpecificSettings) {
-        final DeviceCoordinator coordinator = device.getDeviceCoordinator();
+        final DeviceUiResources coordinator = device.getDeviceCoordinator();
         final DeviceSpecificSettings deviceSpecificSettings = buildDeviceSpecificSettings(device, applicationSpecificSettings);
 
         final DeviceSpecificSettingsCustomizer deviceSpecificSettingsCustomizer = coordinator.getDeviceSpecificSettingsCustomizer(device);

@@ -30,7 +30,7 @@ import org.slf4j.LoggerFactory;
 
 import nodomain.freeyourgadget.gadgetbridge.activities.AbstractSettingsActivityV2;
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.DeviceSettingsSpec;
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceUiResources;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 
 public class DeviceSettingsActivity extends AbstractSettingsActivityV2 {
@@ -93,7 +93,7 @@ public class DeviceSettingsActivity extends AbstractSettingsActivityV2 {
     public void onSearchResultClicked(final SearchPreferenceResult result) {
         final GBDevice device = getIntent().getParcelableExtra(GBDevice.EXTRA_DEVICE);
         final MENU_ENTRY_POINTS menu_entry = (MENU_ENTRY_POINTS) getIntent().getSerializableExtra(MENU_ENTRY_POINT);
-        final DeviceCoordinator coordinator = device.getDeviceCoordinator();
+        final DeviceUiResources coordinator = device.getDeviceCoordinator();
         final DeviceSettingsSpec modelSpec = coordinator.getDeviceSettings(device);
 
         if (modelSpec != null && modelSpec.containsKey(result.getKey())) {
