@@ -118,6 +118,7 @@ public class ZeppOsWatchfaceService extends AbstractZeppOsService {
     }
 
     final List<GBDeviceApp> watchfaces = new ArrayList<>();
+    private int currentWatchface = -1;
 
     public ZeppOsWatchfaceService(final ZeppOsSupport support) {
         super(support, true);
@@ -147,6 +148,8 @@ public class ZeppOsWatchfaceService extends AbstractZeppOsService {
                 final String watchfaceHex = String.format(Locale.ROOT, "0x%08X", watchface);
                 LOG.info("Got current watchface = {}", watchfaceHex);
                 getSupport().evaluateGBDeviceEvent(new GBDeviceEventUpdatePreferences(PREF_WATCHFACE, watchfaceHex));
+                currentWatchface = watchface;
+                getSupport().broadcastWatchfaces();
                 break;
             case CMD_WATCHFACE_CHANGED:
                 LOG.info("Watchface changed");
@@ -173,9 +176,15 @@ public class ZeppOsWatchfaceService extends AbstractZeppOsService {
     @Override
     public void initialize(final ZeppOsTransactionBuilder builder) {
         watchfaces.clear();
+        currentWatchface = -1;
 
         requestWatchfaces(builder);
         requestCurrentWatchface(builder);
+    }
+
+    /** The current watchface id, or -1 when not known yet. */
+    public int getCurrentWatchface() {
+        return currentWatchface;
     }
 
     public List<GBDeviceApp> getWatchfaces() {
@@ -227,14 +236,14 @@ public class ZeppOsWatchfaceService extends AbstractZeppOsService {
             ));
         }
 
-        // TODO broadcast something to update app manager
         final GBDeviceEventUpdatePreferences evt = new GBDeviceEventUpdatePreferences()
                 .withPreference(DeviceSettingsUtils.getPrefPossibleValuesKey(PREF_WATCHFACE), TextUtils.join(",", watchfacePrefValues));
         getSupport().evaluateGBDeviceEvent(evt);
+        getSupport().broadcastWatchfaces();
     }
 
     public void setWatchface(final UUID uuid) {
-        setWatchface(Integer.parseInt(uuid.toString().split("-")[0], 16));
+        setWatchface(Integer.parseUnsignedInt(uuid.toString().split("-")[0], 16));
     }
 
     public void setWatchface(final String watchfacePrefValue) {
@@ -255,7 +264,7 @@ public class ZeppOsWatchfaceService extends AbstractZeppOsService {
                 LOG.warn("Failed to parse watchface '{}' as hex", watchfacePrefValue);
                 return;
             }
-            watchfaceInt = Integer.parseInt(matcher.group(1), 16);
+            watchfaceInt = Integer.parseUnsignedInt(matcher.group(1), 16);
         }
 
         setWatchface(watchfaceInt);

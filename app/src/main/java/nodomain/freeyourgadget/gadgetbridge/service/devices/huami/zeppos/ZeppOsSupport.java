@@ -76,6 +76,7 @@ import nodomain.freeyourgadget.gadgetbridge.devices.huami.HuamiService;
 import nodomain.freeyourgadget.gadgetbridge.devices.huami.zeppos.ZeppOsAgpsInstallHandler;
 import nodomain.freeyourgadget.gadgetbridge.devices.huami.zeppos.ZeppOsGpxRouteInstallHandler;
 import nodomain.freeyourgadget.gadgetbridge.devices.miband.MiBandCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.externalevents.WatchfaceIntents;
 import nodomain.freeyourgadget.gadgetbridge.externalevents.sleepasandroid.SleepAsAndroidAction;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDeviceApp;
 import nodomain.freeyourgadget.gadgetbridge.model.Alarm;
@@ -648,8 +649,23 @@ public class ZeppOsSupport extends AbstractBluetoothDeviceSupport
         }
     }
 
+    /** Send the watchface state to companion apps that asked for it (Intent API), if any. */
+    public void broadcastWatchfaces() {
+        WatchfaceIntents.remember(gbDevice.getAddress(), watchfaceService.getWatchfaces());
+        WatchfaceIntents.broadcast(getContext(), gbDevice.getAddress(), watchfaceService.getWatchfaces(),
+                watchfaceService.getCurrentWatchface(), appsService.getApps());
+    }
+
     @Override
     public void onAppInfoReq() {
+        if (!WatchfaceIntents.packagesFor(gbDevice.getAddress()).isEmpty()) {
+            // a companion app is watching: refresh the lists, the replies are broadcast to it
+            final ZeppOsTransactionBuilder builder = createZeppOsTransactionBuilder("request watchfaces for companion");
+            appsService.requestApps(builder);
+            requestWatchfaces(builder);
+            builder.queue();
+        }
+
         // Merge the data from apps and watchfaces
         // This is required because the apps service only knows the versions, not the app type,
         // and the watchface service only knows the app IDs, and not the versions
@@ -694,12 +710,19 @@ public class ZeppOsSupport extends AbstractBluetoothDeviceSupport
         if (start) {
             // This actually also starts apps...
             watchfaceService.setWatchface(uuid);
+            watchfaceService.requestCurrentWatchface();
         }
     }
 
     @Override
     public void onAppDelete(final UUID uuid) {
         appsService.deleteApp(uuid);
+        if (!WatchfaceIntents.packagesFor(gbDevice.getAddress()).isEmpty()) {
+            final ZeppOsTransactionBuilder builder = createZeppOsTransactionBuilder("refresh lists after delete");
+            appsService.requestApps(builder);
+            requestWatchfaces(builder);
+            builder.queue();
+        }
     }
 
     @Override

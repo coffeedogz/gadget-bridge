@@ -286,7 +286,7 @@ public class ZeppOsAppsService extends AbstractZeppOsService {
             ));
         }
 
-        // TODO broadcast something to update app manager
+        getSupport().broadcastWatchfaces();
     }
 
     public void requestApps(final ZeppOsTransactionBuilder builder) {
@@ -315,7 +315,7 @@ public class ZeppOsAppsService extends AbstractZeppOsService {
     }
 
     public void deleteApp(final UUID uuid) {
-        deleteApp(Integer.parseInt(uuid.toString().split("-")[0], 16));
+        deleteApp(Integer.parseUnsignedInt(uuid.toString().split("-")[0], 16));
     }
 
     public void deleteApp(final int appId) {

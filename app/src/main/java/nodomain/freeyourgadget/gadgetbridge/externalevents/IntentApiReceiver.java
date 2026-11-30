@@ -77,6 +77,9 @@ public class IntentApiReceiver extends BroadcastReceiver {
     public static final String COMMAND_TRIGGER_DATABASE_EXPORT = "nodomain.freeyourgadget.gadgetbridge.command.TRIGGER_DATABASE_EXPORT";
     public static final String COMMAND_TRIGGER_ZIP_EXPORT = "nodomain.freeyourgadget.gadgetbridge.command.TRIGGER_ZIP_EXPORT";
     public static final String COMMAND_SEND_WATCH_APP_MESSAGE = "nodomain.freeyourgadget.gadgetbridge.command.SEND_WATCH_APP_MESSAGE";
+    public static final String COMMAND_WATCHFACES_REQUEST = "nodomain.freeyourgadget.gadgetbridge.command.WATCHFACES_REQUEST";
+    public static final String COMMAND_WATCHFACE_SET = "nodomain.freeyourgadget.gadgetbridge.command.WATCHFACE_SET";
+    public static final String COMMAND_WATCHFACE_DELETE = "nodomain.freeyourgadget.gadgetbridge.command.WATCHFACE_DELETE";
     public static final String COMMAND_DEBUG_SEND_NOTIFICATION = "nodomain.freeyourgadget.gadgetbridge.command.DEBUG_SEND_NOTIFICATION";
     public static final String COMMAND_DEBUG_INCOMING_CALL = "nodomain.freeyourgadget.gadgetbridge.command.DEBUG_INCOMING_CALL";
     public static final String COMMAND_DEBUG_END_CALL = "nodomain.freeyourgadget.gadgetbridge.command.DEBUG_END_CALL";
@@ -194,6 +197,13 @@ public class IntentApiReceiver extends BroadcastReceiver {
                 }
                 LOG.info("Sending a message to watch app {} on {}", appId, device.getAliasOrName());
                 deviceService.onSendWatchAppMessage(appId, payload.getBytes(StandardCharsets.UTF_8));
+                break;
+            }
+
+            case COMMAND_WATCHFACES_REQUEST:
+            case COMMAND_WATCHFACE_SET:
+            case COMMAND_WATCHFACE_DELETE: {
+                handleWatchfaceCommand(intent.getAction(), intent);
                 break;
             }
 
@@ -376,6 +386,49 @@ public class IntentApiReceiver extends BroadcastReceiver {
         return options;
     }
 
+    private void handleWatchfaceCommand(final String action, final Intent intent) {
+        final DeviceService deviceService = getDeviceService(intent);
+        final GBDevice device = deviceService != null ? deviceService.getDevice() : null;
+        if (device == null) {
+            LOG.warn("Watchface command needs the device extra with a known device");
+            return;
+        }
+        if (!GBApplication.getDeviceSpecificSharedPrefs(device.getAddress())
+                .getBoolean(THIRD_PARTY_APPS_WATCH_APP_MESSAGES, false)) {
+            LOG.warn("Intent API watchface commands not allowed for {}", device.getAliasOrName());
+            return;
+        }
+        final boolean needsId = !COMMAND_WATCHFACES_REQUEST.equals(action);
+        if (needsId && !intent.hasExtra(WatchfaceIntents.EXTRA_ID)) {
+            LOG.warn("Watchface command {} needs the int id extra", action);
+            return;
+        }
+        final int id = intent.getIntExtra(WatchfaceIntents.EXTRA_ID, 0);
+        if (COMMAND_WATCHFACE_DELETE.equals(action) && !WatchfaceIntents.isKnownWatchface(device.getAddress(), id)) {
+            LOG.warn("Watchface delete ignored: {} is not in the watchface list of {}",
+                    String.format("0x%08x", id), device.getAliasOrName());
+            return;
+        }
+        final PendingIntent reply = replyTo(intent);
+        final String creator = reply != null ? reply.getCreatorPackage() : null;
+        if (!WatchfaceIntents.bind(device.getAddress(), creator)) {
+            LOG.warn("Watchface command needs a replyTo PendingIntent from a companion app on {}", device.getAliasOrName());
+            return;
+        }
+        LOG.info("Watchface command {} for {} from {}", action, device.getAliasOrName(), creator);
+        switch (action) {
+            case COMMAND_WATCHFACES_REQUEST:
+                deviceService.onAppInfoReq();
+                break;
+            case COMMAND_WATCHFACE_SET:
+                deviceService.onAppStart(WatchfaceIntents.uuidOf(id), true);
+                break;
+            case COMMAND_WATCHFACE_DELETE:
+                deviceService.onAppDelete(WatchfaceIntents.uuidOf(id));
+                break;
+        }
+    }
+
     @Nullable
     private static PendingIntent replyTo(final Intent intent) {
         final Bundle extras = intent.getExtras();
@@ -397,6 +450,9 @@ public class IntentApiReceiver extends BroadcastReceiver {
         intentFilter.addAction(COMMAND_TRIGGER_DATABASE_EXPORT);
         intentFilter.addAction(COMMAND_TRIGGER_ZIP_EXPORT);
         intentFilter.addAction(COMMAND_SEND_WATCH_APP_MESSAGE);
+        intentFilter.addAction(COMMAND_WATCHFACES_REQUEST);
+        intentFilter.addAction(COMMAND_WATCHFACE_SET);
+        intentFilter.addAction(COMMAND_WATCHFACE_DELETE);
         intentFilter.addAction(COMMAND_DEBUG_SEND_NOTIFICATION);
         intentFilter.addAction(COMMAND_DEBUG_INCOMING_CALL);
         intentFilter.addAction(COMMAND_DEBUG_END_CALL);
