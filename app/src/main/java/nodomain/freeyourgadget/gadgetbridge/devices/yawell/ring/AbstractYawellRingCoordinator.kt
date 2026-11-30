@@ -192,7 +192,7 @@ abstract class AbstractYawellRingCoordinator : AbstractBLEDeviceCoordinator() {
         )
     }
 
-    override fun getStressRanges(): IntArray? {
+    override fun getStressRanges(): IntArray {
         // 1-29 = relaxed
         // 30-59 = normal
         // 60-79 = medium

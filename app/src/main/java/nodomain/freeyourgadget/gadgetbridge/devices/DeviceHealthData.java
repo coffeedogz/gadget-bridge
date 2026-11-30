@@ -133,6 +133,7 @@ public interface DeviceHealthData {
      */
     boolean supportsSolarCharging(@NonNull final GBDevice device);
 
+    @NonNull
     DeviceChartsProvider getChartsProvider();
 
     /**
@@ -141,6 +142,7 @@ public interface DeviceHealthData {
      * Not to be confused with {@link DeviceFeatures#getWidgetManager(GBDevice)}, which manages a device's own
      * on-watch widget screens.
      */
+    @NonNull
     DeviceWidgetsProvider getWidgetsProvider();
 
     /**
@@ -323,6 +325,7 @@ public interface DeviceHealthData {
     /**
      * Returns the stress ranges (relaxed, mild, moderate, high), so that stress can be categorized.
      */
+    @NonNull
     int[] getStressRanges();
 
     /**
@@ -333,6 +336,7 @@ public interface DeviceHealthData {
     /**
      * Returns the stress data parameters (sampleRate, interval, delta) used for chart drawing
      */
+    @NonNull
     int[] getStressChartParameters();
 
     /**
@@ -427,11 +431,13 @@ public interface DeviceHealthData {
      *
      * @return
      */
+    @NonNull
     ActivitySummaryParser getActivitySummaryParser(@NonNull final GBDevice device, @NonNull final Context context);
 
     /**
      * Returns the {@link ActivityTrackProvider} for the device being supported.
      */
+    @NonNull
     ActivityTrackProvider getActivityTrackProvider(@NonNull final GBDevice device, @NonNull final Context context);
 
     /**
@@ -505,6 +511,7 @@ public interface DeviceHealthData {
         return null;
     }
 
+    @Nullable
     HeartRateZonesSpec getHeartRateZonesSpec(@NonNull final GBDevice device);
 
     /// @see MetricSample

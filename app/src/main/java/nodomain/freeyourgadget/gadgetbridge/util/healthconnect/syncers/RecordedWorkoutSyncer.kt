@@ -321,11 +321,6 @@ internal object RecordedWorkoutSyncer {
         val coordinator = gbDevice.deviceCoordinator
         val activitySummaryParser = coordinator.getActivitySummaryParser(gbDevice, context)
 
-        if (activitySummaryParser == null) {
-            LOG.warn("No ActivitySummaryParser available for device '{}'", deviceName)
-            return
-        }
-
         for (workout in workouts) {
             try {
                 activitySummaryParser.parseWorkout(workout, true, false)
@@ -340,10 +335,6 @@ internal object RecordedWorkoutSyncer {
 
     private fun loadActivityTrack(workout: BaseActivitySummary, device: GBDevice, context: Context): LoadedTrack? {
         val activityTrackProvider = device.deviceCoordinator.getActivityTrackProvider(device, context)
-        if (activityTrackProvider == null) {
-            LOG.debug("No activity track provider available device '{}'.", device)
-            return null
-        }
 
         val activityTrack = activityTrackProvider.getActivityTrack(workout) ?: return null
         val points = activityTrack.allPoints

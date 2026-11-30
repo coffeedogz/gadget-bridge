@@ -193,7 +193,7 @@ class WorkoutDetailsFragment : Fragment(), MenuProvider {
                         try {
                             val activityTrack = gbDevice.deviceCoordinator
                                 .getActivityTrackProvider(gbDevice, requireContext())
-                                ?.getActivityTrack(parsedWorkout.summary)
+                                .getActivityTrack(parsedWorkout.summary)
                             val activityPoints = activityTrack?.allPoints
                             if (activityTrack != null && !activityPoints.isNullOrEmpty()) {
                                 // Altitude from imported elevation tiles replaces what the device recorded
