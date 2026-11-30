@@ -20,6 +20,7 @@ import android.util.Size;
 
 import androidx.annotation.NonNull;
 
+import java.util.List;
 import java.util.regex.Pattern;
 
 import nodomain.freeyourgadget.gadgetbridge.R;
@@ -56,6 +57,13 @@ public class RedmiSmartBand2Coordinator extends XiaomiCoordinator {
     @Override
     public DeviceCoordinator.DeviceKind getDeviceKind(@NonNull GBDevice device) {
         return DeviceCoordinator.DeviceKind.FITNESS_BAND;
+    }
+
+    @Override
+    public List<Size> getWatchfacePreviewSizes() {
+        return List.of(
+            new Size(122, 224)
+        );
     }
 
     @Override

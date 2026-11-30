@@ -112,6 +112,11 @@ public class XiaomiWatchfaceService extends AbstractXiaomiService implements Xia
         activeWatchface = null;
 
         for (final var watchface : watchfaceList.getWatchfaceList()) {
+            if (!isWatchfaceId(watchface.getId())) {
+                // The Redmi Smart Band 2 lists a face as "Dial install..." while it is installing it
+                LOG.warn("Ignoring watchface with non-numeric id {}", watchface.getId());
+                continue;
+            }
             final UUID uuid = toWatchfaceUUID(watchface.getId());
             allWatchfaces.add(uuid);
             if (watchface.getCanDelete()) {
@@ -216,6 +221,10 @@ public class XiaomiWatchfaceService extends AbstractXiaomiService implements Xia
                         ))
                         .build()
         );
+    }
+
+    public static boolean isWatchfaceId(final String id) {
+        return id.matches("[0-9]{1,32}");
     }
 
     public static UUID toWatchfaceUUID(final String id) {

@@ -53,6 +53,8 @@ import nodomain.freeyourgadget.gadgetbridge.util.ZipFileException;
 public class XiaomiFWHelper {
     private static final Logger LOG = LoggerFactory.getLogger(XiaomiFWHelper.class);
     private static final byte[] WATCHFACE_V3_HEADER = new byte[]{0x00, 0x00, 0x06, 0x07, 0x00, 0x02, 0x00, 0x01};
+    private static final int WATCHFACE_M69_PREVIEW_OFFSET = 0x470;
+    private static final Size WATCHFACE_M69_PREVIEW_SIZE = new Size(122, 224);
     // TODO use to determine translatable face name displayed in UI
     private static final String[] FACE_LOCALE_BITMAP_LIST = new String[]{
         "en_US",
@@ -184,6 +186,10 @@ public class XiaomiFWHelper {
             valid = true;
             typeWatchface = true;
         } else if (parseAsWatchfaceV3()) {
+            valid = true;
+            typeWatchface = true;
+        } else if (parseAsWatchfaceM69()) {
+            assert id != null;
             valid = true;
             typeWatchface = true;
         } else if (parseAsFirmware()) {
@@ -456,6 +462,33 @@ public class XiaomiFWHelper {
         }
 
         LOG.debug("Parsed v3 watchface: name={}, previewSize={}", name, previewSize);
+
+        return true;
+    }
+
+    // Digital watchfaces of the Redmi Smart Band 2 (mijia.watch.m69gl)
+    private boolean parseAsWatchfaceM69() {
+        if (fw.length < WATCHFACE_M69_PREVIEW_OFFSET || fw[0x64] != 1) {
+            return false;
+        }
+        // The file starts with 20 ASCII digits, of which 10..12 are the number of the face in the store.
+        for (int i = 0; i < 20; i++) {
+            if (fw[i] < '0' || fw[i] > '9') {
+                return false;
+            }
+        }
+        // The title length is at 20, the title at 21, the face type (1 = digital) at 0x64
+        final int titleLength = fw[20] & 0xff;
+        if (21 + titleLength > 0x64) {
+            return false;
+        }
+
+        // The store lists such a face as 269210000 + its number
+        id = "269210" + new String(fw, 10, 3, StandardCharsets.US_ASCII);
+        name = new String(fw, 21, titleLength, StandardCharsets.UTF_8);
+        previewSize = WATCHFACE_M69_PREVIEW_SIZE;
+
+        LOG.debug("Parsed M69 watchface: id={}, name={}, previewSize={}", id, name, previewSize);
 
         return true;
     }

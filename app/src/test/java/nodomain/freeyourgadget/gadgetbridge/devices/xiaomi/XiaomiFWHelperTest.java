@@ -23,6 +23,7 @@ import nodomain.freeyourgadget.gadgetbridge.devices.xiaomi.watches.MiBand8Coordi
 import nodomain.freeyourgadget.gadgetbridge.devices.xiaomi.watches.MiBand8ProCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.xiaomi.watches.MiBand9Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.xiaomi.watches.MiBand9ProCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.xiaomi.watches.RedmiSmartBand2Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.xiaomi.watches.RedmiSmartBandProCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.xiaomi.watches.RedmiWatch2LiteCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.xiaomi.watches.RedmiWatch3Coordinator;
@@ -133,6 +134,21 @@ public class XiaomiFWHelperTest extends TestBase {
             "123357724",
             "miband9pro",
             new Size(230, 328)
+        );
+    }
+
+    @Test
+    public void testRedmiSmartBand2() throws IOException {
+        assertWatchface(
+            new RedmiSmartBand2Coordinator(),
+            "30303135303230313133303233303030303230300f7265646d69736d61727462616e6432000000000000000000000000" +
+                "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000" +
+                "0000000001",
+            0x470,
+            "",
+            "269210023",
+            "redmismartband2",
+            new Size(122, 224)
         );
     }
 
