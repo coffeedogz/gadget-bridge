@@ -36,7 +36,7 @@ public interface DeviceApps {
      */
     @Nullable
     @Deprecated
-    InstallHandler findInstallHandler(Uri uri, @NonNull final Bundle options, @NonNull final Context context);
+    InstallHandler findInstallHandler(@NonNull Uri uri, @NonNull final Bundle options, @NonNull final Context context);
 
     /**
      * Finds the {@link InstallHandlerV2} that accepts the files, or null if not supported.
