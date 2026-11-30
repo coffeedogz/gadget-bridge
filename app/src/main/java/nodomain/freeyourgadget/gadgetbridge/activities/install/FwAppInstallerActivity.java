@@ -244,6 +244,11 @@ public class FwAppInstallerActivity extends AbstractGBActivity implements Instal
         if (uri == null) { // For "share" intent
             uri = getIntent().getParcelableExtra(Intent.EXTRA_STREAM);
         }
+        if (uri == null) {
+            LOG.error("No file to install in {}", getIntent());
+            setInfoText(getString(R.string.installer_activity_unable_to_find_handler));
+            return;
+        }
 
         Bundle options = getIntent().getParcelableExtra(EXTRA_OPTIONS);
         if (options == null) {
