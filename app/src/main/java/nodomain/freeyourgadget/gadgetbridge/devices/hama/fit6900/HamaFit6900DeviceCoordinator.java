@@ -36,8 +36,8 @@ public class HamaFit6900DeviceCoordinator extends AbstractBLEDeviceCoordinator {
     }
 
     @Override
-    public int getBondingStyle() {
-        return BONDING_STYLE_NONE;
+    public BondingStyle getBondingStyle() {
+        return BondingStyle.NONE;
     }
 
     @Override

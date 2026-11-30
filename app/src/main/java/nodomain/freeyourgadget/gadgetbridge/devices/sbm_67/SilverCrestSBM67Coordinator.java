@@ -40,8 +40,8 @@ public class SilverCrestSBM67Coordinator extends AbstractSBM67Coordinator {
     }
 
     @Override
-    public int getBondingStyle() {
+    public BondingStyle getBondingStyle() {
         // SilverCrest one shows a 6-digit pin in the screen
-        return BONDING_STYLE_BOND;
+        return BondingStyle.BOND;
     }
 }

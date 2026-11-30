@@ -2,6 +2,7 @@ package nodomain.freeyourgadget.gadgetbridge.devices.bm2
 
 import nodomain.freeyourgadget.gadgetbridge.R
 import nodomain.freeyourgadget.gadgetbridge.devices.AbstractBLEDeviceCoordinator
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceConnection.BondingStyle
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceDiscovery
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import nodomain.freeyourgadget.gadgetbridge.service.DeviceSupport
@@ -29,8 +30,8 @@ class Bm2Coordinator : AbstractBLEDeviceCoordinator() {
         return false
     }
 
-    override fun getBondingStyle(): Int {
-        return BONDING_STYLE_NONE
+    override fun getBondingStyle(): BondingStyle {
+        return BondingStyle.NONE
     }
 
     override fun getDefaultIconResource(): Int {

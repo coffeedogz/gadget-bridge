@@ -17,6 +17,7 @@
 package nodomain.freeyourgadget.gadgetbridge.devices.gloryfit.watches
 
 import nodomain.freeyourgadget.gadgetbridge.R
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceConnection.BondingStyle
 import nodomain.freeyourgadget.gadgetbridge.devices.gloryfit.GloryFitCoordinator
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import java.util.regex.Pattern
@@ -38,7 +39,7 @@ class T70Coordinator : GloryFitCoordinator() {
         return 0
     }
 
-    override fun getBondingStyle(): Int {
-        return BONDING_STYLE_NONE
+    override fun getBondingStyle(): BondingStyle {
+        return BondingStyle.NONE
     }
 }

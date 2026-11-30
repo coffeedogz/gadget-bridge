@@ -8,6 +8,7 @@ import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.Device
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.components.enumList
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.deviceSettings
 import nodomain.freeyourgadget.gadgetbridge.devices.AbstractBLEDeviceCoordinator
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceConnection.BondingStyle
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceDiscovery
 import nodomain.freeyourgadget.gadgetbridge.devices.GenericTemperatureSampleProvider
 import nodomain.freeyourgadget.gadgetbridge.devices.TimeSampleProvider
@@ -44,8 +45,8 @@ abstract class XiaomiScooterCoordinator : AbstractBLEDeviceCoordinator() {
         return gbDevice
     }
 
-    override fun getBondingStyle(): Int {
-        return BONDING_STYLE_NONE
+    override fun getBondingStyle(): BondingStyle {
+        return BondingStyle.NONE
     }
 
     override fun requiresAuthKey(): Boolean {

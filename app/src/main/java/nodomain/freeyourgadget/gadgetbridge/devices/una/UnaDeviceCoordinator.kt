@@ -22,6 +22,7 @@ import nodomain.freeyourgadget.gadgetbridge.GBApplication
 import nodomain.freeyourgadget.gadgetbridge.R
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSettingsPreferenceConst
 import nodomain.freeyourgadget.gadgetbridge.devices.AbstractBLEDeviceCoordinator
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceConnection.BondingStyle
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceDiscovery
 import nodomain.freeyourgadget.gadgetbridge.devices.SampleProvider
 import nodomain.freeyourgadget.gadgetbridge.entities.AbstractActivitySample
@@ -55,7 +56,7 @@ class UnaDeviceCoordinator : AbstractBLEDeviceCoordinator() {
     override fun getDefaultIconResource(): Int = R.drawable.ic_device_miwatch
 
     // No app-layer secret; standard BLE bonding is the entire security gate on this firmware.
-    override fun getBondingStyle(): Int = BONDING_STYLE_BOND
+    override fun getBondingStyle(): BondingStyle = BondingStyle.BOND
 
     override fun createDevice(candidate: GBDeviceCandidate, deviceType: DeviceType): GBDevice {
         val gbDevice = super.createDevice(candidate, deviceType)

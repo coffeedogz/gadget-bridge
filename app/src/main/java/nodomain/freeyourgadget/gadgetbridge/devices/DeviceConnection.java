@@ -23,32 +23,35 @@ public interface DeviceConnection {
     String EXTRA_DEVICE_ALL_CANDIDATES =
         "nodomain.freeyourgadget.gadgetbridge.impl.GBDeviceCandidate.EXTRA_DEVICE_ALL_CANDIDATES";
     /**
-     * Do not attempt to bond after discovery.
+     * How/if a device should be bonded before connecting to it.
      */
-    int BONDING_STYLE_NONE = 0;
-    /**
-     * Bond after discovery.
-     * This is not recommended, as there are mobile devices on which bonding does not work.
-     * Prefer to use #BONDING_STYLE_ASK instead.
-     */
-    int BONDING_STYLE_BOND = 1;
-    /**
-     * Let the user decide whether to bond or not after discovery.
-     * Prefer this over #BONDING_STYLE_BOND
-     */
-    int BONDING_STYLE_ASK = 2;
-
-    /**
-     * A secret key has to be entered before connecting
-     * @deprecated override {@link #requiresAuthKey} instead
-     */
-    @Deprecated
-    int BONDING_STYLE_REQUIRE_KEY = 3;
-
-    /**
-     * Lazy pairing, i.e. device initiated pairing is requested
-     */
-    int BONDING_STYLE_LAZY = 4;
+    enum BondingStyle {
+        /**
+         * Do not attempt to bond after discovery.
+         */
+        NONE,
+        /**
+         * Bond after discovery.
+         * This is not recommended, as there are mobile devices on which bonding does not work.
+         * Prefer to use {@link #ASK} instead.
+         */
+        BOND,
+        /**
+         * Let the user decide whether to bond or not after discovery.
+         * Prefer this over {@link #BOND}
+         */
+        ASK,
+        /**
+         * A secret key has to be entered before connecting
+         * @deprecated override {@link DeviceConnection#requiresAuthKey} instead
+         */
+        @Deprecated
+        REQUIRE_KEY,
+        /**
+         * Lazy pairing, i.e. device initiated pairing is requested
+         */
+        LAZY,
+    }
 
     enum ConnectionType{
         BLE(false, true),
@@ -108,7 +111,8 @@ public interface DeviceConnection {
     /**
      * Returns how/if the given device should be bonded before connecting to it.
      */
-    int getBondingStyle();
+    @NonNull
+    BondingStyle getBondingStyle();
 
     /**
      * Whether the given device requires the user to input an auth key before connecting to it.

@@ -21,9 +21,9 @@ public abstract class AbstractUsbDeviceCoordinator extends AbstractDeviceCoordin
     }
 
     @Override
-    public int getBondingStyle() {
+    public BondingStyle getBondingStyle() {
         // FIXME: This only applies to BLE
-        return BONDING_STYLE_NONE;
+        return BondingStyle.NONE;
     }
 
     @Override

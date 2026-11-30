@@ -73,8 +73,8 @@ public class ATCBLEOEPLCoordinator extends AbstractDeviceCoordinator {
     }
 
     @Override
-    public int getBondingStyle() {
-        return BONDING_STYLE_LAZY;
+    public BondingStyle getBondingStyle() {
+        return BondingStyle.LAZY;
     }
 
     @Override

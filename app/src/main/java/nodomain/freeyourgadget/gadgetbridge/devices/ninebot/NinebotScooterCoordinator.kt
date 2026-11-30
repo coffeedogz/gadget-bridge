@@ -30,6 +30,7 @@ import android.graphics.Color
 import android.content.SharedPreferences
 import com.google.android.material.color.MaterialColors
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCardAction
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceConnection.BondingStyle
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceDiscovery
 import nodomain.freeyourgadget.gadgetbridge.devices.cards.ActionCardItem
 import nodomain.freeyourgadget.gadgetbridge.devices.cards.DeviceCardItem
@@ -61,7 +62,7 @@ class NinebotScooterCoordinator : AbstractBLEDeviceCoordinator() {
     override fun supportsPowerOff(device: GBDevice): Boolean = true
 
     // The app pairs with the scooter by itself in the protocol, there is no Bluetooth bonding
-    override fun getBondingStyle(): Int = BONDING_STYLE_NONE
+    override fun getBondingStyle(): BondingStyle = BondingStyle.NONE
 
     override fun getDefaultIconResource(): Int = R.drawable.ic_device_scooter
 

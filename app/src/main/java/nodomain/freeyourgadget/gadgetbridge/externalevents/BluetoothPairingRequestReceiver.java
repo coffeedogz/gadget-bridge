@@ -57,7 +57,7 @@ public class BluetoothPairingRequestReceiver extends BroadcastReceiver {
 
             DeviceConnection coordinator = gbDevice.getDeviceCoordinator();
             try {
-                if (coordinator.getBondingStyle() == DeviceConnection.BONDING_STYLE_NONE) {
+                if (coordinator.getBondingStyle() == DeviceConnection.BondingStyle.NONE) {
                     LOG.info("Aborting unwanted pairing request");
                     abortBroadcast();
                 }

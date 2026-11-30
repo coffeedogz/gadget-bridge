@@ -17,6 +17,7 @@
 package nodomain.freeyourgadget.gadgetbridge.devices.gloryfit.watches
 
 import nodomain.freeyourgadget.gadgetbridge.R
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceConnection.BondingStyle
 import nodomain.freeyourgadget.gadgetbridge.devices.gloryfit.GloryFitCoordinator
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import java.util.regex.Pattern
@@ -35,9 +36,9 @@ class S52Coordinator : GloryFitCoordinator() {
         return R.string.devicetype_s52
     }
 
-    override fun getBondingStyle(): Int {
+    override fun getBondingStyle(): BondingStyle {
         // #5063 - It seems to fail to pair
-        return BONDING_STYLE_NONE
+        return BondingStyle.NONE
     }
 
     override fun getAlarmSlotCount(device: GBDevice): Int {

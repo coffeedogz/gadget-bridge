@@ -35,6 +35,7 @@ import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.compon
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.deviceSettings
 import nodomain.freeyourgadget.gadgetbridge.activities.soundpeats.SoundpeatsEqEditorActivity
 import nodomain.freeyourgadget.gadgetbridge.devices.AbstractBLClassicDeviceCoordinator
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceConnection.BondingStyle
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceDiscovery
 import nodomain.freeyourgadget.gadgetbridge.devices.cards.QuickControl
 import nodomain.freeyourgadget.gadgetbridge.devices.cards.QuickControls
@@ -63,7 +64,7 @@ open class SoundpeatsQ3ProCoordinator : AbstractBLClassicDeviceCoordinator() {
 
     override fun getDefaultIconResource(): Int = R.drawable.ic_device_headphones
 
-    override fun getBondingStyle(): Int = BONDING_STYLE_NONE
+    override fun getBondingStyle(): BondingStyle = BondingStyle.NONE
 
     override fun getDeviceKind(device: GBDevice): DeviceDiscovery.DeviceKind =
         DeviceDiscovery.DeviceKind.EARBUDS

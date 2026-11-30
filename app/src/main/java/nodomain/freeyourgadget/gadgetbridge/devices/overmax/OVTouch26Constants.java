@@ -120,6 +120,6 @@ public final class OVTouch26Constants {
     Therefore, the command is not actually needed for the binding process and it only is an extra
     arbitrary step intended specifically for the proprietary app. Due to this, it can be skipped
     entirely and, as Gadgetbridge can effectively give the user additional choices compared to the
-    proprietary app via its BONDING_STYLE_ASK setting (for example whether to bond and to add the
+    proprietary app via its BondingStyle.ASK setting (for example whether to bond and to add the
     device as a companion) this command is unused in the current implementation. */
 }

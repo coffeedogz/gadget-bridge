@@ -18,6 +18,7 @@ import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.Device
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.components.enumList
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.deviceSettings
 import nodomain.freeyourgadget.gadgetbridge.devices.AbstractBLClassicDeviceCoordinator
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceConnection.BondingStyle
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceDiscovery
 import nodomain.freeyourgadget.gadgetbridge.devices.redmibuds.prefs.RedmiBudsAmbientSoundCycle
 import nodomain.freeyourgadget.gadgetbridge.devices.redmibuds.prefs.RedmiBudsAmbientSoundMode
@@ -43,7 +44,7 @@ abstract class AbstractRedmiBudsCoordinator : AbstractBLClassicDeviceCoordinator
     override fun createDeviceSupport(device: GBDevice): DeviceSupport =
         RedmiBudsDeviceSupport()
 
-    override fun getBondingStyle(): Int = BONDING_STYLE_NONE
+    override fun getBondingStyle(): BondingStyle = BondingStyle.NONE
 
     override fun getBatteryCount(device: GBDevice): Int = 3
 

@@ -52,8 +52,8 @@ public class No1F1Coordinator extends AbstractBLEDeviceCoordinator {
         return Pattern.compile("X-RUN.*|MH30.*");
     }
     @Override
-    public int getBondingStyle() {
-        return BONDING_STYLE_NONE;
+    public BondingStyle getBondingStyle() {
+        return BondingStyle.NONE;
     }
 
     @Override

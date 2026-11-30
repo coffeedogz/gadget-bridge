@@ -182,8 +182,8 @@ public class MiBand5Coordinator extends HuamiCoordinator {
     }
 
     @Override
-    public int getBondingStyle() {
-        return BONDING_STYLE_REQUIRE_KEY;
+    public BondingStyle getBondingStyle() {
+        return BondingStyle.REQUIRE_KEY;
     }
 
     @Override

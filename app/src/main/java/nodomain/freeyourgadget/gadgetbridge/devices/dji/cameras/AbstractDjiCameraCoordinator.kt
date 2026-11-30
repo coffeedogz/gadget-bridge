@@ -4,6 +4,7 @@ import nodomain.freeyourgadget.gadgetbridge.R
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.DeviceSettingsSpec
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.deviceSettings
 import nodomain.freeyourgadget.gadgetbridge.devices.AbstractBLEDeviceCoordinator
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceConnection.BondingStyle
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceDiscovery
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import nodomain.freeyourgadget.gadgetbridge.service.DeviceSupport
@@ -22,8 +23,8 @@ abstract class AbstractDjiCameraCoordinator : AbstractBLEDeviceCoordinator() {
         return false
     }
 
-    override fun getBondingStyle(): Int {
-        return BONDING_STYLE_NONE
+    override fun getBondingStyle(): BondingStyle {
+        return BondingStyle.NONE
     }
 
     override fun getDefaultIconResource(): Int {

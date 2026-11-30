@@ -34,6 +34,7 @@ import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.ListEn
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.deviceSettings
 import nodomain.freeyourgadget.gadgetbridge.capabilities.HeartRateCapability
 import nodomain.freeyourgadget.gadgetbridge.devices.AbstractBLEDeviceCoordinator
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceConnection.BondingStyle
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceDiscovery
 import nodomain.freeyourgadget.gadgetbridge.devices.SampleProvider
 import nodomain.freeyourgadget.gadgetbridge.devices.GenericSpo2SampleProvider
@@ -61,7 +62,7 @@ class NxWearB8Coordinator : AbstractBLEDeviceCoordinator() {
 
     override fun getDeviceNameResource(): Int = R.string.devicetype_nx_wear_b8
 
-    override fun getBondingStyle(): Int = BONDING_STYLE_NONE
+    override fun getBondingStyle(): BondingStyle = BondingStyle.NONE
 
     override fun getDeviceSettings(device: GBDevice): DeviceSettingsSpec {
         val preferences = GBApplication.getDevicePrefs(device).preferences

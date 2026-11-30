@@ -37,8 +37,8 @@ public class CasioGWB5600DeviceCoordinator extends Casio2C2DDeviceCoordinator {
     }
 
     @Override
-    public int getBondingStyle(){
-        return BONDING_STYLE_BOND;
+    public BondingStyle getBondingStyle(){
+        return BondingStyle.BOND;
     }
 
 

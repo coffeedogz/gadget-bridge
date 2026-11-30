@@ -17,6 +17,7 @@
 package nodomain.freeyourgadget.gadgetbridge.devices.gloryfit.watches
 
 import nodomain.freeyourgadget.gadgetbridge.R
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceConnection.BondingStyle
 import nodomain.freeyourgadget.gadgetbridge.devices.gloryfit.GloryFitCoordinator
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import java.util.regex.Pattern
@@ -38,9 +39,9 @@ class BlackviewR3MaxCoordinator : GloryFitCoordinator() {
         return R.string.devicetype_blackview_r3max
     }
 
-    override fun getBondingStyle(): Int {
+    override fun getBondingStyle(): BondingStyle {
         // Watches without calls fail to pair
-        return BONDING_STYLE_NONE
+        return BondingStyle.NONE
     }
 
     override fun getContactsSlotCount(device: GBDevice): Int {

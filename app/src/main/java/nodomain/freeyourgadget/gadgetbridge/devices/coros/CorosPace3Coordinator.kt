@@ -22,6 +22,7 @@ import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.ListEn
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.deviceSettings
 import nodomain.freeyourgadget.gadgetbridge.R
 import nodomain.freeyourgadget.gadgetbridge.devices.AbstractBLEDeviceCoordinator
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceConnection.BondingStyle
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceDiscovery
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import nodomain.freeyourgadget.gadgetbridge.service.DeviceSupport
@@ -43,7 +44,7 @@ class CorosPace3Coordinator : AbstractBLEDeviceCoordinator() {
     override fun createDeviceSupport(device: GBDevice): DeviceSupport =
         CorosPace3Support()
 
-    override fun getBondingStyle(): Int = BONDING_STYLE_NONE
+    override fun getBondingStyle(): BondingStyle = BondingStyle.NONE
 
     override fun suggestUnbindBeforePair(): Boolean = false
 

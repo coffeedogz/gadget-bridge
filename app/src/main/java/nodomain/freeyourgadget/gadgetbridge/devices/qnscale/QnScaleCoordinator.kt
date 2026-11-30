@@ -18,6 +18,7 @@ package nodomain.freeyourgadget.gadgetbridge.devices.qnscale
 
 import nodomain.freeyourgadget.gadgetbridge.R
 import nodomain.freeyourgadget.gadgetbridge.devices.AbstractBLEDeviceCoordinator
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceConnection.BondingStyle
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceDiscovery
 import nodomain.freeyourgadget.gadgetbridge.devices.GenericWeightSampleProvider
 import nodomain.freeyourgadget.gadgetbridge.devices.TimeSampleProvider
@@ -50,8 +51,8 @@ class QnScaleCoordinator : AbstractBLEDeviceCoordinator() {
         return 0
     }
 
-    override fun getBondingStyle(): Int {
-        return BONDING_STYLE_NONE
+    override fun getBondingStyle(): BondingStyle {
+        return BondingStyle.NONE
     }
 
     override fun getWeightSampleProvider(device: GBDevice, session: DaoSession): TimeSampleProvider<out WeightSample?> {

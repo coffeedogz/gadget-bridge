@@ -19,6 +19,7 @@ package nodomain.freeyourgadget.gadgetbridge.devices.generic_scale
 import nodomain.freeyourgadget.gadgetbridge.R
 import nodomain.freeyourgadget.gadgetbridge.devices.AbstractBLEDeviceCoordinator
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCardAction
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceConnection.BondingStyle
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceDiscovery
 import nodomain.freeyourgadget.gadgetbridge.devices.GenericWeightSampleProvider
 import nodomain.freeyourgadget.gadgetbridge.devices.TimeSampleProvider
@@ -65,8 +66,8 @@ class GenericWeightScaleCoordinator : AbstractBLEDeviceCoordinator() {
         return GenericWeightScaleSupport()
     }
 
-    override fun getBondingStyle(): Int {
-        return BONDING_STYLE_ASK
+    override fun getBondingStyle(): BondingStyle {
+        return BondingStyle.ASK
     }
 
     override fun getDefaultIconResource(): Int {

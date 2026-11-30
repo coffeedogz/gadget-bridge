@@ -52,10 +52,10 @@ public class FitProDeviceCoordinator extends AbstractBLEDeviceCoordinator {
     }
 
     @Override
-    public int getBondingStyle() {
+    public BondingStyle getBondingStyle() {
         // different devices seem to work differently.
         // user will unfortunately need to decide
-        return BONDING_STYLE_ASK;
+        return BondingStyle.ASK;
     }
 
     @Override

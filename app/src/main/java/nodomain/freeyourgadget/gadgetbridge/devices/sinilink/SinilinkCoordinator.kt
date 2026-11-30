@@ -12,6 +12,7 @@ import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.compon
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.components.volume
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.deviceSettings
 import nodomain.freeyourgadget.gadgetbridge.devices.AbstractBLEDeviceCoordinator
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceConnection.BondingStyle
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceDiscovery
 import nodomain.freeyourgadget.gadgetbridge.devices.cards.QuickControl
 import nodomain.freeyourgadget.gadgetbridge.devices.cards.QuickControlButton
@@ -40,9 +41,9 @@ class SinilinkCoordinator : AbstractBLEDeviceCoordinator() {
         return SinilinkSupport()
     }
 
-    override fun getBondingStyle(): Int {
+    override fun getBondingStyle(): BondingStyle {
         // Does not seem to be needed?
-        return BONDING_STYLE_ASK
+        return BondingStyle.ASK
     }
 
     override fun suggestUnbindBeforePair(): Boolean {

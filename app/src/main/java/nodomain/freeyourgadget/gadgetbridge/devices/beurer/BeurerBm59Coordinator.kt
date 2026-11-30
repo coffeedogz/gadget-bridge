@@ -2,6 +2,7 @@ package nodomain.freeyourgadget.gadgetbridge.devices.beurer
 
 import nodomain.freeyourgadget.gadgetbridge.R
 import nodomain.freeyourgadget.gadgetbridge.devices.AbstractBLEDeviceCoordinator
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceConnection.BondingStyle
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceDiscovery
 import nodomain.freeyourgadget.gadgetbridge.devices.GenericBloodPressureSampleProvider
 import nodomain.freeyourgadget.gadgetbridge.entities.DaoSession
@@ -23,8 +24,8 @@ class BeurerBm59Coordinator : AbstractBLEDeviceCoordinator() {
         return R.string.devicetype_beurer_bm_59
     }
 
-    override fun getBondingStyle(): Int {
-        return BONDING_STYLE_LAZY
+    override fun getBondingStyle(): BondingStyle {
+        return BondingStyle.LAZY
     }
 
     override fun createDeviceSupport(device: GBDevice): DeviceSupport {

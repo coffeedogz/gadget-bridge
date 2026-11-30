@@ -61,8 +61,8 @@ public class WithingsSteelHRDeviceCoordinator extends AbstractBLEDeviceCoordinat
     }
 
     @Override
-    public int getBondingStyle(){
-        return BONDING_STYLE_BOND;
+    public BondingStyle getBondingStyle(){
+        return BondingStyle.BOND;
     }
 
     @Override

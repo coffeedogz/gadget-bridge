@@ -40,8 +40,8 @@ public class SanitasSBM67Coordinator extends AbstractSBM67Coordinator {
     }
 
     @Override
-    public int getBondingStyle() {
+    public BondingStyle getBondingStyle() {
         // Sanitas one does not show a pin, and would pair with 0000, but it's not needed
-        return BONDING_STYLE_NONE;
+        return BondingStyle.NONE;
     }
 }

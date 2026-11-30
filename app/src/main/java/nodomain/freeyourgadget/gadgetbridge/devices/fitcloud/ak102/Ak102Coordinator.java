@@ -63,10 +63,10 @@ public class Ak102Coordinator extends AbstractBLEDeviceCoordinator {
     }
 
     @Override
-    public int getBondingStyle() {
+    public BondingStyle getBondingStyle() {
         // The Android BLE bond already exists from the FitCloudPro pairing; the
         // real handshake happens at the application layer, so avoid re-bonding.
-        return BONDING_STYLE_LAZY;
+        return BondingStyle.LAZY;
     }
 
     @Override

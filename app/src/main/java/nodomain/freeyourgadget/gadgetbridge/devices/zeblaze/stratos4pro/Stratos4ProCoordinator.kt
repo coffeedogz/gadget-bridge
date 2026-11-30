@@ -23,6 +23,7 @@ import nodomain.freeyourgadget.gadgetbridge.R
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.DeviceSettingsSpec
 import nodomain.freeyourgadget.gadgetbridge.capabilities.HeartRateCapability
 import nodomain.freeyourgadget.gadgetbridge.devices.AbstractBLEDeviceCoordinator
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceConnection.BondingStyle
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceDiscovery
 import nodomain.freeyourgadget.gadgetbridge.devices.GenericHrvValueSampleProvider
 import nodomain.freeyourgadget.gadgetbridge.devices.GenericSpo2SampleProvider
@@ -78,11 +79,11 @@ class Stratos4ProCoordinator : AbstractBLEDeviceCoordinator() {
         return false
     }
 
-    override fun getBondingStyle(): Int {
+    override fun getBondingStyle(): BondingStyle {
         // No LE bond at discovery; an explicit createBond() waits for a broadcast that never comes.
         // LAZY, not NONE: NONE aborts every pairing request, including the classic one for call
         // audio, and hides its consent dialog.
-        return BONDING_STYLE_LAZY
+        return BondingStyle.LAZY
     }
 
     override fun supportsActivityTracking(device: GBDevice): Boolean {

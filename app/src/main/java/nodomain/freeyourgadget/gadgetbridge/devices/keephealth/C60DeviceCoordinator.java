@@ -69,8 +69,8 @@ public class C60DeviceCoordinator extends AbstractDeviceCoordinator  {
     }
 
     @Override
-    public int getBondingStyle() {
-        return BONDING_STYLE_NONE;
+    public BondingStyle getBondingStyle() {
+        return BondingStyle.NONE;
     }
 
     @Override

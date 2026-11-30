@@ -36,8 +36,8 @@ public class HaylouS35AncCoordinator extends AbstractBLClassicDeviceCoordinator 
     }
 
     @Override
-    public int getBondingStyle() {
-        return BONDING_STYLE_NONE;
+    public BondingStyle getBondingStyle() {
+        return BondingStyle.NONE;
     }
 
     @Override

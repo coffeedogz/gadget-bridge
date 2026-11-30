@@ -130,8 +130,8 @@ public class MakibesHR3Coordinator extends AbstractBLEDeviceCoordinator {
     }
 
     @Override
-    public int getBondingStyle() {
-        return BONDING_STYLE_BOND;
+    public BondingStyle getBondingStyle() {
+        return BondingStyle.BOND;
     }
 
     @Override

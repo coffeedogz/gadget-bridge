@@ -25,6 +25,7 @@ import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.Device
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.ListEntry
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.deviceSettings
 import nodomain.freeyourgadget.gadgetbridge.devices.AbstractBLEDeviceCoordinator
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceConnection.BondingStyle
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceDiscovery
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import nodomain.freeyourgadget.gadgetbridge.service.DeviceSupport
@@ -36,7 +37,7 @@ class ITagCoordinator : AbstractBLEDeviceCoordinator() {
         Pattern.compile("itag.*", Pattern.CASE_INSENSITIVE)
 
     // Some iTag devices do not support bonding but some do
-    override fun getBondingStyle(): Int = BONDING_STYLE_ASK
+    override fun getBondingStyle(): BondingStyle = BondingStyle.ASK
 
     override fun createBLEScanFilters(): Collection<ScanFilter> =
         listOf(ScanFilter.Builder()

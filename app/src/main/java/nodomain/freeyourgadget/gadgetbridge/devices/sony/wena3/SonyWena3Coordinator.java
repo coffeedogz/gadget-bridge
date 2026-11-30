@@ -81,8 +81,8 @@ public class SonyWena3Coordinator extends AbstractBLEDeviceCoordinator {
         return Pattern.compile(SonyWena3Constants.BT_DEVICE_NAME);
     }
     @Override
-    public int getBondingStyle() {
-        return BONDING_STYLE_BOND;
+    public BondingStyle getBondingStyle() {
+        return BondingStyle.BOND;
     }
 
     @Override

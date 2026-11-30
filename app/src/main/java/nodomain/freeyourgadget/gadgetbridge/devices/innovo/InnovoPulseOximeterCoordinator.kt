@@ -2,6 +2,7 @@ package nodomain.freeyourgadget.gadgetbridge.devices.innovo
 
 import nodomain.freeyourgadget.gadgetbridge.R
 import nodomain.freeyourgadget.gadgetbridge.devices.AbstractBLEDeviceCoordinator
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceConnection.BondingStyle
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceDiscovery
 import nodomain.freeyourgadget.gadgetbridge.devices.GenericRespiratoryRateSampleProvider
 import nodomain.freeyourgadget.gadgetbridge.devices.GenericSpo2SampleProvider
@@ -34,8 +35,8 @@ class InnovoPulseOximeterCoordinator : AbstractBLEDeviceCoordinator() {
         return InnovoPulseOximeterSupport()
     }
 
-    override fun getBondingStyle(): Int {
-        return BONDING_STYLE_NONE
+    override fun getBondingStyle(): BondingStyle {
+        return BondingStyle.NONE
     }
 
     override fun suggestUnbindBeforePair(): Boolean {

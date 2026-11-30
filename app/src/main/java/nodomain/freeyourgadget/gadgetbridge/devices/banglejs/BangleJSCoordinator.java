@@ -75,9 +75,9 @@ public class BangleJSCoordinator extends AbstractBLEDeviceCoordinator {
     }
 
     @Override
-    public int getBondingStyle(){
+    public BondingStyle getBondingStyle(){
         // Let the user decide whether to bond or not after discovery.
-        return BONDING_STYLE_ASK;
+        return BondingStyle.ASK;
     }
 
     @Override

@@ -46,9 +46,9 @@ public abstract class HuaweiFreebudsCoordinator extends HuaweiBRCoordinator {
     }
 
     @Override
-    public int getBondingStyle() {
+    public BondingStyle getBondingStyle() {
         // TODO: Check if correct
-        return BONDING_STYLE_ASK;
+        return BondingStyle.ASK;
     }
 
     @Override

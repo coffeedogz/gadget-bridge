@@ -81,8 +81,8 @@ public class CasioGGB100DeviceCoordinator extends Casio2C2DDeviceCoordinator {
     }
 
     @Override
-    public int getBondingStyle() {
-        return BONDING_STYLE_LAZY;
+    public BondingStyle getBondingStyle() {
+        return BondingStyle.LAZY;
     }
 
     @Override

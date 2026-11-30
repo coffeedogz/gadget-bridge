@@ -23,8 +23,8 @@ import nodomain.freeyourgadget.gadgetbridge.service.devices.thermalprinter.Gener
 
 public class ThermalPrinterCoordinator extends AbstractBLEDeviceCoordinator {
     @Override
-    public int getBondingStyle() {
-        return BONDING_STYLE_LAZY;
+    public BondingStyle getBondingStyle() {
+        return BondingStyle.LAZY;
     }
 
     @Override

@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import nodomain.freeyourgadget.gadgetbridge.R
 import nodomain.freeyourgadget.gadgetbridge.devices.AbstractBLEDeviceCoordinator
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCardAction
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceConnection.BondingStyle
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceDiscovery
 import nodomain.freeyourgadget.gadgetbridge.devices.deviceCardAction
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
@@ -32,9 +33,9 @@ class VictronSmartShuntCoordinator : AbstractBLEDeviceCoordinator() {
         return false
     }
 
-    override fun getBondingStyle(): Int {
+    override fun getBondingStyle(): BondingStyle {
         // Must be paired for the service to show up
-        return BONDING_STYLE_BOND
+        return BondingStyle.BOND
     }
 
     override fun getDefaultIconResource(): Int {

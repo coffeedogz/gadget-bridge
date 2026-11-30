@@ -47,8 +47,8 @@ public class AmazfitBipLiteCoordinator extends AmazfitBipCoordinator {
     }
 
     @Override
-    public int getBondingStyle() {
-        return BONDING_STYLE_REQUIRE_KEY;
+    public BondingStyle getBondingStyle() {
+        return BondingStyle.REQUIRE_KEY;
     }
 
     @Override

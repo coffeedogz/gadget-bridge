@@ -134,8 +134,8 @@ class DevicePairingViewModel(
             BondMode.NONE
         } else {
             when (coordinator.bondingStyle) {
-                DeviceConnection.BONDING_STYLE_NONE, DeviceConnection.BONDING_STYLE_LAZY -> BondMode.NONE
-                DeviceConnection.BONDING_STYLE_ASK -> BondMode.ASK
+                DeviceConnection.BondingStyle.NONE, DeviceConnection.BondingStyle.LAZY -> BondMode.NONE
+                DeviceConnection.BondingStyle.ASK -> BondMode.ASK
                 else -> BondMode.BOND
             }
         }

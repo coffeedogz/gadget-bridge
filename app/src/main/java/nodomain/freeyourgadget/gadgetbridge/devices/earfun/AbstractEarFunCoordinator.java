@@ -36,8 +36,8 @@ public abstract class AbstractEarFunCoordinator extends AbstractBLClassicDeviceC
     }
 
     @Override
-    public int getBondingStyle() {
-        return BONDING_STYLE_BOND;
+    public BondingStyle getBondingStyle() {
+        return BondingStyle.BOND;
     }
 
     @Override

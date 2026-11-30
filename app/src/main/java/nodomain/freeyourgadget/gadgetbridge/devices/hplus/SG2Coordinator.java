@@ -57,8 +57,8 @@ public class SG2Coordinator extends HPlusCoordinator {
     }
 
     @Override
-    public int getBondingStyle() {
-        return BONDING_STYLE_ASK;
+    public BondingStyle getBondingStyle() {
+        return BondingStyle.ASK;
     }
 
     @Override

@@ -54,7 +54,7 @@ class SoundpeatsQ3ProCoordinatorTest {
     fun testDeviceKindAndManufacturer() {
         assertEquals(DeviceDiscovery.DeviceKind.EARBUDS, coordinator.getDeviceKind(device))
         assertEquals("Soundpeats", coordinator.manufacturer)
-        assertEquals(DeviceConnection.BONDING_STYLE_NONE, coordinator.bondingStyle)
+        assertEquals(DeviceConnection.BondingStyle.NONE, coordinator.bondingStyle)
         assertTrue(coordinator.isExperimental())
     }
 

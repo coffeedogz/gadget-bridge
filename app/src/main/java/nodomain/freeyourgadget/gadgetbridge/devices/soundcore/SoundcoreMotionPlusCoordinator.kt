@@ -17,6 +17,7 @@
 package nodomain.freeyourgadget.gadgetbridge.devices.soundcore
 
 import nodomain.freeyourgadget.gadgetbridge.R
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceConnection.BondingStyle
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceDiscovery
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import nodomain.freeyourgadget.gadgetbridge.service.devices.soundcore.SoundcoreEqualizer
@@ -33,7 +34,7 @@ class SoundcoreMotionPlusCoordinator : SoundcoreEarbudsCoordinator() {
 
     override fun getDefaultIconResource(): Int = R.drawable.ic_device_speaker
 
-    override fun getBondingStyle(): Int = BONDING_STYLE_ASK
+    override fun getBondingStyle(): BondingStyle = BondingStyle.ASK
 
     override fun getDeviceKind(device: GBDevice): DeviceDiscovery.DeviceKind =
         DeviceDiscovery.DeviceKind.SPEAKER

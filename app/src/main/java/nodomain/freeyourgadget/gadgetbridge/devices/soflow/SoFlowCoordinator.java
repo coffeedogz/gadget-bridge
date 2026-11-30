@@ -45,8 +45,8 @@ public class SoFlowCoordinator extends AbstractBLEDeviceCoordinator {
     }
 
     @Override
-    public int getBondingStyle() {
-        return BONDING_STYLE_NONE;
+    public BondingStyle getBondingStyle() {
+        return BondingStyle.NONE;
     }
 
     @Override

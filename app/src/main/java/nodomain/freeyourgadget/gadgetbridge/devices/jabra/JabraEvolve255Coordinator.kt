@@ -27,6 +27,7 @@ import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.compon
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.components.multipointPairing
 import nodomain.freeyourgadget.gadgetbridge.devices.AbstractBLClassicDeviceCoordinator
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCardAction
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceConnection.BondingStyle
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceDiscovery
 import nodomain.freeyourgadget.gadgetbridge.devices.deviceCardAction
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
@@ -73,8 +74,8 @@ open class JabraEvolve255Coordinator : AbstractBLClassicDeviceCoordinator() {
         )
     }
 
-    override fun getBondingStyle(): Int {
-        return BONDING_STYLE_LAZY
+    override fun getBondingStyle(): BondingStyle {
+        return BondingStyle.LAZY
     }
 
     override fun getCustomActions(): List<DeviceCardAction> {

@@ -795,13 +795,13 @@ public abstract class AbstractDeviceCoordinator implements DeviceCoordinator {
     }
 
     @Override
-    public int getBondingStyle() {
-        return BONDING_STYLE_ASK;
+    public BondingStyle getBondingStyle() {
+        return BondingStyle.ASK;
     }
 
     @Override
     public boolean requiresAuthKey() {
-        return getBondingStyle() == BONDING_STYLE_REQUIRE_KEY;
+        return getBondingStyle() == BondingStyle.REQUIRE_KEY;
     }
 
     @Override

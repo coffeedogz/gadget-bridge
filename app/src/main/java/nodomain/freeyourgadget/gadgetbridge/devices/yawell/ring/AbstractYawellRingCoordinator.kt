@@ -28,6 +28,7 @@ import nodomain.freeyourgadget.gadgetbridge.devices.ColmiSpo2SampleProvider
 import nodomain.freeyourgadget.gadgetbridge.devices.ColmiStressSampleProvider
 import nodomain.freeyourgadget.gadgetbridge.devices.ColmiTemperatureSampleProvider
 import nodomain.freeyourgadget.gadgetbridge.devices.ComputedHrvSummarySampleProvider
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceConnection.BondingStyle
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceDiscovery
 import nodomain.freeyourgadget.gadgetbridge.devices.SleepSessionProvider
 import nodomain.freeyourgadget.gadgetbridge.devices.yawell.ring.samples.ColmiSleepSessionProvider
@@ -58,8 +59,8 @@ abstract class AbstractYawellRingCoordinator : AbstractBLEDeviceCoordinator() {
         return R.drawable.ic_device_smartring
     }
 
-    override fun getBondingStyle(): Int {
-        return BONDING_STYLE_NONE
+    override fun getBondingStyle(): BondingStyle {
+        return BondingStyle.NONE
     }
 
     override fun supportsPowerOff(device: GBDevice): Boolean {

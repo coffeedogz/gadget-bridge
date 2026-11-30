@@ -22,6 +22,7 @@ import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.Device
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.deviceSettings
 import nodomain.freeyourgadget.gadgetbridge.devices.AbstractBLEDeviceCoordinator
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCardAction
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceConnection.BondingStyle
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceDiscovery
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import nodomain.freeyourgadget.gadgetbridge.service.DeviceSupport
@@ -43,11 +44,11 @@ class MagicTouchJj02Coordinator : AbstractBLEDeviceCoordinator() {
 
     override fun getManufacturer(): String = "Xiaomi"
 
-    override fun getBondingStyle(): Int {
+    override fun getBondingStyle(): BondingStyle {
         // No bonding: the vendor app never pairs (zero SMP packets in captures)
         // and the device rejects pairing attempts. All writes are commands
         // (write-without-response), like the vendor app.
-        return BONDING_STYLE_NONE
+        return BondingStyle.NONE
     }
 
     override fun isExperimental(): Boolean = true

@@ -38,7 +38,7 @@ class Concept2PM5Coordinator : AbstractBLEDeviceCoordinator() {
 
     override fun isExperimental(): Boolean = true
 
-    override fun getBondingStyle(): Int = DeviceConnection.BONDING_STYLE_NONE
+    override fun getBondingStyle(): DeviceConnection.BondingStyle = DeviceConnection.BondingStyle.NONE
 
     override fun suggestUnbindBeforePair(): Boolean = false
 
