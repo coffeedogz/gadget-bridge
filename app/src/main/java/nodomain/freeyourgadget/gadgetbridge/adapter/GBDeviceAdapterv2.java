@@ -104,6 +104,7 @@ import nodomain.freeyourgadget.gadgetbridge.activities.permissions.DevicePermiss
 import nodomain.freeyourgadget.gadgetbridge.database.DBHandler;
 import nodomain.freeyourgadget.gadgetbridge.database.DBHelper;
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceDiscovery;
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceManager;
 import nodomain.freeyourgadget.gadgetbridge.devices.cards.DeviceCardLayout;
 import nodomain.freeyourgadget.gadgetbridge.entities.DaoSession;
@@ -1042,7 +1043,7 @@ public class GBDeviceAdapterv2 extends ListAdapter<GBDevice, GBDeviceAdapterv2.V
 
         ShortcutManager shortcutManager = (ShortcutManager) context.getApplicationContext().getSystemService(Context.SHORTCUT_SERVICE);
 
-        DeviceCoordinator coordinator = device.getDeviceCoordinator();
+        DeviceDiscovery coordinator = device.getDeviceCoordinator();
 
         shortcutManager.pushDynamicShortcut(new ShortcutInfo.Builder(context, device.getAddress())
             .setLongLived(false)

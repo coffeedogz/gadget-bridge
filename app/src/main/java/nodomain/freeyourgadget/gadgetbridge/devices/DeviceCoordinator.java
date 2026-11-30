@@ -20,19 +20,16 @@
 package nodomain.freeyourgadget.gadgetbridge.devices;
 
 import android.app.Activity;
-import android.bluetooth.le.ScanFilter;
 import android.content.Context;
 import android.net.Uri;
 import android.os.Bundle;
 
-import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 
 import java.io.File;
 import java.io.IOException;
-import java.util.Collection;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
@@ -51,7 +48,6 @@ import nodomain.freeyourgadget.gadgetbridge.devices.cards.QuickControl;
 import nodomain.freeyourgadget.gadgetbridge.entities.BaseActivitySummary;
 import nodomain.freeyourgadget.gadgetbridge.entities.CyclingSample;
 import nodomain.freeyourgadget.gadgetbridge.entities.DaoSession;
-import nodomain.freeyourgadget.gadgetbridge.entities.Device;
 import nodomain.freeyourgadget.gadgetbridge.entities.GenericTrainingLoadAcuteSample;
 import nodomain.freeyourgadget.gadgetbridge.entities.GenericTrainingLoadChronicSample;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
@@ -67,7 +63,6 @@ import nodomain.freeyourgadget.gadgetbridge.model.BatteryConfig;
 import nodomain.freeyourgadget.gadgetbridge.model.BloodPressureSample;
 import nodomain.freeyourgadget.gadgetbridge.model.BodyEnergySample;
 import nodomain.freeyourgadget.gadgetbridge.model.SolarChargeSample;
-import nodomain.freeyourgadget.gadgetbridge.model.DeviceType;
 import nodomain.freeyourgadget.gadgetbridge.model.HeartRateSample;
 import nodomain.freeyourgadget.gadgetbridge.model.HrvSummarySample;
 import nodomain.freeyourgadget.gadgetbridge.model.HrvValueSample;
@@ -98,7 +93,7 @@ import nodomain.freeyourgadget.gadgetbridge.widgets.DeviceWidgetsProvider;
  * device. If a coordinator answers true, it will be used to assist in handling
  * the given device.
  */
-public interface DeviceCoordinator extends DeviceManagement {
+public interface DeviceCoordinator extends DeviceManagement, DeviceDiscovery {
     String EXTRA_DEVICE_CANDIDATE = "nodomain.freeyourgadget.gadgetbridge.impl.GBDeviceCandidate.EXTRA_DEVICE_CANDIDATE";
     String EXTRA_DEVICE_ALL_CANDIDATES =
         "nodomain.freeyourgadget.gadgetbridge.impl.GBDeviceCandidate.EXTRA_DEVICE_ALL_CANDIDATES";
@@ -196,42 +191,6 @@ public interface DeviceCoordinator extends DeviceManagement {
      * @return boolean
      */
     boolean isConnectable();
-
-    /**
-     * Checks whether this coordinator handles the given candidate.
-     *
-     * @param candidate
-     * @return true if this coordinator handles the given candidate.
-     */
-    boolean supports(@NonNull final GBDeviceCandidate candidate);
-
-    /**
-     * Returns a list of scan filters that shall be used to discover devices supported
-     * by this coordinator.
-     * @return the list of scan filters, may be empty
-     */
-    @NonNull
-    Collection<? extends ScanFilter> createBLEScanFilters();
-
-    /**
-     * Creates a GBDevice from a candidate device. This is used to create a device based on the
-     * results of a device scan (bluetooth or otherwise).
-     *
-     * @param candidate - The candidate that should be converted to a GBDevice.
-     * @param type      - The type of the device.
-     * @return - The constructed GBDevice.
-     */
-    GBDevice createDevice(@NonNull final GBDeviceCandidate candidate, @NonNull final DeviceType type);
-
-    /**
-     * Creates a GBDevice from a database device. This is used to deserialize the device from the
-     * persistent storage.
-     *
-     * @param dbDevice - The device object pulled from persistent storage.
-     * @param type     - The type of the device.
-     * @return - The constructed GBDevice.
-     */
-    GBDevice createDevice(@NonNull final Device dbDevice, @NonNull final DeviceType type);
 
     /**
      * Returns the Activity class to be started in order to perform a pairing of a
@@ -776,11 +735,6 @@ public interface DeviceCoordinator extends DeviceManagement {
     boolean supportsLiveOnlyHeartRateDisplay(@NonNull GBDevice device);
 
     /**
-     * Returns the readable name of the manufacturer.
-     */
-    String getManufacturer();
-
-    /**
      * Returns true if this device/coordinator supports managing device apps.
      *
      * @return
@@ -875,11 +829,6 @@ public interface DeviceCoordinator extends DeviceManagement {
      * if the device is known to pair without issues even when already bound in Android bluetooth settings.
      */
     boolean suggestUnbindBeforePair();
-
-    /**
-     * Returns true if this device is in an experimental state / not tested.
-     */
-    boolean isExperimental();
 
     /**
      * Indicates whether the device has some kind of calendar we can sync to.
@@ -1191,8 +1140,6 @@ public interface DeviceCoordinator extends DeviceManagement {
      */
     boolean supportsGpsSharing(@NonNull final GBDevice device);
 
-    int getOrderPriority();
-
     /**
      * Instantiates a new {@link  DeviceSupport}.
      */
@@ -1200,12 +1147,6 @@ public interface DeviceCoordinator extends DeviceManagement {
     DeviceSupport createDeviceSupport(@NonNull final GBDevice device);
 
     EnumSet<ServiceDeviceSupport.Flags> getInitialFlags();
-
-    @StringRes
-    int getDeviceNameResource();
-
-    @DrawableRes
-    int getDefaultIconResource();
 
     /**
      * Whether the device supports a variety of vibration patterns for notifications.
@@ -1281,8 +1222,6 @@ public interface DeviceCoordinator extends DeviceManagement {
      * Returns the quick controls of the device card, in display order.
      */
     List<QuickControl> getQuickControls(@NonNull final GBDevice device);
-
-    DeviceKind getDeviceKind(@NonNull final GBDevice device);
 
     HeartRateZonesSpec getHeartRateZonesSpec(@NonNull final GBDevice device);
 

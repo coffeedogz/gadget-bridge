@@ -34,7 +34,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import nodomain.freeyourgadget.gadgetbridge.R;
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceDiscovery;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDeviceCandidate;
 import nodomain.freeyourgadget.gadgetbridge.model.DeviceType;
@@ -75,7 +75,7 @@ public class DeviceCandidateAdapter extends ArrayAdapter<GBDeviceCandidate> {
         }
 
         final DeviceType deviceType = DeviceHelper.getInstance().resolveDeviceType(device);
-        final DeviceCoordinator coordinator = deviceType.getDeviceCoordinator();
+        final DeviceDiscovery coordinator = deviceType.getDeviceCoordinator();
 
         deviceNameLabel.setText(device.getName());
         deviceTypeLabel.setText(coordinator.getDeviceNameResource());

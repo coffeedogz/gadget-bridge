@@ -42,6 +42,7 @@ import de.greenrobot.dao.query.WhereCondition;
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSettingsPreferenceConst;
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceDiscovery;
 import nodomain.freeyourgadget.gadgetbridge.entities.ActivityDescription;
 import nodomain.freeyourgadget.gadgetbridge.entities.ActivityDescriptionDao;
 import nodomain.freeyourgadget.gadgetbridge.entities.Alarm;
@@ -441,7 +442,7 @@ public class DBHelper {
             device.setIdentifier(gbDevice.getAddress());
             device.setName(gbDevice.getName());
             device.setAlias(gbDevice.getAlias());
-            DeviceCoordinator coordinator = gbDevice.getDeviceCoordinator();
+            DeviceDiscovery coordinator = gbDevice.getDeviceCoordinator();
             device.setManufacturer(coordinator.getManufacturer());
             device.setTypeName(gbDevice.getType().name());
             device.setModel(gbDevice.getModel());
@@ -464,7 +465,7 @@ public class DBHelper {
         if (!Objects.equals(device.getAlias(), gbDevice.getAlias())) {
             return false;
         }
-        DeviceCoordinator coordinator = gbDevice.getDeviceCoordinator();
+        DeviceDiscovery coordinator = gbDevice.getDeviceCoordinator();
         if (!Objects.equals(device.getManufacturer(), coordinator.getManufacturer())) {
             return false;
         }
