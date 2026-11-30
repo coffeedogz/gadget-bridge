@@ -37,7 +37,6 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 
-import nodomain.freeyourgadget.gadgetbridge.GBException;
 import nodomain.freeyourgadget.gadgetbridge.activities.charts.DeviceChartsProvider;
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSpecificSettings;
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSpecificSettingsCustomizer;
@@ -87,7 +86,6 @@ import nodomain.freeyourgadget.gadgetbridge.model.WorkoutLoadSample;
 import nodomain.freeyourgadget.gadgetbridge.model.heartratezones.HeartRateZonesSpec;
 import nodomain.freeyourgadget.gadgetbridge.service.DeviceSupport;
 import nodomain.freeyourgadget.gadgetbridge.service.ServiceDeviceSupport;
-import nodomain.freeyourgadget.gadgetbridge.util.permissions.DevicePermission;
 import nodomain.freeyourgadget.gadgetbridge.vendorimport.VendorDataImporter;
 import nodomain.freeyourgadget.gadgetbridge.widgets.DeviceWidgetsProvider;
 
@@ -100,7 +98,7 @@ import nodomain.freeyourgadget.gadgetbridge.widgets.DeviceWidgetsProvider;
  * device. If a coordinator answers true, it will be used to assist in handling
  * the given device.
  */
-public interface DeviceCoordinator {
+public interface DeviceCoordinator extends DeviceManagement {
     String EXTRA_DEVICE_CANDIDATE = "nodomain.freeyourgadget.gadgetbridge.impl.GBDeviceCandidate.EXTRA_DEVICE_CANDIDATE";
     String EXTRA_DEVICE_ALL_CANDIDATES =
         "nodomain.freeyourgadget.gadgetbridge.impl.GBDeviceCandidate.EXTRA_DEVICE_ALL_CANDIDATES";
@@ -234,15 +232,6 @@ public interface DeviceCoordinator {
      * @return - The constructed GBDevice.
      */
     GBDevice createDevice(@NonNull final Device dbDevice, @NonNull final DeviceType type);
-
-    /**
-     * Deletes all information, including all related database content about the
-     * given device.
-     * @throws GBException
-     */
-    void deleteDevice(@NonNull final GBDevice device,
-                      boolean deleteFiles,
-                      @Nullable final DeviceDeletionProgress progress) throws GBException;
 
     /**
      * Returns the Activity class to be started in order to perform a pairing of a
@@ -842,17 +831,6 @@ public interface DeviceCoordinator {
     File getAppCacheDir() throws IOException;
 
     /**
-     * Returns the dedicated writable export directory for this device.
-     */
-    File getWritableExportDirectory(@NonNull final GBDevice device, boolean createIfRequired) throws IOException;
-
-    /**
-     * Returns the dedicated cache directory of this device.
-     * This directory will be deleted when the device is deleted.
-     */
-    File getDeviceCacheDir(@NonNull final GBDevice device);
-
-    /**
      * Returns a String containing the device app sort order filename.
      */
     @Nullable
@@ -1212,13 +1190,6 @@ public interface DeviceCoordinator {
      * Returns true if the device can receive the real-time GPS location of the phone.
      */
     boolean supportsGpsSharing(@NonNull final GBDevice device);
-
-    /**
-     * Returns the permissions that the device needs on this phone, with the section (recommended or optional),
-     * and the rationale for each.
-     */
-    @NonNull
-    List<DevicePermission> getPermissions(@NonNull final GBDevice device);
 
     int getOrderPriority();
 
