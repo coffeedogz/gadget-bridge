@@ -535,11 +535,18 @@ public class YawellRingDeviceSupport extends AbstractBTLESingleDeviceSupport {
 
                     break;
                 case YawellRingConstants.CMD_PHONE_SPORT:
-                    LOG.info("Received sport control response: {}", StringUtils.bytesToHex(value));
-                    break;
                 case YawellRingConstants.CMD_PHONE_SPORT_NOTIFY:
-                    YawellRingPacketHandler.sportHeartRate(getDevice(), getContext(), liveActivityContext, value);
-                    onTrainingSportPacket(value);
+                    if (!usesSportModeRealtimeHeartRate()) {
+                        // Same as the default branch: other devices never start a sport session
+                        LOG.info("Received unrecognized packet: {}", StringUtils.bytesToHex(value));
+                        break;
+                    }
+                    if (value[0] == YawellRingConstants.CMD_PHONE_SPORT) {
+                        LOG.info("Received sport control response: {}", StringUtils.bytesToHex(value));
+                    } else {
+                        YawellRingPacketHandler.sportHeartRate(getDevice(), getContext(), liveActivityContext, value);
+                        onTrainingSportPacket(value);
+                    }
                     break;
                 case YawellRingConstants.CMD_NOTIFICATION:
                     switch (value[1]) {
