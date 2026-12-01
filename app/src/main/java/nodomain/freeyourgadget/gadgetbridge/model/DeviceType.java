@@ -319,6 +319,7 @@ import nodomain.freeyourgadget.gadgetbridge.devices.hplus.HPlusCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.hplus.MakibesF68Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.hplus.Q8Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.hplus.SG2Coordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.hsc_h20.HscH20Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.huami.amazfitband5.AmazfitBand5Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.huami.amazfitbip.AmazfitBipCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.huami.amazfitbip.AmazfitBipLiteCoordinator;
@@ -849,6 +850,7 @@ public enum DeviceType {
     Q8(Q8Coordinator::new),
     SG2(SG2Coordinator::new),
     NO1F1(No1F1Coordinator::new),
+    HSC_H20(HscH20Coordinator::new),
     P22B1(P22B1Coordinator::new),
     TECLASTH30(TeclastH30Coordinator::new),
     Y5(Y5Coordinator::new),
