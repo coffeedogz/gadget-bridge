@@ -570,6 +570,7 @@ import nodomain.freeyourgadget.gadgetbridge.devices.scannable.ScannableDeviceCoo
 import nodomain.freeyourgadget.gadgetbridge.devices.sennheiser.SennheiserMomentum3WirelessCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.sennheiser.SennheiserMomentumInEarWirelessCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.shokz.ShokzOpenFitProCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.shokz.ShokzOpenRunProCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.shokz.ShokzOpenRunPro2Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.shokz.ShokzOpenSwimProCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.sinilink.SinilinkCoordinator;
@@ -1142,6 +1143,7 @@ public enum DeviceType {
     SONY_REON_POCKET_PRO(SonyReonPocketProCoordinator::new),
     PIXEL_BUDS_A(PixelBudsACoordinator::new),
     SHOKZ_OPENSWIM_PRO(ShokzOpenSwimProCoordinator::new),
+    SHOKZ_OPENRUN_PRO(ShokzOpenRunProCoordinator::new),
     SHOKZ_OPENRUN_PRO_2(ShokzOpenRunPro2Coordinator::new),
     SHOKZ_OPENFIT_PRO(ShokzOpenFitProCoordinator::new),
     BM2_BATTERY_MONITOR(Bm2Coordinator::new),

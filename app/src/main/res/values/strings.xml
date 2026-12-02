@@ -5918,6 +5918,7 @@ The result is the average of all the measurements.</string>
     <string name="cannot_open_help_url">Could not open URL</string>
     <string name="auth_settings">Authentication settings</string>
     <string name="devicetype_shokz_openswim_pro" translatable="false">Shokz OpenSwim Pro</string>
+    <string name="devicetype_shokz_openrun_pro" translatable="false">Shokz OpenRun Pro</string>
     <string name="devicetype_shokz_openrun_pro_2" translatable="false">Shokz OpenRun Pro 2</string>
     <string name="devicetype_shokz_openfit_pro" translatable="false">Shokz OpenFit Pro</string>
     <string name="shokz_dolby_atmos" translatable="false">Dolby Atmos</string>
