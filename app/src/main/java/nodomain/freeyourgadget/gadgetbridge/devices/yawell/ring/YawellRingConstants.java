@@ -81,6 +81,8 @@ public class YawellRingConstants {
     public static final String PREF_BUTTON_ACTION_SELECTION_FITNESS_APP_START = "FITNESS_CONTROL_START";
     public static final String PREF_BUTTON_ACTION_SELECTION_FITNESS_APP_STOP = "FITNESS_CONTROL_STOP";
     public static final String PREF_BUTTON_ACTION_SELECTION_FITNESS_APP_TOGGLE = "FITNESS_CONTROL_TOGGLE";
+    // Only offered on Yawell devices with a button (added by YawellRingSettingsCustomizer)
+    public static final String PREF_BUTTON_ACTION_SELECTION_FIND_PHONE = "FIND_PHONE";
 
     public static final byte BIG_DATA_TYPE_TEMPERATURE = 0x25;
     public static final byte BIG_DATA_TYPE_SLEEP = 0x27;

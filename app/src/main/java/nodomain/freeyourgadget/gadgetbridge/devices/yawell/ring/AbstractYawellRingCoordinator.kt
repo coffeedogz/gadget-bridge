@@ -17,6 +17,7 @@
 package nodomain.freeyourgadget.gadgetbridge.devices.yawell.ring
 
 import nodomain.freeyourgadget.gadgetbridge.R
+import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSpecificSettingsCustomizer
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSpecificSettingsScreen
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.DeviceSettingsSpec
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.components.heartrateMeasurementInterval
@@ -198,6 +199,10 @@ abstract class AbstractYawellRingCoordinator : AbstractBLEDeviceCoordinator() {
         // 60-79 = medium
         // 80-99 = high
         return intArrayOf(1, 30, 60, 80)
+    }
+
+    override fun getDeviceSpecificSettingsCustomizer(device: GBDevice): DeviceSpecificSettingsCustomizer? {
+        return if (hasButton(device)) YawellRingSettingsCustomizer() else null
     }
 
     override fun getDeviceSettings(device: GBDevice): DeviceSettingsSpec = deviceSettings {
