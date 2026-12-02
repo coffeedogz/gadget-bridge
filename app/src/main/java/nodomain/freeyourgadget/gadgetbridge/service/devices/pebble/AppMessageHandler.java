@@ -55,6 +55,10 @@ class AppMessageHandler {
         return true;
     }
 
+    public boolean forwardsToJavaScriptWhenDisabled() {
+        return false;
+    }
+
     public UUID getUUID() {
         return mUUID;
     }
@@ -67,6 +71,15 @@ class AppMessageHandler {
     }
 
     public GBDeviceEvent[] onAppStart() {
+        return null;
+    }
+
+    /**
+     * Called when the watch acknowledges (or rejects) a message sent to the running app.
+     *
+     * @return events to process, such as the next message to send, or null
+     */
+    public GBDeviceEvent[] onAck(byte id, boolean success) {
         return null;
     }
 

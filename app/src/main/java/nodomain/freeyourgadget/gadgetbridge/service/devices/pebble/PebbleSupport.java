@@ -39,6 +39,8 @@ import java.util.UUID;
 
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.R;
+import nodomain.freeyourgadget.gadgetbridge.capabilities.loyaltycards.CatimaManager;
+import nodomain.freeyourgadget.gadgetbridge.capabilities.loyaltycards.LoyaltyCard;
 import nodomain.freeyourgadget.gadgetbridge.externalevents.SunriseSunsetAlarmReceiver;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.model.CalendarEventSpec;
@@ -272,6 +274,18 @@ public class PebbleSupport extends AbstractSerialDeviceSupport {
     public void onSendWeather() {
         if (reconnect()) {
             super.onSendWeather();
+        }
+    }
+
+    @Override
+    public void onSetLoyaltyCards(final ArrayList<LoyaltyCard> cards) {
+        if (!reconnect()) {
+            CatimaManager.notifySynced(getContext(), getDevice(), false);
+            return;
+        }
+        final byte[] bytes = ((PebbleProtocol) getDeviceProtocol()).encodeSetLoyaltyCards(cards);
+        if (bytes != null) {
+            getDeviceIOThread().write(bytes);
         }
     }
 }

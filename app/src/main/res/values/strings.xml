@@ -4869,6 +4869,10 @@
     <string name="loyalty_cards_app_permissions_summary">Gadgetbridge needs read permissions on %1s cards to sync them. Tap this button to grant them.</string>
     <string name="loyalty_cards">Loyalty Cards</string>
     <string name="loyalty_cards_syncing">Syncing %d loyalty cards to device</string>
+    <plurals name="loyalty_cards_skunk_skipped">
+        <item quantity="one">%d loyalty card does not fit on the watch and was not sent</item>
+        <item quantity="other">%d loyalty cards do not fit on the watch and were not sent</item>
+    </plurals>
     <string name="withings_calibration_text_hours">Please use the dial below to align the hour hand to the 12.</string>
     <string name="withings_calibration_text_minutes">Now use the dial to align the minute hand to the 12.</string>
     <string name="withings_calibration_text_activity_target">Finally, align the activity hand to 100%.</string>

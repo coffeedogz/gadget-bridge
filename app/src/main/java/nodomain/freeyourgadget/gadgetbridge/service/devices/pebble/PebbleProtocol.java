@@ -21,6 +21,9 @@ package nodomain.freeyourgadget.gadgetbridge.service.devices.pebble;
 import android.util.Base64;
 import android.util.Pair;
 
+import androidx.annotation.Nullable;
+
+import org.apache.commons.lang3.ArrayUtils;
 import org.jetbrains.annotations.NotNull;
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -43,6 +46,7 @@ import java.util.UUID;
 
 import lineageos.weather.util.TemperatureUtils;
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
+import nodomain.freeyourgadget.gadgetbridge.capabilities.loyaltycards.LoyaltyCard;
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEvent;
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventAppInfo;
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventAppManagement;
@@ -411,6 +415,7 @@ public class PebbleProtocol extends GBDeviceProtocol {
     public static final UUID UUID_WORKOUT = UUID.fromString("fef82c82-7176-4e22-88de-35a3fc18d43f"); // FIXME: store somewhere else, this is also accessed by other code
     public static final UUID UUID_WEATHER = UUID.fromString("61b22bc8-1e29-460d-a236-3fe409a439ff"); // FIXME: store somewhere else, this is also accessed by other code
     public static final UUID UUID_NOTIFICATIONS = UUID.fromString("b2cae818-10f8-46df-ad2b-98ad2254a3c1");
+    public static final UUID UUID_SKUNK = UUID.fromString("1e420b43-63be-45f7-822c-2a7d57a55384");
 
     private static final UUID UUID_GBPEBBLE = UUID.fromString("61476764-7465-7262-6469-656775527a6c");
     private static final UUID UUID_FINDMYGADGETBRIDGE = UUID.fromString("ebd972be-e3b2-402c-a039-66d01284fbd7");
@@ -448,6 +453,7 @@ public class PebbleProtocol extends GBDeviceProtocol {
         mAppMessageHandlers.put(UUID_WEATHER, new AppMessageHandler(UUID_WEATHER, PebbleProtocol.this));
         mAppMessageHandlers.put(UUID_GBPEBBLE, new AppMessageHandlerGBPebble(UUID_GBPEBBLE, PebbleProtocol.this));
         mAppMessageHandlers.put(UUID_FINDMYGADGETBRIDGE, new AppMessageHandlerGBPebble(UUID_FINDMYGADGETBRIDGE, PebbleProtocol.this));
+        mAppMessageHandlers.put(UUID_SKUNK, new AppMessageHandlerSkunk(UUID_SKUNK, PebbleProtocol.this));
         if (!((PebbleCoordinator) device.getDeviceCoordinator()).isBackgroundJsEnabled(device)) {
             mAppMessageHandlers.put(UUID_PEBBLE_TIMESTYLE, new AppMessageHandlerTimeStylePebble(UUID_PEBBLE_TIMESTYLE, PebbleProtocol.this));
             mAppMessageHandlers.put(UUID_PEBSTYLE, new AppMessageHandlerPebStyle(UUID_PEBSTYLE, PebbleProtocol.this));
@@ -1149,7 +1155,7 @@ public class PebbleProtocol extends GBDeviceProtocol {
                 length += forecastProtocolBuf[i].length;
             }
         }
-        AppMessageHandler handler = mAppMessageHandlers.get(currentRunningApp);
+        AppMessageHandler handler = getAppMessageHandler(currentRunningApp);
         if (handler != null) {
             watchfaceProtocol = handler.encodeUpdateWeather(weatherSpecs.get(0));
             if (watchfaceProtocol != null) {
@@ -1988,6 +1994,27 @@ public class PebbleProtocol extends GBDeviceProtocol {
         return buf.array();
     }
 
+    /**
+     * Returns the id of a message encoded by {@link #encodeApplicationMessagePush}.
+     */
+    static byte getApplicationMessageId(final byte[] encodedPush) {
+        // length (2), endpoint (2), command (1), id (1)
+        return encodedPush[5];
+    }
+
+    /**
+     * @return the bytes to send to the watch now, or null
+     */
+    @Nullable
+    byte[] encodeSetLoyaltyCards(final List<LoyaltyCard> cards) {
+        final AppMessageHandler handler = mAppMessageHandlers.get(UUID_SKUNK);
+        if (!(handler instanceof AppMessageHandlerSkunk skunkHandler)) {
+            LOG.warn("Skunk handler is not registered, cannot sync loyalty cards");
+            return null;
+        }
+        return skunkHandler.setLoyaltyCards(cards, UUID_SKUNK.equals(currentRunningApp));
+    }
+
     byte[] encodeApplicationMessageFromJSON(UUID uuid, JSONArray jsonArray) {
         ArrayList<Pair<Integer, Object>> pairs = new ArrayList<>();
         for (int i = 0; i < jsonArray.length(); i++) {
@@ -2281,7 +2308,7 @@ public class PebbleProtocol extends GBDeviceProtocol {
             case APPRUNSTATE_START:
                 LOG.info(ENDPOINT_NAME + ": started {}", uuid);
 
-                AppMessageHandler handler = mAppMessageHandlers.get(uuid);
+                AppMessageHandler handler = getAppMessageHandler(uuid);
                 if (handler != null) {
                     currentRunningApp = uuid;
                     return handler.onAppStart();
@@ -2670,7 +2697,7 @@ public class PebbleProtocol extends GBDeviceProtocol {
                 switch (pebbleCmd) {
                     case APPLICATIONMESSAGE_PUSH:
                         LOG.info("{}{}", endpoint == ENDPOINT_LAUNCHER ? "got LAUNCHER PUSH from UUID : " : "got APPLICATIONMESSAGE PUSH from UUID : ", uuid);
-                        AppMessageHandler handler = mAppMessageHandlers.get(uuid);
+                        AppMessageHandler handler = getAppMessageHandler(uuid);
                         if (handler != null) {
                             currentRunningApp = uuid;
                             if (handler.isEnabled()) {
@@ -2725,6 +2752,13 @@ public class PebbleProtocol extends GBDeviceProtocol {
                             evtAppMessage.appUUID = currentRunningApp;
                         }
                         devEvts = new GBDeviceEvent[]{evtAppMessage};
+                        final AppMessageHandler ackHandler = getAppMessageHandler(currentRunningApp);
+                        if (endpoint == ENDPOINT_APPLICATIONMESSAGE && ackHandler != null && ackHandler.isEnabled()) {
+                            final GBDeviceEvent[] handlerEvts = ackHandler.onAck(last_id, pebbleCmd == APPLICATIONMESSAGE_ACK);
+                            if (handlerEvts != null) {
+                                devEvts = ArrayUtils.addAll(devEvts, handlerEvts);
+                            }
+                        }
                         break;
                     case APPLICATIONMESSAGE_REQUEST:
                         LOG.info("got APPLICATIONMESSAGE/LAUNCHER (EP {})  REQUEST", endpoint);
@@ -2820,7 +2854,20 @@ public class PebbleProtocol extends GBDeviceProtocol {
     }
 
     boolean hasAppMessageHandler(UUID uuid) {
-        return mAppMessageHandlers.containsKey(uuid);
+        return getAppMessageHandler(uuid) != null;
+    }
+
+    /**
+     * Returns the handler of the app, or null if the app has none or its disabled handler lets the JavaScript of the
+     * app take its messages.
+     */
+    @Nullable
+    private AppMessageHandler getAppMessageHandler(final UUID uuid) {
+        final AppMessageHandler handler = mAppMessageHandlers.get(uuid);
+        if (handler != null && handler.forwardsToJavaScriptWhenDisabled() && !handler.isEnabled()) {
+            return null;
+        }
+        return handler;
     }
 
     private String getFixedString(ByteBuffer buf, int length) {

@@ -30,7 +30,11 @@ import androidx.annotation.StringRes;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.Collections;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 import java.util.regex.Pattern;
 
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
@@ -41,6 +45,7 @@ import nodomain.freeyourgadget.gadgetbridge.activities.appmanager.PebbleAppStore
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSpecificSettings;
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSpecificSettingsCustomizer;
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSpecificSettingsScreen;
+import nodomain.freeyourgadget.gadgetbridge.capabilities.loyaltycards.BarcodeFormat;
 import nodomain.freeyourgadget.gadgetbridge.devices.AbstractBLClassicDeviceCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.GenericSpo2SampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.devices.InstallHandler;
@@ -51,6 +56,7 @@ import nodomain.freeyourgadget.gadgetbridge.entities.DaoSession;
 import nodomain.freeyourgadget.gadgetbridge.model.Spo2Sample;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.service.DeviceSupport;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.pebble.PebbleProtocol;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.pebble.PebbleSupport;
 import nodomain.freeyourgadget.gadgetbridge.util.PebbleUtils;
 import nodomain.freeyourgadget.gadgetbridge.util.preferences.DevicePrefs;
@@ -247,6 +253,10 @@ public class PebbleCoordinator extends AbstractBLClassicDeviceCoordinator {
         final List<Integer> activity = deviceSpecificSettings.addRootScreen(DeviceSpecificSettingsScreen.ACTIVITY_INFO);
         activity.add(R.xml.devicesettings_pebble_activity);
 
+        if (supportsLoyaltyCards(device)) {
+            deviceSpecificSettings.addRootScreen(R.xml.devicesettings_loyalty_cards);
+        }
+
         final List<Integer> dev = deviceSpecificSettings.addRootScreen(DeviceSpecificSettingsScreen.DEVELOPER);
         dev.add(R.xml.devicesettings_pebble_developer);
 
@@ -286,6 +296,27 @@ public class PebbleCoordinator extends AbstractBLClassicDeviceCoordinator {
     @DrawableRes
     public int getDefaultIconResource() {
         return R.drawable.ic_device_pebble;
+    }
+
+    @Override
+    public Set<BarcodeFormat> getSupportedBarcodeFormats(@NonNull final GBDevice device) {
+        if (!isAppCached(PebbleProtocol.UUID_SKUNK)) {
+            return Collections.emptySet();
+        }
+        return EnumSet.allOf(BarcodeFormat.class);
+    }
+
+    @Override
+    public boolean supportsLoyaltyCardsSyncRequest(@NonNull final GBDevice device) {
+        return supportsLoyaltyCards(device);
+    }
+
+    private static boolean isAppCached(final UUID uuid) {
+        try {
+            return new File(PebbleUtils.getPbwCacheDir(), uuid.toString() + ".pbw").exists();
+        } catch (final IOException e) {
+            return false;
+        }
     }
 
     public boolean isBackgroundJsEnabled(final GBDevice device) {
