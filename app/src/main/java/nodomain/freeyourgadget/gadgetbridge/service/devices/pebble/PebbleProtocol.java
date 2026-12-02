@@ -298,6 +298,8 @@ public class PebbleProtocol extends GBDeviceProtocol {
     int mFwMajor = 3;
     int mFwMinor = 0;
 
+    private boolean mWeatherOrderSent = false;
+
     boolean isNewEraPebble = false;
 
     // Dual-slot firmware support
@@ -1132,6 +1134,7 @@ public class PebbleProtocol extends GBDeviceProtocol {
         byte[] watchfaceProtocol = null;
         byte[][] forecastProtocolBuf = {null, null, null, null, null};
         byte[] deleteWeatherDataProtocol = null;
+        byte[] weatherOrderProtocol = null;
 
         int length = 0;
         if (mFwMajor >= 4) {
@@ -1147,6 +1150,11 @@ public class PebbleProtocol extends GBDeviceProtocol {
                 WeatherSpec weatherSpec = weatherSpecs.get(i);
                 forecastProtocolBuf[i] = encodeWeatherForecast(weatherSpec, i, weather_version);
                 length += forecastProtocolBuf[i].length;
+            }
+            if (!mWeatherOrderSent) {
+                weatherOrderProtocol = encodeActivateWeather(true);
+                length += weatherOrderProtocol.length;
+                mWeatherOrderSent = true;
             }
         }
         AppMessageHandler handler = mAppMessageHandlers.get(currentRunningApp);
@@ -1165,6 +1173,9 @@ public class PebbleProtocol extends GBDeviceProtocol {
             if (forecastProtocol != null) {
                 buf.put(forecastProtocol);
             }
+        }
+        if (weatherOrderProtocol != null) {
+            buf.put(weatherOrderProtocol);
         }
         if (watchfaceProtocol != null) {
             buf.put(watchfaceProtocol);
@@ -2578,6 +2589,7 @@ public class PebbleProtocol extends GBDeviceProtocol {
                     LOG.warn("unknown hw revision {}", hwRev);
                 }
                 devEvts = new GBDeviceEvent[]{versionCmd};
+                mWeatherOrderSent = false;  // on reconnect, send weather order again
                 break;
             case ENDPOINT_APPMANAGER:
                 pebbleCmd = buf.get();
