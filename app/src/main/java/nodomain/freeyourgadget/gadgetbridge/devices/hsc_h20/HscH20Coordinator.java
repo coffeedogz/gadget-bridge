@@ -28,7 +28,6 @@ import java.util.regex.Pattern;
 import nodomain.freeyourgadget.gadgetbridge.R;
 import nodomain.freeyourgadget.gadgetbridge.devices.AbstractBLEDeviceCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
-import nodomain.freeyourgadget.gadgetbridge.devices.GenericSpo2SampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.devices.SampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.devices.TimeSampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.devices.gloryfit.GloryFitActivitySampleProvider;
@@ -36,7 +35,6 @@ import nodomain.freeyourgadget.gadgetbridge.entities.DaoSession;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDeviceCandidate;
 import nodomain.freeyourgadget.gadgetbridge.model.ActivitySample;
-import nodomain.freeyourgadget.gadgetbridge.model.Spo2Sample;
 import nodomain.freeyourgadget.gadgetbridge.service.DeviceSupport;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.hsc_h20.HscH20DeviceSupport;
 
@@ -123,7 +121,7 @@ public class HscH20Coordinator extends AbstractBLEDeviceCoordinator {
 
     @Override
     public boolean supportsSpo2(@NonNull final GBDevice device) {
-        return true;
+        return false;
     }
 
     @Override
@@ -135,12 +133,6 @@ public class HscH20Coordinator extends AbstractBLEDeviceCoordinator {
     public boolean supportsPhoneSilentMode(@NonNull final GBDevice device) {
         // No defensible mapping from phone ringer mode to the time-based 0x19 DND schedule.
         return false;
-    }
-
-    @NonNull
-    @Override
-    public TimeSampleProvider<? extends Spo2Sample> getSpo2SampleProvider(@NonNull final GBDevice device, @NonNull final DaoSession session) {
-        return new GenericSpo2SampleProvider(device, session);
     }
 
     @Override

@@ -39,7 +39,6 @@ import nodomain.freeyourgadget.gadgetbridge.database.DBHelper;
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventBatteryInfo;
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventCallControl;
 import nodomain.freeyourgadget.gadgetbridge.devices.GenericHeartRateSampleProvider;
-import nodomain.freeyourgadget.gadgetbridge.devices.GenericSpo2SampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.devices.GloryFitStepsSampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.devices.hsc_h20.HscH20Battery63Parser;
 import nodomain.freeyourgadget.gadgetbridge.devices.hsc_h20.HscH20BatteryParser;
@@ -48,7 +47,6 @@ import nodomain.freeyourgadget.gadgetbridge.devices.hsc_h20.HsportProtocol;
 import nodomain.freeyourgadget.gadgetbridge.entities.DaoSession;
 import nodomain.freeyourgadget.gadgetbridge.entities.Device;
 import nodomain.freeyourgadget.gadgetbridge.entities.GenericHeartRateSample;
-import nodomain.freeyourgadget.gadgetbridge.entities.GenericSpo2Sample;
 import nodomain.freeyourgadget.gadgetbridge.entities.GloryFitStepsSample;
 import nodomain.freeyourgadget.gadgetbridge.entities.GloryFitStepsSampleDao;
 import nodomain.freeyourgadget.gadgetbridge.entities.User;
@@ -75,15 +73,13 @@ import nodomain.freeyourgadget.gadgetbridge.util.StringUtils;
 public class HscH20DeviceSupport extends AbstractBTLESingleDeviceSupport {
     private static final Logger LOG = LoggerFactory.getLogger(HscH20DeviceSupport.class);
 
-    // Vendor 1.0.11 schedules both 0x60 (HR) and 0x61 (SpO2) timers 6000 ms after the
-    // last report (0x1770, g2/i.smali:413,832). Persistence eligibility is a separate
-    // 5000 ms elapsed threshold (0x1388, g2/h.smali:39,97-105); see HscPersistWindow.
+    // Vendor 1.0.11 schedules the 0x60 (HR) timer 6000 ms after the last report
+    // (0x1770, g2/i.smali:413,832). Persistence eligibility is a separate 5000 ms
+    // elapsed threshold (0x1388, g2/h.smali:39,97-105); see HscPersistWindow.
 
     private final ByteArrayOutputStream rxBuffer = new ByteArrayOutputStream();
     private final HeartRateBatch heartRateBatch = new HeartRateBatch();
     private Timer heartRateTimer;
-    private final Spo2Batch spo2Batch = new Spo2Batch();
-    private Timer spo2Timer;
     private volatile Timer stepsRequestTimer;
     private volatile boolean disposed;
     private final GBDeviceEventBatteryInfo batteryCmd = new GBDeviceEventBatteryInfo();
@@ -225,9 +221,6 @@ public class HscH20DeviceSupport extends AbstractBTLESingleDeviceSupport {
             case HsportProtocol.RX_HEART_RATE:
                 handleHeartRate(frame.payload);
                 break;
-            case HsportProtocol.RX_SPO2:
-                handleSpo2(frame.payload);
-                break;
             case HsportProtocol.RX_STEPS:
                 handleSteps(frame.payload);
                 break;
@@ -297,13 +290,11 @@ public class HscH20DeviceSupport extends AbstractBTLESingleDeviceSupport {
             LOG.debug("Support frame field {}: {}", i, i == 1 ? "<redacted>" : fields.get(i));
         }
         if (fields.size() > 5) {
-            // Log-only capability decode: the vendor binds &4 to the SpO2 card and &2 to the
-            // heart-rate card. Other bits stay undecoded; no device capability is disabled here.
+            // Log-only capability decode. Other bits stay undecoded; no device capability is disabled here.
             try {
                 final int mask = HsportProtocol.parseSupportMask(fields.get(5));
-                LOG.info("Support mask {}: SpO2 card={}, HR card={}",
+                LOG.info("Support mask {}: HR card={}",
                         mask,
-                        HsportProtocol.supportsSpo2Card(mask),
                         HsportProtocol.supportsHeartRateCard(mask));
             } catch (final NumberFormatException e) {
                 LOG.warn("Unparseable support mask field: {}", fields.get(5));
@@ -374,69 +365,6 @@ public class HscH20DeviceSupport extends AbstractBTLESingleDeviceSupport {
             LOG.info("Stored averaged heart rate {} bpm (min {}, max {}) at {}", bpm, min, max, timestamp);
         } catch (final Exception e) {
             LOG.warn("Unable to store heart rate", e);
-        }
-    }
-
-    private void handleSpo2(final byte[] payload) {
-        final int value;
-        try {
-            value = HsportProtocol.parseDecimalPayload(payload);
-        } catch (final NumberFormatException e) {
-            LOG.warn("Ignoring non-decimal SpO2 payload {}", bytesToHex(payload));
-            return;
-        }
-        synchronized (spo2Batch) {
-            if (!spo2Batch.add(value, System.currentTimeMillis())) {
-                LOG.debug("Ignoring zero SpO2 sample");
-                return;
-            }
-        }
-        scheduleSpo2Persist();
-    }
-
-    private void scheduleSpo2Persist() {
-        synchronized (spo2Batch) {
-            if (spo2Timer != null) {
-                spo2Timer.cancel();
-            }
-            spo2Timer = new Timer("hsc-spo2-persist", true);
-            spo2Timer.schedule(new TimerTask() {
-                @Override
-                public void run() {
-                    persistPendingSpo2();
-                }
-            }, HscPersistWindow.timerDelayMs());
-        }
-    }
-
-    private void persistPendingSpo2() {
-        final int average;
-        final int min;
-        final int max;
-        final long timestamp = System.currentTimeMillis();
-        synchronized (spo2Batch) {
-            if (!spo2Batch.ready(timestamp)) {
-                return;
-            }
-            average = spo2Batch.average(); // vendor d2/a.smali:46-70: round((min + max) / 2)
-            min = spo2Batch.min();
-            max = spo2Batch.max();
-            spo2Batch.reset();
-        }
-        try (DBHandler handler = GBApplication.acquireDB()) {
-            final DaoSession session = handler.getDaoSession();
-            final Device device = DBHelper.findDevice(getDevice(), session);
-            final User user = DBHelper.getUser(session);
-            if (device == null || user == null) {
-                LOG.warn("Unable to store SpO2: device/user not found");
-                return;
-            }
-            new GenericSpo2SampleProvider(getDevice(), session).addSample(
-                    new GenericSpo2Sample(timestamp, device.getId(), user.getId(), average)
-            );
-            LOG.info("Stored SpO2 {} (min {}, max {}) at {}", average, min, max, timestamp);
-        } catch (final Exception e) {
-            LOG.warn("Unable to store SpO2", e);
         }
     }
 
@@ -679,7 +607,13 @@ public class HscH20DeviceSupport extends AbstractBTLESingleDeviceSupport {
             try {
                 M99ExtensionsWiring.install(new M99ExtensionsWiringManager(
                         new M99ExtensionsProductionH20Presence(new M99ExtensionsAndroidDeviceSnapshot()),
-                        new M99ExtensionsProductionTransportFactory(new HscH20M99TransactionSource())));
+                        new M99ExtensionsProductionTransportFactory(new HscH20M99TransactionSource(addr -> {
+                            if (addr != null && getDevice() != null
+                                    && addr.equalsIgnoreCase(getDevice().getAddress())) {
+                                return HscH20M99TransactionSource.wrapSupport(HscH20DeviceSupport.this);
+                            }
+                            return null;
+                        }))));
             } catch (final RuntimeException ignored) {
                 // no-op safe
             }
@@ -757,13 +691,6 @@ public class HscH20DeviceSupport extends AbstractBTLESingleDeviceSupport {
                 heartRateTimer = null;
             }
             heartRateBatch.reset();
-        }
-        synchronized (spo2Batch) {
-            if (spo2Timer != null) {
-                spo2Timer.cancel();
-                spo2Timer = null;
-            }
-            spo2Batch.reset();
         }
         synchronized (this) {
             cancelStepsRequestTimer();

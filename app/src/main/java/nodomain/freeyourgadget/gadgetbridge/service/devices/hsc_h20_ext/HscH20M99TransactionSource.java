@@ -32,7 +32,7 @@ public final class HscH20M99TransactionSource
         implements M99ExtensionsProductionTransportFactory.TransactionSource {
 
     /** [OSSERVAZIONE] Operazioni minime sul device BTLE, testabili senza Android. */
-    interface BleDeviceOps {
+    public interface BleDeviceOps {
         void queueWrite(String taskName, UUID characteristic, byte[] packet);
 
         boolean isLinkActive();
@@ -41,7 +41,7 @@ public final class HscH20M99TransactionSource
     }
 
     /** [OSSERVAZIONE] Risoluzione del device per indirizzo; fallback sicuro se assente. */
-    interface DeviceLookup {
+    public interface DeviceLookup {
         BleDeviceOps find(String address);
     }
 
@@ -51,7 +51,7 @@ public final class HscH20M99TransactionSource
         this(HscH20M99TransactionSource::lookupFromDcs);
     }
 
-    HscH20M99TransactionSource(final DeviceLookup lookup) {
+    public HscH20M99TransactionSource(final DeviceLookup lookup) {
         this.lookup = lookup;
     }
 
@@ -92,21 +92,15 @@ public final class HscH20M99TransactionSource
     }
 
     static BleDeviceOps lookupFromDcs(final String address) {
-        final DeviceCommunicationService service = DeviceCommunicationService.getInstance();
-        if (service == null) {
+        // [OSSERVAZIONE] Fallback sicuro: nessun accesso statico a DCS in questa versione.
+        return null;
+    }
+
+    public static BleDeviceOps wrapSupport(final AbstractBTLESingleDeviceSupport support) {
+        if (support == null) {
             return null;
         }
-        try {
-            final GBDevice device = service.getDeviceByAddress(address);
-            final DeviceCommunicationService.DeviceStruct struct = service.getDeviceStruct(device);
-            final DeviceSupport support = struct.getDeviceSupport();
-            if (support instanceof AbstractBTLESingleDeviceSupport btleSupport) {
-                return new RealBleDeviceOps(btleSupport);
-            }
-        } catch (final Exception ignored) {
-            // [OSSERVAZIONE] Fallback sicuro: nessuna scrittura su device non disponibile.
-        }
-        return null;
+        return new RealBleDeviceOps(support);
     }
 
     private static final class RealBleDeviceOps implements BleDeviceOps {
