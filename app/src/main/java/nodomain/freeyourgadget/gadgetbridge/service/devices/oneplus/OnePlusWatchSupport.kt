@@ -1070,7 +1070,7 @@ class OnePlusWatchSupport : AbstractBTBRDeviceSupport(LOG, BUFFER_SIZE) {
      * One history type (heart rate, SpO2, sleep, activity). All are fetched the same way: the query `5.n {1 from, 2 to}`
      * is answered with `{1 packet count, 2 start}`, then each packet is asked for with `5.(n+1) {1 index, 2 start}`. The
      * watch only answers packets that hold data, so the samples are stored once no packet arrived for a moment. The sync
-     * point moves to "now" only when storing worked.
+     * point moves to "now" only when storing worked; with [sampleTime] it moves to the newest sample received instead.
      */
     private inner class History<T>(
         val queryCmd: Int,
@@ -1079,6 +1079,11 @@ class OnePlusWatchSupport : AbstractBTBRDeviceSupport(LOG, BUFFER_SIZE) {
         val firstSync: Long,
         val overlap: Long,
         val maxPackets: Int,
+        /**
+         * Set for data the watch hands over late (heart rate: held back for hours while asleep). The sync point then
+         * follows the newest sample (s), so a sync that finds nothing new does not skip the readings still to come.
+         */
+        val sampleTime: ((T) -> Long)? = null,
         val save: (DaoSession, List<T>) -> Unit,
     ) {
         val samples = ArrayList<T>()
@@ -1087,7 +1092,7 @@ class OnePlusWatchSupport : AbstractBTBRDeviceSupport(LOG, BUFFER_SIZE) {
         fun request() {
             val now = System.currentTimeMillis() / 1000
             val last = devicePrefs.getLong(pref, 0L)
-            val from = if (last > 0) last - overlap else now - firstSync
+            val from = if (last > 0) maxOf(last - overlap, now - MAX_HISTORY_BACK) else now - firstSync
             send("history 5.$queryCmd", OnePlusProtocol.SERVICE_FITNESS, queryCmd, Proto.encode(1 to from, 2 to now))
         }
 
@@ -1110,7 +1115,11 @@ class OnePlusWatchSupport : AbstractBTBRDeviceSupport(LOG, BUFFER_SIZE) {
         }
 
         private fun store() {
-            val now = System.currentTimeMillis() / 1000
+            var syncedTo = System.currentTimeMillis() / 1000
+            if (sampleTime != null) {
+                // nothing new: keep the sync point, the watch may still hand over older readings
+                syncedTo = samples.maxOfOrNull(sampleTime) ?: return
+            }
             if (samples.isNotEmpty()) {
                 val batch = ArrayList(samples)
                 samples.clear()
@@ -1123,12 +1132,12 @@ class OnePlusWatchSupport : AbstractBTBRDeviceSupport(LOG, BUFFER_SIZE) {
                     return
                 }
             }
-            devicePrefs.preferences.edit().putLong(pref, now).apply()
+            if (syncedTo > devicePrefs.getLong(pref, 0L)) devicePrefs.preferences.edit().putLong(pref, syncedTo).apply()
         }
     }
 
     private val heartRateHistory = History<GenericHeartRateSample>(OnePlusProtocol.CMD_HR_QUERY, PREF_LAST_HR_SYNC,
-        DAY, HR_SYNC_OVERLAP, Int.MAX_VALUE) { session, samples -> GenericHeartRateSampleProvider(device, session).addSamples(samples) }
+        DAY, HR_SYNC_OVERLAP, Int.MAX_VALUE, { it.timestamp / 1000 }) { session, samples -> GenericHeartRateSampleProvider(device, session).addSamples(samples) }
     private val spo2History = History<GenericSpo2Sample>(OnePlusProtocol.CMD_SPO2_QUERY, PREF_LAST_SPO2_SYNC,
         14 * DAY, DAY, MAX_PACKETS) { session, samples -> GenericSpo2SampleProvider(device, session).addSamples(samples) }
     // later syncs re-ask from one day before the last one: a night spans midnight
@@ -1457,6 +1466,8 @@ class OnePlusWatchSupport : AbstractBTBRDeviceSupport(LOG, BUFFER_SIZE) {
         private const val DAY = 86400L
         /** The watch hands over heart rate in batches 4-5 minutes late: later syncs re-ask the last 15 minutes. */
         private const val HR_SYNC_OVERLAP = 15 * 60L
+        /** A history query never reaches further back than this (s), however long ago the last sync was. */
+        private const val MAX_HISTORY_BACK = 14 * DAY
         private const val HISTORY_INDEX_QUIET_MS = 4000L
         private const val HISTORY_PACKET_QUIET_MS = 1500L
         private const val PREF_LAST_HR_SYNC = "oneplus_last_hr_sync"

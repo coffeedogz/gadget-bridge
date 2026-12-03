@@ -42,8 +42,10 @@ Health data (stored in Gadgetbridge's database)
 - **Steps, distance and calories** per minute, in their own table (`OnePlusActivitySample`, database schema 164); the
   sample provider merges them with heart rate and sleep stages. Calories come from the watch (kcal per active minute).
 - All four are fetched the same way: the first sync asks for 14 days (heart rate: 24 hours); later syncs start one day
-  before the last one (heart rate: 15 minutes before it, as the watch hands its data over 4-5 minutes late). The sync
-  point moves only when storing worked.
+  before the last one (heart rate: 15 minutes before the newest reading received), never more than 14 days back. The
+  sync point moves only when storing worked. For heart rate it is the newest reading, not the time of the sync: the
+  watch hands readings over 4-5 minutes late, and while asleep it holds them back for hours (all night, handed over on
+  waking), so a sync that finds nothing must not move past them.
 - Synced on connect, on a manual sync (pull to refresh), on phone unlock when Gadgetbridge's "Auto fetch activity
   data" is on, and when the watch announces new sport data (`4.39`). The watch does not announce new health data, and
   there is no timer-based polling apart from the heart-rate monitoring mode.
