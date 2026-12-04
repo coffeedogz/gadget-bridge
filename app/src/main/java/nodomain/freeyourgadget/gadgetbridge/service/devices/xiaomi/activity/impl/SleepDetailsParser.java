@@ -45,15 +45,20 @@ import nodomain.freeyourgadget.gadgetbridge.entities.XiaomiSleepTimeSample;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.activity.XiaomiActivityFileId;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.activity.XiaomiActivityParser;
+import nodomain.freeyourgadget.gadgetbridge.util.CheckSums;
 import nodomain.freeyourgadget.gadgetbridge.util.GB;
 
 public class SleepDetailsParser extends XiaomiActivityParser {
     private static final Logger LOG = LoggerFactory.getLogger(SleepDetailsParser.class);
+    private static final int STAGE_PACKET_MAGIC = 0xfffcfafb;
+    private static final int STAGE_PACKET_HEADER_SIZE = 17;
+    private static final int V6_METADATA_SIZE = 24;
 
     @Override
     public boolean parse(final Context context, final GBDevice gbDevice, final XiaomiActivityFileId fileId, final byte[] bytes) {
-        // Seems to come both as DetailType.DETAILS (version 2) and DetailType.SUMMARY (version 4, 5)
+        // Comes as DetailType.DETAILS (observed in v2) or DetailType.SUMMARY (v4–v6).
         final int version = fileId.getVersion();
+        final boolean isV6 = version == 6;
         final int headerSize;
         switch (version) {
             case 1:
@@ -65,6 +70,9 @@ public class SleepDetailsParser extends XiaomiActivityParser {
             case 5:
                 headerSize = 2;
                 break;
+            case 6:
+                headerSize = 3;
+                break;
             default:
                 LOG.warn("Unknown sleep details version {}", fileId.getVersion());
                 return false;
@@ -74,6 +82,9 @@ public class SleepDetailsParser extends XiaomiActivityParser {
         int headerIdx = 0;
 
         final ByteBuffer buf = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN);
+        if (isV6 && !prepareV6Buffer(buf, bytes)) {
+            return false;
+        }
         buf.get(new byte[7]); // skip fileId bytes
         final byte fileIdPadding = buf.get();
         if (fileIdPadding != 0) {
@@ -82,6 +93,11 @@ public class SleepDetailsParser extends XiaomiActivityParser {
 
         final byte[] header = new byte[headerSize];
         buf.get(header);
+        if (isV6 && (header[0] != (byte) 0xdf || header[1] != (byte) 0xff || header[2] != (byte) 0xfc)) {
+            // The extra v6 fields have only been located for this bitmap.
+            LOG.warn("Unsupported sleep details v6 layout {}", GB.hexdump(header));
+            return false;
+        }
 
         final int isAwake = buf.get() & 0xff; // 0/1 - more correctly this would be !isSleepFinish
         headerIdx++;
@@ -91,6 +107,10 @@ public class SleepDetailsParser extends XiaomiActivityParser {
 
         final int wakeupTime = buf.getInt();
         headerIdx++;
+        if (isV6 && (isAwake > 1 || bedTime <= 0 || wakeupTime < bedTime)) {
+            LOG.warn("Invalid sleep details v6 timing fields");
+            return false;
+        }
 
         int sleepQuality = -1;
         if (fileId.getVersion() >= 4) {
@@ -136,63 +156,23 @@ public class SleepDetailsParser extends XiaomiActivityParser {
             headerIdx += 5;
         }
 
-        // Heart rate samples
-        if (validData(header, headerIdx)) {
-            LOG.debug("Heart rate samples from offset {}", Integer.toHexString(buf.position()));
-            final int unit = buf.getShort(); // Time unit (i.e sample rate)
-            final int count = buf.getShort();
-
-            if (count > 0) {
-                // If version is less than 2 firstRecordTime is bedTime
-                if (fileId.getVersion() >= 2) {
-                    final int firstRecordTime = buf.getInt();
-                }
-
-                // Skip count samples - each sample is a u8
-                //   timestamp of each sample is firstRecordTime + (unit * index)
-                buf.position(buf.position() + count);
+        if (isV6) {
+            // The v6 metadata and array values are opaque. Only their sizes are known.
+            buf.position(buf.position() + V6_METADATA_SIZE);
+            if (!skipV6SampleArray(buf, 1) || !skipV6SampleArray(buf, 1) || !skipV6SampleArray(buf, 2)) {
+                LOG.warn("Truncated sleep details v6 sample arrays");
+                return false;
             }
-        }
-        headerIdx++;
-
-        // SpO2 samples
-        if (validData(header, headerIdx)) {
-            LOG.debug("SpO₂ samples from offset {}", Integer.toHexString(buf.position()));
-            final int unit = buf.getShort(); // Time unit (i.e sample rate)
-            final int count = buf.getShort();
-
-            if (count > 0) {
-                // If version is less than 2 firstRecordTime is bedTime
-                if (fileId.getVersion() >= 2) {
-                    final int firstRecordTime = buf.getInt();
-                }
-
-                // Skip count samples - each sample is a u8
-                //   timestamp of each sample is firstRecordTime + (unit * index)
-                buf.position(buf.position() + count);
+        } else {
+            if (validData(header, headerIdx++)) {
+                skipLegacySampleArray(buf, version, 1, "Heart rate");
             }
-        }
-        headerIdx++;
-
-        // snore samples
-        if (fileId.getVersion() >= 3) {
-            if (validData(header, headerIdx)) {
-                LOG.debug("Snore level samples from offset {}", Integer.toHexString(buf.position()));
-                final int unit = buf.getShort(); // Time unit (i.e sample rate)
-                final int count = buf.getShort();
-
-                if (count > 0) {
-                    // If version is less than 2 firstRecordTime is bedTime
-                    if (fileId.getVersion() >= 2) {
-                        final int firstRecordTime = buf.getInt();
-                    }
-
-                    // Skip count samples - each sample is a float
-                    //   timestamp of each sample is firstRecordTime + (unit * index)
-                    buf.position(buf.position() + count * 4);
-                }
+            if (validData(header, headerIdx++)) {
+                skipLegacySampleArray(buf, version, 1, "SpO₂");
             }
-            headerIdx++;
+            if (version >= 3 && validData(header, headerIdx)) {
+                skipLegacySampleArray(buf, version, 4, "Snore level");
+            }
         }
 
         final List<XiaomiSleepStageSample> stages = new ArrayList<>();
@@ -204,12 +184,21 @@ public class SleepDetailsParser extends XiaomiActivityParser {
         // and we still want to persist whatever we got so far
         boolean stagesParseFailed = false;
         try {
-            while (buf.remaining() >= 17) {
-                if (!readStagePacketHeader(buf)) {
+            while (buf.hasRemaining()) {
+                if (isV6) {
+                    if (buf.remaining() < STAGE_PACKET_HEADER_SIZE || buf.getInt() != STAGE_PACKET_MAGIC) {
+                        LOG.warn("Invalid sleep details v6 packet boundary");
+                        return false;
+                    }
+                } else if (!readStagePacketHeader(buf)) {
                     break;
                 }
 
                 final int headerLen = buf.get() & 0xFF; // this seems to always be 17
+                if (isV6 && headerLen != STAGE_PACKET_HEADER_SIZE) {
+                    LOG.warn("Unsupported sleep details v6 packet header length {}", headerLen);
+                    return false;
+                }
 
                 // This timestamp is kind of weird, is seems to sometimes be in seconds
                 // and other times in nanoseconds. Message types 16 and 17 are in seconds
@@ -228,9 +217,22 @@ public class SleepDetailsParser extends XiaomiActivityParser {
                 //  - Summary = 16,
                 //  - Stages = 17
 
-                if (type == 0x2 || type == 0x3 || type == 0x9 || type == 0xc || type == 0xd || type == 0xe || type == 0xf || type == 0x12) {
+                if (type == 0x2 || type == 0x3 || type == 0x9 || type == 0xc || type == 0xd || type == 0xe || type == 0xf || type == 0x12
+                        || (isV6 && type == 0x13)) {
                     // the bytes reserved for the data length are believed to be flags, as they
                     // do not actually have any data following the headers
+                    continue;
+                }
+
+                if (isV6 && (dataLen > buf.remaining()
+                        || (type == 16 && dataLen < 13) || (type == 17 && dataLen % 2 != 0))) {
+                    LOG.warn("Invalid sleep details v6 packet type {} length {}", type, dataLen);
+                    return false;
+                }
+
+                // Only the v6 summary and stage values have been checked against Mi Fitness.
+                if (isV6 && type != 16 && type != 17) {
+                    buf.position(buf.position() + dataLen);
                     continue;
                 }
 
@@ -280,6 +282,9 @@ public class SleepDetailsParser extends XiaomiActivityParser {
                         sample = new XiaomiSleepTimeSample();
                         if (intoBedTime != null) {
                             sample.setIntoBedTime(intoBedTime);
+                        }
+                        if (isV6) {
+                            sample.setIsAwake(isAwake == 1);
                         }
                     }
 
@@ -356,7 +361,15 @@ public class SleepDetailsParser extends XiaomiActivityParser {
             }
         } catch (final BufferUnderflowException e) {
             LOG.warn("Buffer underflow while parsing sleep stages...", e);
+            if (isV6) {
+                return false;
+            }
             stagesParseFailed = true;
+        }
+
+        if (isV6 && summaries.isEmpty() && stages.isEmpty()) {
+            LOG.warn("No summary or stages found in sleep details v6");
+            return false;
         }
 
         if (summaries.isEmpty()) {
@@ -405,7 +418,10 @@ public class SleepDetailsParser extends XiaomiActivityParser {
 
                 final XiaomiSleepStageSampleProvider sampleProvider = new XiaomiSleepStageSampleProvider(gbDevice, session);
 
-                sampleProvider.persistSamples(stages, context);
+                final boolean stagesSaved = sampleProvider.persistSamples(stages, context);
+                if (isV6 && !stagesSaved) {
+                    persistSuccess = false;
+                }
             } catch (final Exception e) {
                 GB.toast(context, "Error saving sleep stage samples", Toast.LENGTH_LONG, GB.ERROR);
                 LOG.error("Error saving sleep stage samples", e);
@@ -413,17 +429,17 @@ public class SleepDetailsParser extends XiaomiActivityParser {
             }
         }
 
-        // Save the heart pulse samples
-        try (DBHandler handler = GBApplication.acquireDB()) {
-            final DaoSession session = handler.getDaoSession();
-
-            final HeartPulseSampleProvider sampleProvider = new HeartPulseSampleProvider(gbDevice, session);
-
-            sampleProvider.persistSamples(heartPulseSamples, context);
-        } catch (final Exception e) {
-            GB.toast(context, "Error saving heart pulse samples", Toast.LENGTH_LONG, GB.ERROR);
-            LOG.error("Error saving heart pulse samples", e);
-            persistSuccess = false;
+        if (!isV6) {
+            // Save the heart pulse samples
+            try (DBHandler handler = GBApplication.acquireDB()) {
+                final DaoSession session = handler.getDaoSession();
+                final HeartPulseSampleProvider sampleProvider = new HeartPulseSampleProvider(gbDevice, session);
+                sampleProvider.persistSamples(heartPulseSamples, context);
+            } catch (final Exception e) {
+                GB.toast(context, "Error saving heart pulse samples", Toast.LENGTH_LONG, GB.ERROR);
+                LOG.error("Error saving heart pulse samples", e);
+                persistSuccess = false;
+            }
         }
 
         if (!respiratoryRateSamples.isEmpty()) {
@@ -440,9 +456,50 @@ public class SleepDetailsParser extends XiaomiActivityParser {
         return persistSuccess;
     }
 
+    private static boolean prepareV6Buffer(final ByteBuffer buf, final byte[] bytes) {
+        // 62 bytes through the v6 metadata, three four-byte array headers, and the CRC.
+        if (bytes.length < 62 + 3 * 4 + Integer.BYTES) {
+            LOG.warn("Truncated sleep details v6 header");
+            return false;
+        }
+        final int payloadEnd = bytes.length - Integer.BYTES;
+        if (CheckSums.getCRC32(bytes, 0, payloadEnd) != buf.getInt(payloadEnd)) {
+            LOG.warn("Invalid sleep details v6 CRC");
+            return false;
+        }
+        buf.limit(payloadEnd);
+        return true;
+    }
+
+    private static boolean skipV6SampleArray(final ByteBuffer buf, final int sampleWidth) {
+        if (buf.remaining() < 2 * Short.BYTES) {
+            return false;
+        }
+        buf.getShort(); // sample interval
+        final int count = Short.toUnsignedInt(buf.getShort());
+        final int bytesToSkip = count == 0 ? 0 : Integer.BYTES + count * sampleWidth;
+        if (bytesToSkip > buf.remaining()) {
+            return false;
+        }
+        buf.position(buf.position() + bytesToSkip);
+        return true;
+    }
+
+    private static void skipLegacySampleArray(final ByteBuffer buf, final int version, final int sampleWidth, final String name) {
+        LOG.debug("{} samples from offset {}", name, Integer.toHexString(buf.position()));
+        buf.getShort(); // sample interval
+        final int count = buf.getShort();
+        if (count > 0) {
+            if (version >= 2) {
+                buf.getInt(); // first timestamp (for version 1 it is bedTime)
+            }
+            buf.position(buf.position() + count * sampleWidth);
+        }
+    }
+
     private static boolean readStagePacketHeader(final ByteBuffer buffer) {
-        while (buffer.remaining() >= 17) {
-            if (buffer.getInt() == 0xfffcfafb) {
+        while (buffer.remaining() >= STAGE_PACKET_HEADER_SIZE) {
+            if (buffer.getInt() == STAGE_PACKET_MAGIC) {
                 return true;
             }
             // rollback to second byte of header
