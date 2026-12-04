@@ -6922,4 +6922,6 @@ The result is the average of all the measurements.</string>
     <string name="magic_touch_head_init_title">Massage head init</string>
     <string name="magic_touch_unplug_charger">Unplug the charger to control the massager</string>
     <string name="magic_touch_turn_on_first">Turn the massager on first</string>
+    <string name="pref_autoanswer_title">Auto answer</string>
+    <string name="pref_autoanswer_summary">Take either earbud out of the charging case and wear it to answer calls.</string>
 </resources>

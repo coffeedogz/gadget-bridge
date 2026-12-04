@@ -27,6 +27,8 @@ public class OppoHeadphonesPreferences {
     public static final String HI_RES_CODEC = "pref_hi_res_codec";
     public static final String GAME_MODE = "oppo_game_mode";
     public static final String FIND_PHONE = "pref_find_phone";
+    public static final String INEAR_DETECTION = "pref_earfun_in_ear_detection_mode";
+    public static final String AUTO_ANSWER = "pref_oppo_autoanswer";
 
     public static final String NOISE_CONTROL_HEADER = "oppo_header_noise_control";
     public static final String ANC_SELECTOR = "noise_control_selector";

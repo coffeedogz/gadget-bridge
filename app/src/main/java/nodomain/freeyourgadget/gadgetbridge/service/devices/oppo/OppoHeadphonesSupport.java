@@ -195,6 +195,10 @@ public class OppoHeadphonesSupport extends AbstractHeadphoneBTBRDeviceSupport {
             supports.add(MiscConfigType.GAME_MODE);
         if (getCoordinator().supportsFindPhone(getDevice()))
             supports.add(MiscConfigType.FIND_PHONE);
+        if (getCoordinator().supportsInEarDetection(getDevice()))
+            supports.add(MiscConfigType.INEAR_DETECTION);
+        if (getCoordinator().supportsAutoAnswer(getDevice()))
+            supports.add(MiscConfigType.AUTO_ANSWER);
         return supports;
     }
 
@@ -327,6 +331,14 @@ public class OppoHeadphonesSupport extends AbstractHeadphoneBTBRDeviceSupport {
                 final boolean isEnabled = getDevicePrefs().getBoolean(OppoHeadphonesPreferences.FIND_PHONE, false);
                 queueCommand(getMiscConfigModule().encodeSet(MiscConfigType.FIND_PHONE, isEnabled));
             }
+            case OppoHeadphonesPreferences.INEAR_DETECTION -> {
+                final boolean isEnabled = getDevicePrefs().getBoolean(OppoHeadphonesPreferences.INEAR_DETECTION, false);
+                queueCommand(getMiscConfigModule().encodeSet(MiscConfigType.INEAR_DETECTION, isEnabled));
+            }
+            case OppoHeadphonesPreferences.AUTO_ANSWER -> {
+                final boolean isEnabled = getDevicePrefs().getBoolean(OppoHeadphonesPreferences.AUTO_ANSWER, false);
+                queueCommand(getMiscConfigModule().encodeSet(MiscConfigType.AUTO_ANSWER, isEnabled));
+            }
             case OppoHeadphonesPreferences.ANC_SELECTOR,
                  OppoHeadphonesPreferences.ANC_LEVEL_SELECTOR -> {
                 final String valuePrefId = getDevicePrefs().getString(
@@ -452,6 +464,16 @@ public class OppoHeadphonesSupport extends AbstractHeadphoneBTBRDeviceSupport {
                                 evaluateGBDeviceEvent(
                                     new GBDeviceEventUpdatePreferences(
                                         OppoHeadphonesPreferences.FIND_PHONE, value));
+                            }
+                            case INEAR_DETECTION -> {
+                                evaluateGBDeviceEvent(
+                                    new GBDeviceEventUpdatePreferences(
+                                        OppoHeadphonesPreferences.INEAR_DETECTION, value));
+                            }
+                            case AUTO_ANSWER -> {
+                                evaluateGBDeviceEvent(
+                                    new GBDeviceEventUpdatePreferences(
+                                        OppoHeadphonesPreferences.AUTO_ANSWER, value));
                             }
                         }
                     });

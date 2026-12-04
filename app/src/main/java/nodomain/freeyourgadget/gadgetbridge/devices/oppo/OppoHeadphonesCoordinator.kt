@@ -92,6 +92,26 @@ abstract class OppoHeadphonesCoordinator : AbstractBLClassicDeviceCoordinator() 
                 icon = R.drawable.ic_music_note,
             )
         }
+        if (supportsInEarDetection(device) || supportsAutoAnswer(device)) {
+            DeviceSpecificSettingsScreen.ADVANCED_SETTINGS.screen() {
+                if (supportsInEarDetection(device)) {
+                    switchSetting(
+                        key = OppoHeadphonesPreferences.INEAR_DETECTION,
+                        title = R.string.nothing_prefs_inear_title,
+                        summary = R.string.earfun_in_ear_detection_hint,
+                        icon = R.drawable.ic_hearing,
+                    )
+                }
+                if (supportsAutoAnswer(device)) {
+                    switchSetting(
+                        key = OppoHeadphonesPreferences.AUTO_ANSWER,
+                        title = R.string.pref_autoanswer_title,
+                        summary = R.string.pref_autoanswer_summary,
+                        icon = R.drawable.ic_phone,
+                    )
+                }
+            }
+        }
         if (supportsMultipoint(device)) {
             multipointPairing()
         }
@@ -234,6 +254,8 @@ abstract class OppoHeadphonesCoordinator : AbstractBLClassicDeviceCoordinator() 
     open fun supportsAnc(device: GBDevice): Boolean = false
     open fun supportsAncLevel(device: GBDevice): Boolean = false
     open fun supportsFindPhone(device: GBDevice): Boolean = false
+    open fun supportsInEarDetection(device: GBDevice): Boolean = false
+    open fun supportsAutoAnswer(device: GBDevice): Boolean = false
 
     override fun supportsAppNotifications(device: GBDevice): Boolean = true
 
