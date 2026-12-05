@@ -571,6 +571,7 @@ public abstract class ZeppOsCoordinator extends HuamiCoordinator {
         if (BuildConfig.DEBUG) {
             // Research / protocol-validation tools, debug builds only
             developer.add(R.xml.devicesettings_zeppos_command_console);
+            developer.add(R.xml.devicesettings_zeppos_sensor_stream);
             developer.add(R.xml.devicesettings_zeppos_request_all_configs);
         }
 
