@@ -576,6 +576,7 @@ public abstract class ZeppOsCoordinator extends HuamiCoordinator {
             developer.add(R.xml.devicesettings_ftp_file_browser);
         }
         developer.add(R.xml.devicesettings_zeppos_side_service);
+        developer.add(R.xml.devicesettings_zeppos_app_side_runtime);
         developer.add(R.xml.devicesettings_keep_activity_data_on_device);
         developer.add(R.xml.devicesettings_huami2021_fetch_operation_time_unit);
         if (BuildConfig.DEBUG) {

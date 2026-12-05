@@ -6929,4 +6929,15 @@ The result is the average of all the measurements.</string>
     <string name="magic_touch_head_init_title">Massage head init</string>
     <string name="magic_touch_unplug_charger">Unplug the charger to control the massager</string>
     <string name="magic_touch_turn_on_first">Turn the massager on first</string>
+    <string name="zepp_os_app_side_runtime">App-side runtime (MVP)</string>
+    <string name="zepp_os_app_side_runtime_summary">Import a .zab, extract app-side.js and run it in a sandbox</string>
+    <string name="zepp_os_app_side_runtime_help">Imports a .zab, extracts app-side.js and runs it in a WebView sandbox. Keep this screen open while testing. Use only with apps you trust.</string>
+    <string name="zepp_os_app_side_select_zab">Select .zab</string>
+    <string name="zepp_os_app_side_enable">Enable app-side runtime</string>
+    <string name="zepp_os_app_side_no_entries">No app-side bundles imported</string>
+    <string name="zepp_os_app_side_importing">Importing .zab…</string>
+    <string name="zepp_os_app_side_imported">Imported %1$s</string>
+    <string name="zepp_os_app_side_import_failed">Import failed: %1$s</string>
+    <string name="zepp_os_app_side_entry_status">%1$s %2$s — %3$s</string>
+    <string name="zepp_os_app_side_read_failed">Could not read app-side.js</string>
 </resources>

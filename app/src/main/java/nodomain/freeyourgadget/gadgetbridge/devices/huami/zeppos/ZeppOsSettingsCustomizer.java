@@ -45,6 +45,7 @@ import java.util.Set;
 import nodomain.freeyourgadget.gadgetbridge.R;
 import nodomain.freeyourgadget.gadgetbridge.activities.InternetHelperPreferencesActivity;
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSettingsPreferenceConst;
+import nodomain.freeyourgadget.gadgetbridge.activities.zeppos.ZeppOsAppSideRuntimeActivity;
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSettingsUtils;
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSpecificSettingsHandler;
 import nodomain.freeyourgadget.gadgetbridge.activities.loyaltycards.LoyaltyCardsSettingsConst;
@@ -72,6 +73,16 @@ public class ZeppOsSettingsCustomizer extends HuamiSettingsCustomizer {
         super.customizeSettings(handler, prefs, rootKey);
 
         updateInternetHelperStatus(handler);
+
+        final Preference appSideRuntime = handler.findPreference("pref_zepp_os_app_side_runtime");
+        if (appSideRuntime != null) {
+            appSideRuntime.setOnPreferenceClickListener(preference -> {
+                final Intent intent = new Intent(handler.getContext(), ZeppOsAppSideRuntimeActivity.class);
+                intent.putExtra(GBDevice.EXTRA_DEVICE, device);
+                handler.getContext().startActivity(intent);
+                return true;
+            });
+        }
 
         // These are not reported by the normal configs
         populateOrHideListPreference(HuamiConst.PREF_DISPLAY_ITEMS_SORTABLE, handler, prefs);
