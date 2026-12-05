@@ -136,8 +136,10 @@ class CoospoCS500DeviceSupport : AbstractBTLESingleDeviceSupport(LOG) {
     }
 
     override fun dispose() {
-        super.dispose()
-        cancelTimers()
+        synchronized(ConnectionMonitor) {
+            cancelTimers()
+            super.dispose()
+        }
     }
 
     override fun initializeDevice(builder: TransactionBuilder): TransactionBuilder {
