@@ -28,6 +28,8 @@ public final class PolarHealthData {
     /** Steps and mean heart rate of one minute, -1 for "not measured". */
     public static final class Minute {
         public int steps = -1;
+        /** The watch classed the minute as off the wrist. */
+        public boolean nonWear;
         public int distanceCm;
         public int activeCalories;
         /** MET above resting times seconds, what the daily calories are shared by. */
@@ -119,6 +121,23 @@ public final class PolarHealthData {
         for (final int steps : samples.getStepsSamplesList()) {
             final Minute minute = minute(minutes, first + (long) index++ * intervalSeconds);
             minute.steps = Math.max(minute.steps, 0) + steps;
+        }
+        // Each activity class holds from its time stamp until the next one, the last until the end
+        // of the step samples
+        final long end = first + (long) index * intervalSeconds;
+        final List<PolarActivityProto.PbActivityInfo> infos = samples.getActivityInfoList();
+        for (int i = 0; i < infos.size(); i++) {
+            final PolarActivityProto.PbActivityInfo info = infos.get(i);
+            if (info.getValue() != PolarActivityProto.PbActivityInfo.ActivityClass.NON_WEAR || !info.hasTimeStamp()) {
+                continue;
+            }
+            final long from = epochSecond(info.getTimeStamp().getDate(), info.getTimeStamp().getTime(), zone(start));
+            final long to = i + 1 < infos.size() && infos.get(i + 1).hasTimeStamp()
+                    ? epochSecond(infos.get(i + 1).getTimeStamp().getDate(), infos.get(i + 1).getTimeStamp().getTime(), zone(start))
+                    : end;
+            for (long second = from - Math.floorMod(from, 60L); second < to; second += 60) {
+                minute(minutes, second).nonWear = true;
+            }
         }
     }
 

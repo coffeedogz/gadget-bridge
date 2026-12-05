@@ -27,6 +27,8 @@ import nodomain.freeyourgadget.gadgetbridge.entities.GenericSleepStageSample;
 import nodomain.freeyourgadget.gadgetbridge.entities.GenericTemperatureSample;
 import nodomain.freeyourgadget.gadgetbridge.entities.PolarPftpActivitySample;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
+import nodomain.freeyourgadget.gadgetbridge.model.ActivityKind;
+import nodomain.freeyourgadget.gadgetbridge.model.ActivitySample;
 import nodomain.freeyourgadget.gadgetbridge.model.TemperatureSample;
 import nodomain.freeyourgadget.gadgetbridge.proto.polar.PolarActivityProto;
 import nodomain.freeyourgadget.gadgetbridge.proto.polar.PolarPftpProto;
@@ -156,6 +158,13 @@ public class PolarHealthSync {
                 sample.setDistanceCm(entry.getValue().distanceCm);
                 sample.setActiveCalories(entry.getValue().activeCalories);
                 sample.setHeartRate(entry.getValue().heartRate());
+                if (entry.getValue().nonWear) {
+                    sample.setRawKind(ActivityKind.NOT_WORN.getCode());
+                } else if (sample.getSteps() >= 0 || sample.getHeartRate() > 0) {
+                    sample.setRawKind(ActivityKind.ACTIVITY.getCode());
+                } else {
+                    sample.setRawKind(ActivitySample.NOT_MEASURED);
+                }
                 activity.add(sample);
             }
             new PolarPftpActivitySampleProvider(device, session).addGBActivitySamples(activity);

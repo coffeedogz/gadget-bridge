@@ -17,6 +17,8 @@
 package nodomain.freeyourgadget.gadgetbridge.service.devices.polar;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import com.google.protobuf.ByteString;
 
@@ -70,6 +72,27 @@ public class PolarHealthDataTest {
         assertEquals(0, minutes.get(MIDNIGHT).steps);
         assertEquals(5, minutes.get(MIDNIGHT + 60).steps);
         assertEquals(7, minutes.get(MIDNIGHT + 120).steps);
+    }
+
+    @Test
+    public void minutesOffTheWristAreMarked() {
+        final Map<Long, PolarHealthData.Minute> minutes = PolarHealthData.newMinutes();
+        PolarHealthData.addSteps(minutes, PolarActivityProto.PbActivitySamples.newBuilder()
+                .setStartTime(local(0, 0, 0))
+                .setStepsRecordingInterval(seconds(60))
+                .addAllStepsSamples(List.of(3, 0, 0, 0, 4))
+                .addActivityInfo(PolarActivityProto.PbActivityInfo.newBuilder()
+                        .setValue(PolarActivityProto.PbActivityInfo.ActivityClass.LIGHT).setTimeStamp(local(0, 0, 0)))
+                .addActivityInfo(PolarActivityProto.PbActivityInfo.newBuilder()
+                        .setValue(PolarActivityProto.PbActivityInfo.ActivityClass.NON_WEAR).setTimeStamp(local(0, 1, 30)))
+                .addActivityInfo(PolarActivityProto.PbActivityInfo.newBuilder()
+                        .setValue(PolarActivityProto.PbActivityInfo.ActivityClass.LIGHT).setTimeStamp(local(0, 4, 0)))
+                .build());
+
+        assertFalse(minutes.get(MIDNIGHT).nonWear);
+        assertTrue(minutes.get(MIDNIGHT + 60).nonWear);
+        assertTrue(minutes.get(MIDNIGHT + 180).nonWear);
+        assertFalse(minutes.get(MIDNIGHT + 240).nonWear);
     }
 
     @Test

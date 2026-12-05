@@ -28,7 +28,7 @@ public class PolarPftpActivitySampleProvider extends AbstractSampleProvider<Pola
     @Nullable
     @Override
     protected Property getRawKindSampleProperty() {
-        return null;
+        return PolarPftpActivitySampleDao.Properties.RawKind;
     }
 
     @NonNull
