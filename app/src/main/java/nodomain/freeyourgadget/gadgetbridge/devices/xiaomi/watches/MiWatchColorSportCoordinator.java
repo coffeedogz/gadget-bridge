@@ -57,4 +57,12 @@ public class MiWatchColorSportCoordinator extends XiaomiCoordinator {
     public Size getScreenSize() {
         return new Size(454, 454);
     }
+
+    @Override
+    public boolean supportsPai(@NonNull final GBDevice device) {
+        // This watch's firmware never sends the daily summary file that carries the vitality
+        // score (Mi Fitness computes it on the phone). Declaring support here only yields a
+        // permanent "no data" tile and chart, so don't claim it.
+        return false;
+    }
 }
