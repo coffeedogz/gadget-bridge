@@ -68,6 +68,19 @@ public class PolarAlarmsTest {
     }
 
     @Test
+    public void alarmWithoutTimeLeavesItsSlotAlone() {
+        final List<PolarAlarms.WatchAlarm> alarms = PolarAlarms.parseEvent(
+                "{\"alarms_changed\":{\"ids\":[0,1],\"on\":[1,1],\"times\":[\"6:30\"],\"repeats\":[[-1],[-1]]}}");
+        final List<Alarm> slots = Arrays.asList(alarm(true, 0, 6, 30), alarm(true, 0, 7, 15));
+
+        final List<Alarm> changed = PolarAlarms.mirror(alarms, slots);
+
+        assertFalse(changed.contains(slots.get(1)));
+        assertEquals(7, slots.get(1).getHour());
+        assertEquals(15, slots.get(1).getMinute());
+    }
+
+    @Test
     public void alarmsAreEditedAddedAndRemoved() {
         final List<PolarAlarms.WatchAlarm> watch = Arrays.asList(
                 new PolarAlarms.WatchAlarm(3, true, "06:45", Collections.singletonList(-1)),

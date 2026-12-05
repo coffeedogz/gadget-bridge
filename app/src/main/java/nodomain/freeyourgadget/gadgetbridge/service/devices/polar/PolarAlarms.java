@@ -105,7 +105,8 @@ final class PolarAlarms {
             final String enabled = i < on.size() ? on.get(i) : "1";
             result.add(new WatchAlarm(id,
                     !("0".equals(enabled) || "false".equals(enabled)),
-                    i < times.size() ? times.get(i) : "0:00",
+                    // no time: left empty, so the alarm is not mirrored as one at midnight
+                    i < times.size() ? times.get(i) : "",
                     i < repeats.size() ? repeats.get(i) : new ArrayList<>()));
         }
         return result;
