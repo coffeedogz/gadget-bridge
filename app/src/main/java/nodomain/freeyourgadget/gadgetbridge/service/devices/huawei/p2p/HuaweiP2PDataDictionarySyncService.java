@@ -34,6 +34,7 @@ import nodomain.freeyourgadget.gadgetbridge.devices.huawei.HuaweiTLV;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.HuaweiP2PManager;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.p2p.dictionarysync.HuaweiDictionarySyncAltitude;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.p2p.dictionarysync.HuaweiDictionarySyncArterialStiffness;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.p2p.dictionarysync.HuaweiDictionarySyncArrhythmia;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.p2p.dictionarysync.HuaweiDictionarySyncBloodPressure;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.p2p.dictionarysync.HuaweiDictionarySyncDebug;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.p2p.dictionarysync.HuaweiDictionarySyncEmotion;
@@ -110,6 +111,7 @@ public class HuaweiP2PDataDictionarySyncService extends HuaweiBaseP2PService {
         ret.add(new HuaweiDictionarySyncHRV());
         ret.add(new HuaweiDictionarySyncEmotion());
         ret.add(new HuaweiDictionarySyncSleepApnea());
+        ret.add(new HuaweiDictionarySyncArrhythmia());
         ret.add(new HuaweiDictionarySyncArterialStiffness());
         ret.add(new HuaweiDictionarySyncAltitude());
         ret.add(new HuaweiDictionarySyncBloodPressure());

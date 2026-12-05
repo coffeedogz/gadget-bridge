@@ -78,8 +78,25 @@ public class HuaweiDataSyncArrhythmia implements HuaweiDataSyncCommon.DataCallba
 
     @Override
     public void onConfigCommand(HuaweiDataSyncCommon.ConfigCommandData data) {
-        LOG.info("Handle Arrhythmia command");
-        //TODO:
+        if (data.getConfigDataList() == null) {
+            return;
+        }
+        for (HuaweiDataSyncCommon.ConfigData config : data.getConfigDataList()) {
+            int status = -1;
+            if (config.configData != null && config.configData.length > 0) {
+                try {
+                    HuaweiTLV tlv = new HuaweiTLV();
+                    tlv.parse(config.configData, 0, config.configData.length);
+                    if (tlv.contains(0x01)) {
+                        status = tlv.getInteger(0x01);
+                    }
+                } catch (Exception e) {
+                    LOG.error("Failed to parse arrhythmia config data", e);
+                }
+            }
+            LOG.info("Arrhythmia config: id={} action={} status={} modifiedTime={}",
+                    config.configId, config.configAction, status, config.configUnknown);
+        }
     }
 
     @Override
