@@ -57,4 +57,12 @@ public class MiWatchColorSportCoordinator extends XiaomiCoordinator {
     public Size getScreenSize() {
         return new Size(454, 454);
     }
+
+    @Override
+    public boolean supportsFindDeviceViaCallNotification(@NonNull final GBDevice device) {
+        // This firmware ignores the find-watch command (system subtype 18): the watch neither
+        // vibrates nor replies (verified live 2026-12-05). Emulate find-device with an
+        // incoming-call style notification instead; the red (reject) button on the watch ends it.
+        return true;
+    }
 }

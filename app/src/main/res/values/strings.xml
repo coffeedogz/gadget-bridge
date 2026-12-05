@@ -39,6 +39,7 @@
     <string name="controlcenter_find_device">Find lost device</string>
     <string name="search">Search</string>
     <string name="find_lost_device_message">Search for %1$s?</string>
+    <string name="find_device_call_hint">Press the red button to stop</string>
     <string name="range_percentage">%1$d%% – %2$d%%</string>
     <string name="range_percentage_float">%1$.1f%% – %2$.1f%%</string>
     <string name="range_degrees">%1$dº – %2$dº</string>

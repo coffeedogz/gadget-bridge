@@ -19,6 +19,8 @@ package nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.services;
 import android.Manifest;
 import android.content.pm.PackageManager;
 import android.graphics.drawable.Drawable;
+import android.os.Handler;
+import android.os.Looper;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -88,6 +90,16 @@ public class XiaomiNotificationService extends AbstractXiaomiService implements 
 
     private String iconPackageName;
 
+    // Find-device session: some Xiaomi watches ignore the find-watch command (system subtype 18),
+    // so find-device is emulated with an incoming-call style notification. The search ends when
+    // the user presses the red (reject/ignore) button on the watch, stops it from the phone, or
+    // the timeout expires.
+    private static final long FIND_DEVICE_TIMEOUT_MS = 60_000L;
+
+    private volatile boolean findDeviceSessionActive = false;
+    private final Handler findDeviceHandler = new Handler(Looper.getMainLooper());
+    private final Runnable findDeviceTimeoutRunnable = this::endFindDeviceSession;
+
     public XiaomiNotificationService(final XiaomiSupport support) {
         super(support);
     }
@@ -95,6 +107,10 @@ public class XiaomiNotificationService extends AbstractXiaomiService implements 
     @Override
     public void initialize() {
         // We intentionally do not clear the queues, so that we don't lose track if the device briefly loses connection
+
+        // A find-device session never survives a (re)initialization: the watch side state is unknown
+        findDeviceHandler.removeCallbacks(findDeviceTimeoutRunnable);
+        findDeviceSessionActive = false;
 
         getSupport().sendCommand("get screen on on notifications", COMMAND_TYPE, CMD_SCREEN_ON_ON_NOTIFICATIONS_GET);
         requestCannedMessages();
@@ -117,11 +133,19 @@ public class XiaomiNotificationService extends AbstractXiaomiService implements 
                 return;
             case CMD_CALL_REJECT:
                 LOG.debug("Reject call");
+                if (findDeviceSessionActive) {
+                    LOG.info("Find device: reject pressed on watch, ending session");
+                    stopFindDeviceSession();
+                }
                 deviceEvtCallControl.event = GBDeviceEventCallControl.Event.REJECT;
                 getSupport().evaluateGBDeviceEvent(deviceEvtCallControl);
                 return;
             case CMD_CALL_IGNORE:
                 LOG.debug("Ignore call");
+                if (findDeviceSessionActive) {
+                    LOG.info("Find device: ignore pressed on watch, ending session");
+                    stopFindDeviceSession();
+                }
                 deviceEvtCallControl.event = GBDeviceEventCallControl.Event.IGNORE;
                 getSupport().evaluateGBDeviceEvent(deviceEvtCallControl);
                 return;
@@ -276,44 +300,77 @@ public class XiaomiNotificationService extends AbstractXiaomiService implements 
         }
 
         if (callSpec.getCommand() != CallSpec.CALL_INCOMING) {
-            final var notification4 = NotificationDismiss.newBuilder()
-                    .addNotificationId(NotificationId.newBuilder().setId(0).setPackage("phone"));
-
-            final var notification = Notification.newBuilder()
-                    .setNotificationDismiss(notification4)
-                    .build();
-
-            getSupport().sendCommand(
-                    "send call end",
-                    XiaomiProto.Command.newBuilder()
-                            .setType(COMMAND_TYPE)
-                            .setSubtype(CMD_NOTIFICATION_DISMISS)
-                            .setNotification(notification)
-                            .build()
-            );
+            sendCallEnd();
             return;
         }
 
+        sendCallNotification(
+                callSpec.getName() != null ? callSpec.getName() : "?",
+                callSpec.getNumber() != null ? callSpec.getNumber() : "?",
+                canSendSms()
+        );
+    }
+
+    /**
+     * Start an emulated find-device session: an incoming-call style notification makes the watch
+     * vibrate and light up like a call. Replies are not allowed, so the watch shows no SMS reply
+     * options for this pseudo-call.
+     */
+    public void startFindDeviceSession(final String title, final String hint) {
+        LOG.info("Starting find device session");
+        findDeviceHandler.removeCallbacks(findDeviceTimeoutRunnable);
+        findDeviceSessionActive = true;
+        sendCallNotification(title, hint, false);
+        findDeviceHandler.postDelayed(findDeviceTimeoutRunnable, FIND_DEVICE_TIMEOUT_MS);
+    }
+
+    public void stopFindDeviceSession() {
+        findDeviceHandler.removeCallbacks(findDeviceTimeoutRunnable);
+        if (!findDeviceSessionActive) {
+            return;
+        }
+        LOG.info("Stopping find device session");
+        findDeviceSessionActive = false;
+        sendCallEnd();
+    }
+
+    private void endFindDeviceSession() {
+        if (findDeviceSessionActive) {
+            LOG.info("Find device session timed out");
+            stopFindDeviceSession();
+        }
+    }
+
+    private void sendCallEnd() {
+        final var notification4 = NotificationDismiss.newBuilder()
+                .addNotificationId(NotificationId.newBuilder().setId(0).setPackage("phone"));
+
+        final var notification = Notification.newBuilder()
+                .setNotificationDismiss(notification4)
+                .build();
+
+        getSupport().sendCommand(
+                "send call end",
+                XiaomiProto.Command.newBuilder()
+                        .setType(COMMAND_TYPE)
+                        .setSubtype(CMD_NOTIFICATION_DISMISS)
+                        .setNotification(notification)
+                        .build()
+        );
+    }
+
+    private void sendCallNotification(final String title, final String body, final boolean repliesAllowed) {
         final var notification3 = Notification3.newBuilder()
                 .setId(0) // ?
                 .setUnknown4("") // ?
                 .setIsCall(true)
-                .setRepliesAllowed(canSendSms())
+                .setRepliesAllowed(repliesAllowed)
                 .setTimestamp(TIMESTAMP_SDF.format(new Date()));
 
         notification3.setPackage("phone");
         notification3.setAppName("phone");
-
-        if (callSpec.getName() != null) {
-            notification3.setTitle(callSpec.getName());
-        } else {
-            notification3.setTitle("?");
-        }
-        if (callSpec.getNumber() != null) {
-            notification3.setBody(callSpec.getNumber());
-        } else {
-            notification3.setBody("?");
-        }
+        notification3.setTitle(title);
+        notification3.setBody(body);
 
         final var notification2 = Notification2.newBuilder()
                 .setNotification3(notification3)

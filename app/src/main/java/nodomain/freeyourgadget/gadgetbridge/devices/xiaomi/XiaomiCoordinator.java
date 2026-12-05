@@ -520,6 +520,16 @@ public abstract class XiaomiCoordinator extends AbstractBLEDeviceCoordinator {
         return true;
     }
 
+    /**
+     * Some Xiaomi devices ignore the find-watch command (system subtype 18): the watch neither
+     * vibrates nor replies. For those, find-device is emulated by sending an incoming-call style
+     * notification instead, which also lets the user end the search by pressing the reject button
+     * on the device.
+     */
+    public boolean supportsFindDeviceViaCallNotification(@NonNull final GBDevice device) {
+        return false;
+    }
+
     @Override
     public boolean addBatteryPollingSettings() {
         return true;

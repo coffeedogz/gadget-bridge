@@ -39,6 +39,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
+import nodomain.freeyourgadget.gadgetbridge.R;
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventUpdatePreferences;
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.SleepAsAndroidFeature;
@@ -298,7 +299,20 @@ public class XiaomiSupport extends AbstractBluetoothDeviceSupport {
         // A Sleep as Android alarm drives find-device itself, and its next burst would override
         // this within seconds.
         saaAlarms.onFindDevice();
-        systemService.onFindWatch(start);
+        if (getCoordinator().supportsFindDeviceViaCallNotification(getDevice())) {
+            // This firmware ignores the find-watch command: emulate find-device with an
+            // incoming-call style notification instead (see XiaomiNotificationService).
+            if (start) {
+                notificationService.startFindDeviceSession(
+                        getContext().getString(R.string.controlcenter_find_device),
+                        getContext().getString(R.string.find_device_call_hint)
+                );
+            } else {
+                notificationService.stopFindDeviceSession();
+            }
+        } else {
+            systemService.onFindWatch(start);
+        }
     }
 
     @Override
