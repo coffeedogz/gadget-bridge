@@ -6057,7 +6057,12 @@ The result is the average of all the measurements.</string>
     <string name="pref_huawei_pulse_wave_arrhythmia_alert_summary">Receive alert when your heart rate is abnormal</string>
     <string name="pref_screen_ecg">ECG</string>
     <string name="huawei_arrhythmia_title">Arrhythmia</string>
-    <string name="huawei_arrhythmia_summary">%1$d events, %2$d abnormal</string>
+    <string name="huawei_arrhythmia_events">events</string>
+    <string name="huawei_arrhythmia_abnormal_events">abnormal events</string>
+    <string name="huawei_arrhythmia_value">Irregular heartbeat value: %d</string>
+    <string name="huawei_arrhythmia_period_range">%1$s - %2$s</string>
+    <string name="huawei_arrhythmia_event_subtitle">%1$s - %2$s</string>
+    <string name="huawei_arrhythmia_no_events">No events</string>
     <string name="huawei_arrhythmia_measure_automatic">Automatic measurement</string>
     <string name="huawei_arrhythmia_measure_manual">Manual measurement</string>
     <string name="huawei_arrhythmia_type_normal">Normal</string>

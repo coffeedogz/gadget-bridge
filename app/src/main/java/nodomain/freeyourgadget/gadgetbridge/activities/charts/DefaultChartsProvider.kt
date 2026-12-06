@@ -8,6 +8,7 @@ import nodomain.freeyourgadget.gadgetbridge.GBApplication
 import nodomain.freeyourgadget.gadgetbridge.R
 import nodomain.freeyourgadget.gadgetbridge.activities.HeartRateUtils
 import nodomain.freeyourgadget.gadgetbridge.activities.charts.ActivityChartsActivity.UnknownFragment
+import nodomain.freeyourgadget.gadgetbridge.activities.charts.arrhythmia.ArrhythmiaCollectionFragment
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSettingsPreferenceConst
 import nodomain.freeyourgadget.gadgetbridge.activities.workouts.entries.ActivitySummarySimpleEntry
 import nodomain.freeyourgadget.gadgetbridge.database.DBHandler
@@ -231,7 +232,7 @@ open class DefaultChartsProvider : DeviceChartsProvider {
             "hydration" -> HydrationCollectionFragment.newInstance(allowSwipe)
             "respiratoryrate" -> RespiratoryRateCollectionFragment.newInstance(allowSwipe)
             "ecg" -> EcgListFragment()
-            "arrhythmia" -> HuaweiArrhythmiaFragment()
+            "arrhythmia" -> ArrhythmiaCollectionFragment.newInstance(allowSwipe)
             else -> UnknownFragment()
         }
     }

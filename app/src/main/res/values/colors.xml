@@ -225,7 +225,11 @@
     <drawable name="selected">@color/accent</drawable>
 
     <color name="huawei_arrhythmia_normal">#757575</color>
-    <color name="huawei_arrhythmia_warning">#F57C00</color>
-    <color name="huawei_arrhythmia_alert">#D32F2F</color>
+    <!-- Severity gradient, from the least to the most severe: risk of premature beats,
+         risk of A-fib, suspected premature beats, suspected A-fib -->
+    <color name="huawei_arrhythmia_severity_1">#FFB74D</color>
+    <color name="huawei_arrhythmia_severity_2">#F57C00</color>
+    <color name="huawei_arrhythmia_severity_3">#EF6C00</color>
+    <color name="huawei_arrhythmia_severity_4">#D32F2F</color>
 
 </resources>
