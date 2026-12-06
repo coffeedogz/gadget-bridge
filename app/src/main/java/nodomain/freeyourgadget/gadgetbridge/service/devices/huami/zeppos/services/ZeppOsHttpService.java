@@ -186,9 +186,8 @@ public class ZeppOsHttpService extends AbstractZeppOsService {
 
         if (path.startsWith("/weather/")) {
             if (path.startsWith("/weather/v5/")) {
-                applyWeatherPlaceOverride(path);
                 statusCode = 200;
-                response = ZeppOsWeatherHandlerV5.handleHttpRequest(path, query);
+                response = ZeppOsWeatherHandlerV5.handleHttpRequest(path, query, weatherPlaceOverride(path));
             } else if (weatherHandler != null) {
                 final ZeppOsWeatherHandler.Response weatherResponse = weatherHandler.handleHttpRequest(path, query);
                 statusCode = weatherResponse.getHttpStatusCode();
@@ -214,14 +213,16 @@ public class ZeppOsHttpService extends AbstractZeppOsService {
         }
     }
 
-    private void applyWeatherPlaceOverride(final String path) {
-        // Clear overrides before any early return so they cannot leak between requests.
-        ZeppOsWeatherHandlerV5.setPlaceOverride(null, null, null);
-        ZeppOsWeatherHandlerV5.setLocationKeyOverride(null);
-
+    /**
+     * Resolve the saved weather location matching the coordinates of a /weather/v5/
+     * request, so the response place uses the name and location key the watch knows.
+     * The result is passed per request, so concurrent requests of other connected
+     * devices cannot corrupt it.
+     */
+    private ZeppOsWeatherHandlerV5.PlaceOverride weatherPlaceOverride(final String path) {
         final String[] parts = path.replaceFirst("^/", "").split("/");
         if (parts.length < 5) {
-            return;
+            return null;
         }
         final double lat;
         final double lon;
@@ -229,7 +230,7 @@ public class ZeppOsHttpService extends AbstractZeppOsService {
             lat = Double.parseDouble(parts[3]);
             lon = Double.parseDouble(parts[4]);
         } catch (final NumberFormatException e) {
-            return;
+            return null;
         }
 
         final android.content.SharedPreferences prefs = GBApplication.getDeviceSpecificSharedPrefs(
@@ -271,21 +272,26 @@ public class ZeppOsHttpService extends AbstractZeppOsService {
 
         final WeatherSpec current = Weather.getWeatherSpec();
         final String currentName = prefs.getString(ZeppOsWeatherService.PREF_CURRENT_NAME, null);
+        final String currentKey = prefs.getString(ZeppOsWeatherService.PREF_CURRENT_KEY, null);
         if (current != null && currentName != null
                 && Math.abs(current.getLatitude() - lat) < 0.05
                 && Math.abs(current.getLongitude() - lon) < 0.05) {
             if (name == null) {
                 name = currentName;
             }
+            // The key sent with the last weather update, which the watch already stores
+            // as the current location: it only reaches the saved locations after the
+            // watch acknowledges them, so fall back to it while the lists catch up.
             if (key == null) {
-                key = String.format(java.util.Locale.ROOT, "%.4f,%.4f,xiaomi_accu:%d",
-                        lat, lon, System.currentTimeMillis() / 1000L);
+                key = currentKey;
             }
         }
 
-        LOG.info("Weather request location: {}/{} -> name={} key={}", lat, lon, name, key);
-        ZeppOsWeatherHandlerV5.setPlaceOverride(name, lat, lon);
-        ZeppOsWeatherHandlerV5.setLocationKeyOverride(key);
+        LOG.debug("Weather request location: {}/{} -> name={} key={}", lat, lon, name, key);
+        if (name == null && key == null) {
+            return null;
+        }
+        return new ZeppOsWeatherHandlerV5.PlaceOverride(name, lat, lon, key);
     }
 
     private void handleRawDownloadRequest(final int requestId, final String urlString) {

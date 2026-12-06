@@ -49,6 +49,7 @@ public class ZeppOsWeatherService extends AbstractZeppOsService {
 
     public static final String PREF_LOCATIONS = "pref_zepp_os_weather_locations";
     public static final String PREF_CURRENT_NAME = "pref_zepp_os_weather_current_name";
+    public static final String PREF_CURRENT_KEY = "pref_zepp_os_weather_current_key";
     public static final String PREF_DEFAULT_NAME = "pref_zepp_os_weather_default_name";
     public static final String PREF_DEFAULT_KEY = "pref_zepp_os_weather_default_key";
 
@@ -135,6 +136,11 @@ public class ZeppOsWeatherService extends AbstractZeppOsService {
             offset += defaultKey.getBytes(StandardCharsets.UTF_8).length + 1;
         }
         final String defaultName = readCString(payload, offset);
+        // FIXME The payload layout of this response is not fully understood: verify
+        // against a capture which of the last strings is the default key and which is
+        // the default name, and whether "second" carries a meaning.
+        LOG.debug("Weather settings: currentName={} second={} defaultKey={} defaultName={}",
+                currentName, second, defaultKey, defaultName);
         final android.content.SharedPreferences.Editor editor = prefs().edit()
                 .putString(PREF_CURRENT_NAME, currentName)
                 .putString(PREF_DEFAULT_NAME, defaultName != null ? defaultName : currentName);
@@ -165,11 +171,6 @@ public class ZeppOsWeatherService extends AbstractZeppOsService {
     public void requestSettings() {
         LOG.info("Requesting weather settings");
         write("weather get settings", new byte[]{CMD_GET_SETTINGS});
-    }
-
-    public void sendRaw(final byte[] payload) {
-        LOG.info("Weather raw payload: {}", toHex(payload));
-        write("weather raw", payload);
     }
 
     public void setLocation(final String key, final String name, final boolean current, final boolean delete) {
@@ -340,7 +341,9 @@ public class ZeppOsWeatherService extends AbstractZeppOsService {
         deleteLocationsAt(lat, lon);
         final String locationKey = String.format(Locale.ROOT, "%.4f,%.4f,xiaomi_accu:%d", lat, lon, now);
         LOG.info("Weather place locationKey: {}", locationKey);
-        ZeppOsWeatherHandlerV5.setLocationKeyOverride(locationKey);
+        // Keep the key sent to the watch in the device prefs, so /weather/v5/ responses
+        // keep serving the same key until the watch acknowledges the location list.
+        prefs().edit().putString(PREF_CURRENT_KEY, locationKey).apply();
         LOG.info("Sending weather for {} ({})", locationName, locationKey);
 
         try {
