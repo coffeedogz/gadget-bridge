@@ -23,6 +23,7 @@ import androidx.annotation.NonNull;
 import java.util.regex.Pattern;
 
 import nodomain.freeyourgadget.gadgetbridge.R;
+import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSpecificSettings;
 import nodomain.freeyourgadget.gadgetbridge.devices.xiaomi.XiaomiCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 
@@ -56,5 +57,23 @@ public class MiWatchColorSportCoordinator extends XiaomiCoordinator {
     @Override
     public Size getScreenSize() {
         return new Size(454, 454);
+    }
+
+    @Override
+    public boolean supportsAudioRecordings(@NonNull final GBDevice device) {
+        // This watch has a microphone uplink (characteristic 1314f006) used by Alexa:
+        // XiaomiVoiceService passively captures the bursts
+        return true;
+    }
+
+    @Override
+    public DeviceSpecificSettings getDeviceSpecificSettings(@NonNull final GBDevice device) {
+        final DeviceSpecificSettings deviceSpecificSettings = super.getDeviceSpecificSettings(device);
+
+        if (supportsAudioRecordings(device)) {
+            deviceSpecificSettings.addRootScreen(R.xml.devicesettings_audio_recordings);
+        }
+
+        return deviceSpecificSettings;
     }
 }

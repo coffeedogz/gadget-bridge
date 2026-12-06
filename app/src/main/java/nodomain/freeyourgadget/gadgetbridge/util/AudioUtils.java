@@ -24,12 +24,18 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.List;
 
 public class AudioUtils {
+    public static final int VOICE_SAMPLE_RATE = 16000;
+    public static final int VOICE_NUM_CHANNELS = 1;
+    /** 20 ms at 16 kHz: the frame size used by the Xiaomi watch voice channel (Opus TOC 0xB8) */
+    public static final int VOICE_FRAME_SIZE = 320;
+
     public static byte[] opusToPcm(final byte[] opusBytes) throws OpusException {
-        final int SAMPLE_RATE = 16000;
-        final int NUM_CHANNELS = 1;
-        final int FRAME_SIZE = 320;
+        final int SAMPLE_RATE = VOICE_SAMPLE_RATE;
+        final int NUM_CHANNELS = VOICE_NUM_CHANNELS;
+        final int FRAME_SIZE = VOICE_FRAME_SIZE;
 
         final OpusDecoder opusDecoder = new OpusDecoder(SAMPLE_RATE, NUM_CHANNELS);
         final ByteBuffer buf = ByteBuffer.wrap(opusBytes).order(ByteOrder.BIG_ENDIAN);
@@ -47,6 +53,29 @@ public class AudioUtils {
             final int decoded = opusDecoder.decode(arr, 0, arr.length, pcm, 0, FRAME_SIZE, false);
 
             // ffmpeg -f s16le -ar 16k -ac 1 -i memo.pcm memo.wav
+            baos.write(pcm, 0, decoded * 2 /* 16-bit */);
+        }
+
+        return baos.toByteArray();
+    }
+
+    /**
+     * Decode a sequence of bare Opus packets (each element is exactly one complete Opus
+     * packet, no framing) into PCM 16 kHz mono 16-bit samples. Used by the Xiaomi watch
+     * voice channel (Mi Watch Color Alexa uplink), where each element is one 80-byte
+     * 20 ms Opus packet, split from a voice model audio message (which concatenates
+     * several of them without per-packet framing).
+     *
+     * @return interleaved little-endian 16-bit PCM samples
+     */
+    public static byte[] decodeOpusPackets(final List<byte[]> opusPackets) throws OpusException {
+        final OpusDecoder opusDecoder = new OpusDecoder(VOICE_SAMPLE_RATE, VOICE_NUM_CHANNELS);
+        final byte[] pcm = new byte[VOICE_FRAME_SIZE * VOICE_NUM_CHANNELS * 2];
+
+        final ByteArrayOutputStream baos = new ByteArrayOutputStream();
+
+        for (final byte[] packet : opusPackets) {
+            final int decoded = opusDecoder.decode(packet, 0, packet.length, pcm, 0, VOICE_FRAME_SIZE, false);
             baos.write(pcm, 0, decoded * 2 /* 16-bit */);
         }
 

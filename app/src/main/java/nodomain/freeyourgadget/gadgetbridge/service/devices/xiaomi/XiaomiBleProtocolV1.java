@@ -32,6 +32,11 @@ public class XiaomiBleProtocolV1 extends AbstractXiaomiBleProtocol {
     private XiaomiCharacteristicV1 characteristicActivityData;
     @Nullable
     private XiaomiCharacteristicV1 characteristicDataUpload;
+    // Voice channel (1314f006): only present on some models (e.g. Mi Watch Color Sport)
+    @Nullable
+    private XiaomiCharacteristicV1 characteristicVoice;
+    @Nullable
+    private XiaomiVoiceService voiceService;
 
     public XiaomiBleProtocolV1(final XiaomiBleSupport xiaomiBleSupport) {
         this.xiaomiBleSupport = xiaomiBleSupport;
@@ -44,6 +49,13 @@ public class XiaomiBleProtocolV1 extends AbstractXiaomiBleProtocol {
     @Override
     public boolean initializeDevice(final TransactionBuilder builder) {
         reset();
+
+        // In case of re-initialization on the same instance, shut down the previous
+        // voice service thread (a new connection normally gets a new protocol instance)
+        if (voiceService != null) {
+            voiceService.dispose();
+            voiceService = null;
+        }
 
         XiaomiUuids.XiaomiBleUuidSet uuidSet = null;
         BluetoothGattCharacteristic btCharacteristicCommandRead = null;
@@ -120,6 +132,18 @@ public class XiaomiBleProtocolV1 extends AbstractXiaomiBleProtocol {
             characteristicDataUpload.setMtu(expectedMtu);
         }
 
+        // Voice channel (1314f006, service 1314f000): Alexa uplink audio on Mi Watch
+        // Color (Sport). Not present on other models, in which case it stays null.
+        final BluetoothGattCharacteristic btCharacteristicVoice = commsSupport.getCharacteristic(XiaomiUuids.BLE_V1_CHARACTERISTIC_VOICE);
+        if (btCharacteristicVoice != null) {
+            characteristicVoice = new XiaomiCharacteristicV1(xiaomiBleSupport, btCharacteristicVoice, xiaomiSupport.getAuthService());
+            // The voice channel is never encrypted (flag 0 in the chunked transfer marker)
+            characteristicVoice.setEncrypted(false);
+            characteristicVoice.setMtu(expectedMtu);
+            voiceService = new XiaomiVoiceService(xiaomiSupport);
+            characteristicVoice.setChannelHandler(voiceService::handle);
+        }
+
         // request highest possible MTU; device should response with the highest supported MTU anyway
         builder.requestMtu(512);
         builder.setDeviceState(GBDevice.State.INITIALIZING);
@@ -127,6 +151,9 @@ public class XiaomiBleProtocolV1 extends AbstractXiaomiBleProtocol {
         builder.notify(btCharacteristicCommandRead, true);
         builder.notify(btCharacteristicActivityData, true);
         builder.notify(btCharacteristicDataUpload, true);
+        if (btCharacteristicVoice != null) {
+            builder.notify(btCharacteristicVoice, true);
+        }
         builder.setDeviceState(GBDevice.State.AUTHENTICATING);
 
         if (uuidSet.isEncrypted()) {
@@ -148,6 +175,10 @@ public class XiaomiBleProtocolV1 extends AbstractXiaomiBleProtocol {
             characteristicDataUpload.reset();
         if (characteristicActivityData != null)
             characteristicActivityData.reset();
+        if (characteristicVoice != null)
+            characteristicVoice.reset();
+        if (voiceService != null)
+            voiceService.reset();
     }
 
     @Override
@@ -160,6 +191,10 @@ public class XiaomiBleProtocolV1 extends AbstractXiaomiBleProtocol {
             characteristicDataUpload.dispose();
         if (characteristicActivityData != null)
             characteristicActivityData.dispose();
+        if (characteristicVoice != null)
+            characteristicVoice.dispose();
+        if (voiceService != null)
+            voiceService.dispose();
     }
 
     @Override
@@ -180,6 +215,9 @@ public class XiaomiBleProtocolV1 extends AbstractXiaomiBleProtocol {
         } else if (characteristicDataUpload != null && characteristicDataUpload.getCharacteristicUUID().equals(characteristicUUID)) {
             characteristicDataUpload.onCharacteristicChanged(value);
             return true;
+        } else if (characteristicVoice != null && characteristicVoice.getCharacteristicUUID().equals(characteristicUUID)) {
+            characteristicVoice.onCharacteristicChanged(value);
+            return true;
         }
 
         return false;
@@ -199,6 +237,8 @@ public class XiaomiBleProtocolV1 extends AbstractXiaomiBleProtocol {
             characteristicDataUpload.setMtu(mtu);
         if (characteristicActivityData != null)
             characteristicActivityData.setMtu(mtu);
+        if (characteristicVoice != null)
+            characteristicVoice.setMtu(mtu);
     }
 
     @Override
@@ -208,6 +248,9 @@ public class XiaomiBleProtocolV1 extends AbstractXiaomiBleProtocol {
         characteristicActivityData.reset();
         if (characteristicDataUpload != null) {
             characteristicDataUpload.reset();
+        }
+        if (characteristicVoice != null) {
+            characteristicVoice.reset();
         }
     }
 

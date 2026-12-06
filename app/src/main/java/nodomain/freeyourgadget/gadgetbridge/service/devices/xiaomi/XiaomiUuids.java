@@ -30,6 +30,11 @@ public class XiaomiUuids {
     public static final UUID BLE_V2_CHARACTERISTIC_RX_UUID = UUID.fromString("0000005e-0000-1000-8000-00805f9b34fb");
     public static final UUID BLE_V2_CHARACTERISTIC_TX_UUID = UUID.fromString("0000005f-0000-1000-8000-00805f9b34fb");
 
+    // Mi Watch Color (Sport) voice channel, service 1314f000: the watch notifies
+    // chunked transfers of Alexa uplink audio (raw Opus packets) on this characteristic.
+    // Not present on other Xiaomi models: look it up optionally, do not add to XiaomiBleUuidSet.
+    public static final UUID BLE_V1_CHARACTERISTIC_VOICE = UUID.fromString("1314f006-1000-9000-7000-301291e21220");
+
     public static final Map<UUID, XiaomiBleUuidSet> BLE_V1_UUIDS = new LinkedHashMap<UUID, XiaomiBleUuidSet>() {{
         // all encrypted devices seem to share the same characteristics
         // Mi Band 8
