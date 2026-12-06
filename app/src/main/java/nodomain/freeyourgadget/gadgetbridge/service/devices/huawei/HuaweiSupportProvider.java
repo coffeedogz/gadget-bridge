@@ -1731,7 +1731,7 @@ public class HuaweiSupportProvider {
         getFitnessTotalsRequest.setFinalizeReq(new RequestCallback() {
             @Override
             public void call() {
-                if (!(downloadTruSleepData(start, end) && downloadStressData(start, end) && downloadEcgData(ecgSyncStart, end)))
+                if (!(downloadDictArrhythmiaData(start, end) && downloadTruSleepData(start, end) && downloadStressData(start, end) && downloadEcgData(ecgSyncStart, end)))
                     syncState.stopActivitySync();
             }
 
@@ -2936,6 +2936,75 @@ public class HuaweiSupportProvider {
                 }
         ), true);
         return true;
+    }
+
+    /**
+     * Diagnostic capture of the raw pulse wave arrhythmia data (ARRHYTHMIA_PPG, 700004).
+     *
+     * This data is not a dictionary point type: it is transferred as a sequence data file
+     * (fileType 22) with the dictionary id in the request, exactly like the sleep details.
+     * For now the file is only logged, nothing is stored.
+     */
+    private boolean downloadDictArrhythmiaData(int start, int end) {
+        if (!getDeviceState().supportsArrhythmia()) {
+            return true;
+        }
+        // Keep the first capture small: the watch retention is unknown and the file may be big.
+        final int captureStart = Math.max(start, end - (30 * 24 * 60 * 60));
+        LOG.info("ARRHYTHMIA PPG capture: {} - {}", captureStart, end);
+        huaweiFileDownloadManager.addToQueue(HuaweiFileDownloadManager.FileRequest.sequenceDataFileRequest(
+                captureStart,
+                end,
+                HuaweiDictTypes.ARRHYTHMIA_CLASS,
+                new HuaweiFileDownloadManager.FileDownloadCallback() {
+                    @Override
+                    public void downloadComplete(HuaweiFileDownloadManager.FileRequest fileRequest, @Nullable File localRawFile) {
+                        final byte[] data = fileRequest.getData();
+                        LOG.info("ARRHYTHMIA PPG file received: {} bytes", data == null ? 0 : data.length);
+                        if (data == null || data.length == 0) {
+                            return;
+                        }
+                        LOG.info("ARRHYTHMIA PPG raw: {}", hexdumpTruncated(data, 2048));
+                        final HuaweiSequenceDataFileParser.SequenceFileData fileData =
+                                HuaweiSequenceDataFileParser.parseSequenceFileData(data);
+                        if (fileData == null) {
+                            LOG.warn("ARRHYTHMIA PPG file could not be parsed");
+                            return;
+                        }
+                        LOG.info("ARRHYTHMIA PPG file: dictId={} fileType={} version={} entries={}",
+                                fileData.getDictId(), fileData.getFileType(), fileData.getFileVersion(),
+                                fileData.getSequenceDataList().size());
+                        for (HuaweiSequenceDataFileParser.SequenceData sd : fileData.getSequenceDataList()) {
+                            LOG.info("ARRHYTHMIA PPG entry: start={} end={} version={} summaryType={} summary={} details={}",
+                                    sd.getStartTime(), sd.getEndTime(), sd.getDataVersion(), sd.getSummaryType(),
+                                    hexdumpTruncated(sd.getSummary(), 256),
+                                    hexdumpTruncated(sd.getDetails(), 512));
+                        }
+                    }
+
+                    @Override
+                    public void downloadException(HuaweiFileDownloadManager.HuaweiFileDownloadException e) {
+                        super.downloadException(e);
+                        LOG.error("ARRHYTHMIA PPG download exception", e);
+                    }
+                }
+        ), true);
+        return true;
+    }
+
+    private static String hexdumpTruncated(byte[] data, int maxBytes) {
+        if (data == null) {
+            return "null";
+        }
+        final int length = Math.min(data.length, maxBytes);
+        final StringBuilder sb = new StringBuilder(length * 2);
+        for (int i = 0; i < length; i++) {
+            sb.append(String.format("%02x", data[i]));
+        }
+        if (data.length > maxBytes) {
+            sb.append("... (").append(data.length).append(" bytes)");
+        }
+        return sb.toString();
     }
 
     public boolean downloadTruSleepData(int start, int end) {
