@@ -1276,7 +1276,7 @@ public class ZeppOsSupport extends AbstractBluetoothDeviceSupport
             LOG.info("GRSP RAW {}", GB.hexdump(value));
         }
 
-        if (grspInterpret) {
+        if (grspInterpret && ZeppOsConsole.isActive()) {
             if (grspRawFull) {
                 ZeppOsConsole.INSTANCE.append(consolePrefix() + "RX RAW  " + GB.hexdump(value));
             } else {
@@ -1451,10 +1451,13 @@ public class ZeppOsSupport extends AbstractBluetoothDeviceSupport
             return;
         }
 
-        if (grspInterpret && type == ZeppOsGrspCodec.MODULE) {
-            ZeppOsConsole.INSTANCE.append(consolePrefix() + String.format(Locale.ROOT, "RX %04x  %s", type, ZeppOsGrspCodec.describe(payload)));
-        } else {
-            ZeppOsConsole.INSTANCE.append(consolePrefix() + String.format(Locale.ROOT, "RX %04x  %s", type, GB.hexdump(payload)));
+        if (ZeppOsConsole.isActive()) {
+            // Only build the hex dump when a console screen is actually watching
+            if (grspInterpret && type == ZeppOsGrspCodec.MODULE) {
+                ZeppOsConsole.INSTANCE.append(consolePrefix() + String.format(Locale.ROOT, "RX %04x  %s", type, ZeppOsGrspCodec.describe(payload)));
+            } else {
+                ZeppOsConsole.INSTANCE.append(consolePrefix() + String.format(Locale.ROOT, "RX %04x  %s", type, GB.hexdump(payload)));
+            }
         }
 
         final AbstractZeppOsService service = mServiceMap.get(type);

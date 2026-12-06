@@ -185,4 +185,14 @@ class ZeppOsCommandConsoleActivity : AbstractGBActivity() {
         GBApplication.deviceService(device).onTestNewFunction(options)
         Toast.makeText(this, R.string.zepp_os_console_started, Toast.LENGTH_SHORT).show()
     }
+
+    override fun onStart() {
+        super.onStart()
+        ZeppOsConsole.acquire()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        ZeppOsConsole.release()
+    }
 }
