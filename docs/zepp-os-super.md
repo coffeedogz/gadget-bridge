@@ -30,7 +30,7 @@ machine unresponsive.
 | `github/app-side-runtime` | WebView `app-side.js` runtime, `.zab` import, registry and runtime screen | `github/side-service` |
 | `github/grsp-console` | Bluetooth command console, GRSP presets and read-only file commands | `master` |
 | `github/grsp-docs` | GRSP sensor-streaming notes | `master` |
-| `github/sensor-stream` | Log-only sensor streaming UI and CSV export | `master` |
+| `github/sensor-stream` | Log-only sensor streaming UI and CSV export | `github/grsp-console` |
 | `github/biocharge` | HybridCharge/Body Energy chart improvements | `master` |
 | `github/weather` | Weather location management and weather updates | `master` |
 | `github/muscles` | Strength-workout muscle figure and catalog tests | `master` |
