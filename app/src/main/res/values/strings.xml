@@ -6056,6 +6056,16 @@ The result is the average of all the measurements.</string>
     <string name="pref_huawei_pulse_wave_arrhythmia_alert_title">Arrhythmia alert</string>
     <string name="pref_huawei_pulse_wave_arrhythmia_alert_summary">Receive alert when your heart rate is abnormal</string>
     <string name="pref_screen_ecg">ECG</string>
+    <string name="huawei_arrhythmia_title">Arrhythmia</string>
+    <string name="huawei_arrhythmia_summary">%1$d events, %2$d abnormal</string>
+    <string name="huawei_arrhythmia_measure_automatic">Automatic measurement</string>
+    <string name="huawei_arrhythmia_measure_manual">Manual measurement</string>
+    <string name="huawei_arrhythmia_type_normal">Normal</string>
+    <string name="huawei_arrhythmia_type_premature_beat_suspected">Suspected premature beat</string>
+    <string name="huawei_arrhythmia_type_afib_suspected">Suspected atrial fibrillation</string>
+    <string name="huawei_arrhythmia_type_afib_risk">Atrial fibrillation risk</string>
+    <string name="huawei_arrhythmia_type_premature_beat_risk">Premature beat risk</string>
+    <string name="huawei_arrhythmia_type_unknown">Unknown type (%d)</string>
     <string name="pref_huawei_ecg_activate_title">Activate ECG</string>
     <string name="pref_huawei_ecg_activate_summary">Activate or deactivate ECG on the device</string>
     <string name="pref_huawei_arterial_stiffness_detection">Arterial stiffness detection</string>

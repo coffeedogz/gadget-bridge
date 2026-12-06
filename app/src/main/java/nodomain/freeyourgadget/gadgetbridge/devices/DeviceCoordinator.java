@@ -447,6 +447,11 @@ public interface DeviceCoordinator {
     boolean supportsEcgMeasurement(@NonNull final GBDevice device);
 
     /**
+     * Returns true if the device supports pulse wave arrhythmia measurements.
+     */
+    boolean supportsArrhythmiaMeasurement(@NonNull final GBDevice device);
+
+    /**
      * Returns the ECG data provider for the device, or null if the device does not provide ECG data.
      */
     @Nullable

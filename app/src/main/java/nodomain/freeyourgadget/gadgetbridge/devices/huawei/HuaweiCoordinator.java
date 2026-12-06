@@ -379,6 +379,11 @@ public abstract class HuaweiCoordinator extends AbstractDeviceCoordinator {
         return HuaweiDeviceStateManager.get(device).supportsECG();
     }
 
+    @Override
+    public boolean supportsArrhythmiaMeasurement(@NonNull final GBDevice device) {
+        return HuaweiDeviceStateManager.get(device).supportsArrhythmia();
+    }
+
     @Nullable
     @Override
     public EcgDataProvider getEcgDataProvider(@NonNull final GBDevice device, @NonNull final DaoSession session) {

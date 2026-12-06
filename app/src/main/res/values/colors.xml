@@ -224,4 +224,8 @@
 
     <drawable name="selected">@color/accent</drawable>
 
+    <color name="huawei_arrhythmia_normal">#757575</color>
+    <color name="huawei_arrhythmia_warning">#F57C00</color>
+    <color name="huawei_arrhythmia_alert">#D32F2F</color>
+
 </resources>

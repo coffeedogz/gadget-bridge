@@ -974,6 +974,11 @@ public abstract class AbstractDeviceCoordinator implements DeviceCoordinator {
         return false;
     }
 
+    @Override
+    public boolean supportsArrhythmiaMeasurement(@NonNull final GBDevice device) {
+        return false;
+    }
+
     @Nullable
     @Override
     public EcgDataProvider getEcgDataProvider(@NonNull final GBDevice device, @NonNull final DaoSession session) {

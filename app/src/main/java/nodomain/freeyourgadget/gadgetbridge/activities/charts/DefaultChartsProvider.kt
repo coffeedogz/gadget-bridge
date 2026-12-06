@@ -128,6 +128,9 @@ open class DefaultChartsProvider : DeviceChartsProvider {
         if (coordinator.supportsEcgMeasurement(device)) {
             supportedCharts.add("ecg")
         }
+        if (coordinator.supportsArrhythmiaMeasurement(device)) {
+            supportedCharts.add("arrhythmia")
+        }
 
         if (supportedCharts.size > 3) {
             supportedCharts.add(0, OVERVIEW)
@@ -182,6 +185,7 @@ open class DefaultChartsProvider : DeviceChartsProvider {
             "hydration" -> context.getString(R.string.pref_header_hydration)
             "respiratoryrate" -> context.getString(R.string.respiratoryrate)
             "ecg" -> context.getString(R.string.pref_screen_ecg)
+            "arrhythmia" -> context.getString(R.string.huawei_arrhythmia_title)
             "load" -> context.getString(R.string.pref_header_training_load)
             "raceprediction" -> context.getString(R.string.menuitem_race_predictor)
             "trainingreadiness" -> context.getString(R.string.metric_garmin_training_readiness)
@@ -227,6 +231,7 @@ open class DefaultChartsProvider : DeviceChartsProvider {
             "hydration" -> HydrationCollectionFragment.newInstance(allowSwipe)
             "respiratoryrate" -> RespiratoryRateCollectionFragment.newInstance(allowSwipe)
             "ecg" -> EcgListFragment()
+            "arrhythmia" -> HuaweiArrhythmiaFragment()
             else -> UnknownFragment()
         }
     }
@@ -256,6 +261,7 @@ open class DefaultChartsProvider : DeviceChartsProvider {
             "hydration" -> R.drawable.ic_drink
             "respiratoryrate" -> R.drawable.ic_activity_meditation
             "ecg" -> R.drawable.ic_ecg
+            "arrhythmia" -> R.drawable.ic_heart
             "load" -> R.drawable.ic_show_chart
             "raceprediction" -> R.drawable.ic_timer
             "trainingreadiness" -> R.drawable.ic_insights
