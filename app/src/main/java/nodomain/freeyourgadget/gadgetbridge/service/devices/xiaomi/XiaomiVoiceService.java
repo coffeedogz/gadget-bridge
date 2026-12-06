@@ -18,6 +18,7 @@ package nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi;
 
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.HandlerThread;
 
@@ -38,10 +39,15 @@ import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
+import nodomain.freeyourgadget.gadgetbridge.GBApplication;
+import nodomain.freeyourgadget.gadgetbridge.R;
 import nodomain.freeyourgadget.gadgetbridge.activities.audiorecordings.AudioRecordingsActivity;
+import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSettingsPreferenceConst;
 import nodomain.freeyourgadget.gadgetbridge.database.repository.AudioRecordingsRepository;
 import nodomain.freeyourgadget.gadgetbridge.entities.AudioRecording;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
+import nodomain.freeyourgadget.gadgetbridge.model.NotificationSpec;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.huami.zeppos.services.ZeppOsVoiceServiceBridge;
 import nodomain.freeyourgadget.gadgetbridge.util.AudioUtils;
 
 /**
@@ -68,6 +74,12 @@ import nodomain.freeyourgadget.gadgetbridge.util.AudioUtils;
  * Audio packets are accumulated per session and, when the session ends (type 1/4 marker
  * or inactivity timeout), decoded to PCM with Concentus and saved as a WAV file under the
  * device export directory, indexed for the "Audio recordings" UI.
+ *
+ * If a voice service app is configured (device preferences {@code voice_service_package} /
+ * {@code voice_service_class}, the same contract the Zepp OS and Fossil HR assistant flows
+ * use), each session is additionally forwarded to that app over
+ * {@link ZeppOsVoiceServiceBridge}: the raw Opus packets are sent as they arrive, and the
+ * app's text reply is shown on the watch as a Gadgetbridge notification.
  *
  * Note: the watch only notifies this channel while an Alexa recording burst is active,
  * so capture is purely passive - Gadgetbridge cannot start a recording remotely.
@@ -108,6 +120,9 @@ public class XiaomiVoiceService implements XiaomiChannelHandler {
     private final Handler timeoutHandler;
     private final Runnable timeoutTask = this::onSessionTimeout;
 
+    // Forwards the session to an external voice service app, if one is configured
+    private final ZeppOsVoiceServiceBridge voiceBridge;
+
     public XiaomiVoiceService(final XiaomiSupport xiaomiSupport) {
         this.xiaomiSupport = xiaomiSupport;
         this.gbDevice = xiaomiSupport.getDevice();
@@ -115,6 +130,17 @@ public class XiaomiVoiceService implements XiaomiChannelHandler {
         this.timeoutThread = new HandlerThread("XiaomiVoiceService");
         this.timeoutThread.start();
         this.timeoutHandler = new Handler(this.timeoutThread.getLooper());
+        this.voiceBridge = new ZeppOsVoiceServiceBridge(context, new ZeppOsVoiceServiceBridge.Callback() {
+            @Override
+            public void onVoiceServiceReply(final String title, final String subtitle, final String text) {
+                sendReplyNotification(title, subtitle, text);
+            }
+
+            @Override
+            public void onVoiceServiceError(final String message) {
+                sendReplyNotification(null, null, message);
+            }
+        });
     }
 
     @Override
@@ -237,12 +263,25 @@ public class XiaomiVoiceService implements XiaomiChannelHandler {
             currentSession.clear();
             LOG.info("Voice session started");
         }
+
+        // Bind the external voice service (if configured) for this session. The bridge
+        // buffers frames until the service connects, so audio arriving immediately is kept.
+        final SharedPreferences deviceSpecificPrefs = GBApplication.getDeviceSpecificSharedPrefs(gbDevice.getAddress());
+        final String servicePackage = deviceSpecificPrefs.getString(DeviceSettingsPreferenceConst.PREF_VOICE_SERVICE_PACKAGE, "");
+        final String serviceClass = deviceSpecificPrefs.getString(DeviceSettingsPreferenceConst.PREF_VOICE_SERVICE_CLASS, "");
+        if (ZeppOsVoiceServiceBridge.isConfigured(servicePackage, serviceClass)) {
+            if (!voiceBridge.start(servicePackage, serviceClass)) {
+                LOG.warn("Could not bind voice service {}/{}", servicePackage, serviceClass);
+            }
+        }
     }
 
     private void appendPacket(final byte[] packet) {
         synchronized (sessionLock) {
             currentSession.add(packet);
         }
+        // Forward to the voice service as it arrives (no-op when no service session is active)
+        voiceBridge.sendVoiceFrame(packet);
     }
 
     /** Close the current session, decoding and saving it if it contains audio. */
@@ -261,12 +300,37 @@ public class XiaomiVoiceService implements XiaomiChannelHandler {
             timestamp = sessionStartTimestamp;
         }
 
+        // Tell the voice service the recording ended and wait for its reply (shown as a
+        // notification). Done even for an empty session: the service may still want to answer.
+        if (voiceBridge.isActive()) {
+            voiceBridge.end();
+        }
+
         if (packets.isEmpty()) {
             // Empty session (e.g. a trailing end marker): nothing to save
             return;
         }
 
         saveSession(packets, timestamp);
+    }
+
+    /** Show the voice service's text reply on the watch as a Gadgetbridge notification. */
+    private void sendReplyNotification(final String title, final String subtitle, final String text) {
+        final NotificationSpec spec = new NotificationSpec();
+        spec.setTitle(title == null || title.isEmpty()
+                ? context.getString(R.string.voice_service)
+                : title);
+
+        final String body;
+        if (subtitle == null || subtitle.isEmpty()) {
+            body = text == null ? "" : text;
+        } else {
+            body = text == null || text.isEmpty() ? subtitle : subtitle + "\n" + text;
+        }
+        spec.setBody(body);
+        spec.setSourceName(context.getString(R.string.app_name));
+
+        xiaomiSupport.onNotification(spec);
     }
 
     private void onSessionTimeout() {
@@ -327,6 +391,7 @@ public class XiaomiVoiceService implements XiaomiChannelHandler {
 
     /** Discard any pending session state (called on (re)initialization). */
     public void reset() {
+        voiceBridge.stop();
         synchronized (sessionLock) {
             sessionOpen = false;
             sessionStartTimestamp = 0L;
@@ -337,6 +402,7 @@ public class XiaomiVoiceService implements XiaomiChannelHandler {
 
     /** Let a pending timeout finalize the current session, then shut the thread down. */
     public void dispose() {
+        voiceBridge.stop();
         timeoutThread.quitSafely();
     }
 }

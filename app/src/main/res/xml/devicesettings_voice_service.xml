@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.preference.PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    android:title="@string/voice_service">
+    <EditTextPreference
+        android:icon="@drawable/ic_voice"
+        android:key="voice_service_package"
+        android:summary="@string/voice_service_package_summary"
+        android:title="@string/voice_service_package_title" />
+    <EditTextPreference
+        android:icon="@drawable/ic_voice"
+        android:key="voice_service_class"
+        android:summary="@string/voice_service_class_summary"
+        android:title="@string/voice_service_class_title" />
+</androidx.preference.PreferenceScreen>

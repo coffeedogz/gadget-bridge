@@ -72,6 +72,7 @@ public class MiWatchColorSportCoordinator extends XiaomiCoordinator {
 
         if (supportsAudioRecordings(device)) {
             deviceSpecificSettings.addRootScreen(R.xml.devicesettings_audio_recordings);
+            deviceSpecificSettings.addRootScreen(R.xml.devicesettings_voice_service);
         }
 
         return deviceSpecificSettings;
