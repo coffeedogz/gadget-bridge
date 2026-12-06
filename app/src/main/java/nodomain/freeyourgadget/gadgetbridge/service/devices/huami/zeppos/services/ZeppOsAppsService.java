@@ -62,7 +62,6 @@ import nodomain.freeyourgadget.gadgetbridge.internet.InternetFirewall;
 import nodomain.freeyourgadget.gadgetbridge.internet.InternetRequestType;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huami.zeppos.AbstractZeppOsService;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huami.zeppos.ZeppOsBitmapFormat;
-import nodomain.freeyourgadget.gadgetbridge.service.devices.huami.zeppos.ZeppOsConsole;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huami.zeppos.ZeppOsSupport;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huami.zeppos.ZeppOsTransactionBuilder;
 import nodomain.freeyourgadget.gadgetbridge.util.AndroidUtils;
@@ -1199,10 +1198,6 @@ public class ZeppOsAppsService extends AbstractZeppOsService {
                 LOG.warn("Failed to encode side-service response for app {}", frame.appId);
                 return;
             }
-            final String deviceName = getSupport().getDevice() == null
-                    ? "device" : getSupport().getDevice().getAliasOrName();
-            ZeppOsConsole.INSTANCE.append("[" + deviceName + "] TX 00a0  side-service response ("
-                    + json.length + " bytes)");
             write("js app response", outer);
             offset += chunkLength;
             seqId++;
