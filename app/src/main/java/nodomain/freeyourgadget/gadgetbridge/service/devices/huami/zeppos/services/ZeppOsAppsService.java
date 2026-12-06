@@ -94,7 +94,9 @@ public class ZeppOsAppsService extends AbstractZeppOsService {
     private static final byte CMD_APPS_API_LEVEL = 0x05;
     private static final byte CMD_SCREENSHOT_REQUEST = 0x01;
 
-    private static final int MAX_RESPONSE_BYTES = 1024 * 1024;
+    // Some public JSON APIs (for example Binance all-tickers) exceed 1 MiB.
+    // Keep a bounded but practical cap for side-service app-side responses.
+    private static final int MAX_RESPONSE_BYTES = 4 * 1024 * 1024;
     private static final int MAX_IMAGE_BYTES = 32 * 1024 * 1024;
     private static final int MAX_FILE_OUT_BYTES = 4 * 1024 * 1024;
     private static final long MAX_DOWNLOAD_BYTES = 32L * 1024 * 1024;
@@ -378,7 +380,11 @@ public class ZeppOsAppsService extends AbstractZeppOsService {
             // others return res(null, {...}). Include both shapes so the host is not
             // tied to a specific app: top-level fields plus a nested "result" copy.
             final JSONObject compatible = new JSONObject(result.toString());
-            compatible.put("result", new JSONObject(result.toString()));
+            // Some app-sides already return {"result": ...}; do not overwrite
+            // that key, or the watch ends up seeing result.result.result.
+            if (!compatible.has("result")) {
+                compatible.put("result", new JSONObject(result.toString()));
+            }
             return new JSONObject()
                     .put("jsonrpc", "hmrpcv1")
                     .put("result", compatible);
@@ -1133,6 +1139,7 @@ public class ZeppOsAppsService extends AbstractZeppOsService {
                 DEFAULT_TIMEOUT_MS
         )) {
             final byte[] bytes = readLimited(response.getBody(), MAX_RESPONSE_BYTES);
+            LOG.info("appSideFetch {} status={} bytes={}", url, response.getStatus(), bytes.length);
             return new JSONObject()
                     .put("status", response.getStatus())
                     .put("statusText", "")
