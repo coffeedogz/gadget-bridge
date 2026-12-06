@@ -6924,6 +6924,7 @@ The result is the average of all the measurements.</string>
     <string name="magic_touch_turn_on_first">Turn the massager on first</string>
     <string name="zepp_os_command_console">Bluetooth terminal (Zepp OS)</string>
     <string name="zepp_os_command_console_summary">Run predefined scripts and read-only file commands on the watch</string>
+    <string name="zepp_os_console_usage">One directive per line: endpoint, encrypted, delay, send, text and wait. Load a preset for ready-made GRSP or file examples. Start the script and read the output below.</string>
     <string name="zepp_os_console_endpoint">Endpoint</string>
     <string name="zepp_os_console_encrypted">Encrypted</string>
     <string name="zepp_os_console_delay">Delay ms</string>
