@@ -6974,6 +6974,8 @@ The result is the average of all the measurements.</string>
     <string name="zepp_os_app_side_import_failed">Import failed: %1$s</string>
     <string name="zepp_os_app_side_entry_status">%1$s %2$s — %3$s</string>
     <string name="zepp_os_app_side_read_failed">Could not read app-side.js</string>
+
+    <string name="zepp_os_console_usage">One directive per line: endpoint, encrypted, delay, send, text and wait. Load a preset for ready-made GRSP or file examples. Start the script and read the output below.</string>
     <string name="zepp_os_console_endpoint">Endpoint</string>
     <string name="zepp_os_console_encrypted">Encrypted</string>
     <string name="zepp_os_console_delay">Delay ms</string>

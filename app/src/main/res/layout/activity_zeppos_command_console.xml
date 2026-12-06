@@ -40,6 +40,13 @@
             android:text="300" />
     </LinearLayout>
 
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:text="@string/zepp_os_console_usage"
+        android:textSize="12sp" />
+
     <EditText
         android:id="@+id/consoleScript"
         android:layout_width="match_parent"
