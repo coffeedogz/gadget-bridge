@@ -29,23 +29,36 @@ import nodomain.freeyourgadget.gadgetbridge.activities.AbstractGBActivity
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huami.zeppos.ZeppOsConsole
 import nodomain.freeyourgadget.gadgetbridge.util.AndroidUtils
+import org.slf4j.Logger
+import org.slf4j.LoggerFactory
+import java.io.BufferedWriter
+import java.io.File
+import java.io.FileOutputStream
+import java.io.OutputStreamWriter
+import java.nio.charset.StandardCharsets
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Log-only GRSP sensor streaming screen.
  *
  * It reuses the developer terminal script engine and keeps a CSV copy of every line
  * received while streaming. Raw samples are diagnostic data, not a health metric.
+ *
+ * Rows are appended to a cache file as each line is received, so a long capture
+ * does not grow unbounded in memory and survives a screen rotation. The capture
+ * state is kept at process level on purpose: the watch keeps streaming while
+ * the screen rotates, and the rows keep flowing into the same file.
  */
 class ZeppOsSensorStreamActivity : AbstractGBActivity() {
     private lateinit var device: GBDevice
     private lateinit var log: TextView
     private lateinit var logScroll: ScrollView
     private lateinit var odr: EditText
-    private val csv = StringBuilder()
-    private var lastLogLength = 0
 
     private val sensors = linkedMapOf(
         "gsensor" to R.id.sensorGsensor,
@@ -55,6 +68,23 @@ class ZeppOsSensorStreamActivity : AbstractGBActivity() {
         "ppg_2pd" to R.id.sensorPpg,
         "spo2_2pd" to R.id.sensorSpo2,
     )
+
+    private val lineListener: (ZeppOsConsole.Line) -> Unit = { line ->
+        if (capturing.get() && line.text.isNotBlank()) {
+            captureExecutor.execute {
+                try {
+                    captureWriter?.let { writer ->
+                        writer.write(csvEscape(now(line.timestamp)))
+                        writer.write(",")
+                        writer.write(csvEscape(line.text))
+                        writer.write("\n")
+                    }
+                } catch (e: Exception) {
+                    LOG.warn("Failed to append sensor csv row", e)
+                }
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -74,26 +104,24 @@ class ZeppOsSensorStreamActivity : AbstractGBActivity() {
         findViewById<Button>(R.id.sensorStop).setOnClickListener { stopStream() }
         findViewById<Button>(R.id.sensorExport).setOnClickListener { exportCsv() }
 
-        lastLogLength = ZeppOsConsole.output.value?.length ?: 0
         ZeppOsConsole.output.observe(this) { text ->
-            if (text.length < lastLogLength) {
-                lastLogLength = 0
-            }
-            if (text.length > lastLogLength) {
-                val capturedAt = now()
-                text.substring(lastLogLength)
-                    .lineSequence()
-                    .filter { it.isNotBlank() }
-                    .forEach { line ->
-                        csv.append(csvEscape(capturedAt))
-                            .append(',')
-                            .append(csvEscape(line))
-                            .append('\n')
-                    }
-                lastLogLength = text.length
-            }
             log.text = text
             logScroll.post { logScroll.smoothScrollTo(0, log.height) }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        ZeppOsConsole.acquire()
+        ZeppOsConsole.addLineListener(lineListener)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        ZeppOsConsole.removeLineListener(lineListener)
+        ZeppOsConsole.release()
+        if (isFinishing) {
+            stopCapture()
         }
     }
 
@@ -106,8 +134,7 @@ class ZeppOsSensorStreamActivity : AbstractGBActivity() {
 
         val odrValue = odr.text.toString().toIntOrNull()?.coerceAtLeast(1) ?: 1
         ZeppOsConsole.clear()
-        csv.clear()
-        lastLogLength = 0
+        startCapture()
 
         val script = buildString {
             append("endpoint=0025\n")
@@ -132,6 +159,7 @@ class ZeppOsSensorStreamActivity : AbstractGBActivity() {
                 "interpret=grsp\n" +
                 "grsp_stop"
         )
+        stopCapture()
     }
 
     private fun runScript(script: String) {
@@ -140,27 +168,77 @@ class ZeppOsSensorStreamActivity : AbstractGBActivity() {
         Toast.makeText(this, R.string.zepp_os_console_started, Toast.LENGTH_SHORT).show()
     }
 
+    /**
+     * Start a new capture: one CSV row per console line, written to a cache file
+     * as it arrives. The previous capture is replaced.
+     */
+    private fun startCapture() {
+        stopCapture()
+        capturing.set(true)
+        val file = File(cacheDir, "zepp-os-sensors.csv")
+        captureFile = file
+        captureExecutor.execute {
+            try {
+                val writer = BufferedWriter(
+                    OutputStreamWriter(FileOutputStream(file), StandardCharsets.UTF_8)
+                )
+                writer.write("captured_at,line\n")
+                captureWriter = writer
+            } catch (e: Exception) {
+                LOG.warn("Failed to start sensor csv capture", e)
+                capturing.set(false)
+                captureFile = null
+            }
+        }
+    }
+
+    private fun stopCapture() {
+        if (!capturing.getAndSet(false)) {
+            return
+        }
+        val writer = captureWriter
+        captureWriter = null
+        captureExecutor.execute {
+            try {
+                writer?.close()
+            } catch (e: Exception) {
+                LOG.warn("Failed to close sensor csv capture", e)
+            }
+        }
+    }
+
     private fun exportCsv() {
-        if (csv.isEmpty()) {
+        val file = captureFile
+        if (file == null || !file.exists() || file.length() == 0L) {
             Toast.makeText(this, R.string.zepp_os_sensor_stream_no_log, Toast.LENGTH_SHORT).show()
             return
         }
 
-        val content = "captured_at,line\n$csv"
         try {
-            AndroidUtils.shareBytesAsFile(
-                this,
-                "zepp-os-sensors-${System.currentTimeMillis()}.csv",
-                content.toByteArray(Charsets.UTF_8),
-                "text/csv"
-            )
+            AndroidUtils.shareFile(this, file, "text/csv")
         } catch (e: Exception) {
             Toast.makeText(this, R.string.zepp_os_sensor_stream_export_failed, Toast.LENGTH_SHORT).show()
         }
     }
 
-    private fun now(): String =
-        SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", Locale.US).format(Date())
+    private fun now(timestamp: Long): String =
+        SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", Locale.US).format(Date(timestamp))
 
     private fun csvEscape(value: String): String = "\"" + value.replace("\"", "\"\"") + "\""
+
+    companion object {
+        private val LOG: Logger = LoggerFactory.getLogger(ZeppOsSensorStreamActivity::class.java)
+
+        // Capture state is process-level so it survives activity recreation
+        private val capturing = AtomicBoolean(false)
+        private val captureExecutor: ExecutorService = Executors.newSingleThreadExecutor { r ->
+            Thread(r, "ZeppOsSensorCsv").apply { isDaemon = true }
+        }
+
+        @Volatile
+        private var captureWriter: BufferedWriter? = null
+
+        @Volatile
+        private var captureFile: File? = null
+    }
 }
