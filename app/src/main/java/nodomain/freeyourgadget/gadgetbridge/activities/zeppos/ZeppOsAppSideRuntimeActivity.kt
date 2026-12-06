@@ -64,8 +64,8 @@ class ZeppOsAppSideRuntimeActivity : AbstractGBActivity() {
         }
 
         @JvmStatic
-        fun request(appId: Int, method: String, params: JSONObject?): JSONObject? {
-            return instance?.requestBlocking(appId, method, params)
+        fun request(service: ZeppOsAppsService, appId: Int, method: String, params: JSONObject?): JSONObject? {
+            return instance?.requestBlocking(service, appId, method, params)
         }
 
         @JvmStatic
@@ -93,6 +93,14 @@ class ZeppOsAppSideRuntimeActivity : AbstractGBActivity() {
     private var pageReady = false
     private var pendingEntry: ZeppOsAppSideStore.Entry? = null
     private var prefs: SharedPreferences? = null
+
+    /**
+     * Service of the device that made the request currently being handled by the
+     * loaded runtime. Bridge calls are routed back to it, so they always target
+     * the device the watch app is talking to, and never an unrelated one.
+     */
+    @Volatile
+    private var boundService: ZeppOsAppsService? = null
 
     private val pickZab = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) importZab(uri)
@@ -315,6 +323,7 @@ class ZeppOsAppSideRuntimeActivity : AbstractGBActivity() {
         loading = true
         val js = ZeppOsAppSideStore.readAppSide(this, entry.appId)
         if (js == null) {
+            loading = false
             setStatus(getString(R.string.zepp_os_app_side_read_failed))
             return
         }
@@ -342,13 +351,15 @@ class ZeppOsAppSideRuntimeActivity : AbstractGBActivity() {
         loading = false
         currentAppId = 0
         prefs = null
+        boundService = null
         if (pageReady) {
             webView.evaluateJavascript("window.__appSide = null;", null)
         }
     }
 
-    private fun requestBlocking(appId: Int, method: String, params: JSONObject?): JSONObject? {
+    private fun requestBlocking(service: ZeppOsAppsService, appId: Int, method: String, params: JSONObject?): JSONObject? {
         if (!loaded || currentAppId != appId || !pageReady) return null
+        boundService = service
         val id = "req" + requestCounter.getAndIncrement()
         val latch = CountDownLatch(1)
         val result = AtomicReference<JSONObject>()
@@ -434,8 +445,8 @@ class ZeppOsAppSideRuntimeActivity : AbstractGBActivity() {
         fun download(url: String, filePath: String, timeout: Int, id: String) {
             executor.execute {
                 try {
-                    val service = ZeppOsAppsService.INSTANCE
-                        ?: throw IllegalStateException("Zepp OS service not connected")
+                    val service = boundService
+                        ?: throw IllegalStateException("Zepp OS service not bound")
                     service.appSideDownload(currentAppId, url, filePath, timeout)
                     callJsWithId("__gbTaskSuccess", id, JSONObject().put("filePath", filePath).toString())
                 } catch (e: Exception) {
@@ -448,8 +459,8 @@ class ZeppOsAppSideRuntimeActivity : AbstractGBActivity() {
         fun convert(filePath: String, targetFilePath: String, id: String) {
             executor.execute {
                 try {
-                    val service = ZeppOsAppsService.INSTANCE
-                        ?: throw IllegalStateException("Zepp OS service not connected")
+                    val service = boundService
+                        ?: throw IllegalStateException("Zepp OS service not bound")
                     val converted = service.appSideConvert(currentAppId, filePath, targetFilePath)
                     val result = JSONObject()
                         .put("filePath", filePath)
@@ -467,8 +478,8 @@ class ZeppOsAppSideRuntimeActivity : AbstractGBActivity() {
         fun sendFile(filePath: String, name: String, params: String, id: String) {
             executor.execute {
                 try {
-                    val service = ZeppOsAppsService.INSTANCE
-                        ?: throw IllegalStateException("Zepp OS service not connected")
+                    val service = boundService
+                        ?: throw IllegalStateException("Zepp OS service not bound")
                     val bytes = service.appSideReadFile(currentAppId, filePath)
                     val paramsJson = try { JSONObject(params) } catch (_: Exception) { JSONObject() }
                     val ok = service.appSideSendFile(currentAppId, name, bytes, paramsJson)
@@ -483,7 +494,7 @@ class ZeppOsAppSideRuntimeActivity : AbstractGBActivity() {
         @JavascriptInterface
         fun sendCall(payload: String) {
             try {
-                val service = ZeppOsAppsService.INSTANCE ?: return
+                val service = boundService ?: return
                 service.appSideSendCall(currentAppId, JSONObject(payload))
             } catch (_: Exception) {}
         }
@@ -492,8 +503,8 @@ class ZeppOsAppSideRuntimeActivity : AbstractGBActivity() {
         fun fetch(url: String, method: String, headers: String, body: String, id: String) {
             executor.execute {
                 try {
-                    val service = ZeppOsAppsService.INSTANCE
-                        ?: throw IllegalStateException("Zepp OS service not connected")
+                    val service = boundService
+                        ?: throw IllegalStateException("Zepp OS service not bound")
                     val headersJson = try { JSONObject(headers) } catch (_: Exception) { JSONObject() }
                     val result = service.appSideFetch(url, method, headersJson, body)
                     callJsWithId("__gbPromiseResolve", id, result.toString())

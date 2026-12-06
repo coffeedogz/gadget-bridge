@@ -75,9 +75,6 @@ import nodomain.freeyourgadget.internethelper.aidl.http.HttpRequest;
 public class ZeppOsAppsService extends AbstractZeppOsService {
     private static final Logger LOG = LoggerFactory.getLogger(ZeppOsAppsService.class);
 
-    /** Last active instance, used by the experimental app-side runtime. */
-    public static volatile ZeppOsAppsService INSTANCE;
-
     private static final short ENDPOINT = 0x00a0;
 
     private static final byte CMD_JS = 0x01;
@@ -147,7 +144,6 @@ public class ZeppOsAppsService extends AbstractZeppOsService {
     public ZeppOsAppsService(final ZeppOsSupport support, final ZeppOsFileTransferService fileTransferService) {
         super(support, false);
         this.fileTransferService = fileTransferService;
-        INSTANCE = this;
     }
 
     @Override
@@ -183,9 +179,6 @@ public class ZeppOsAppsService extends AbstractZeppOsService {
 
     @Override
     public void dispose() {
-        if (INSTANCE == this) {
-            INSTANCE = null;
-        }
         watchPorts.clear();
         appSessions.clear();
         firstSeqIdByMessage.clear();
@@ -418,7 +411,9 @@ public class ZeppOsAppsService extends AbstractZeppOsService {
         LOG.debug("Side-service request app={} method={} params={}", appId, method, safeParams);
 
         if (ZeppOsAppSideRuntimeActivity.isEnabled(appId)) {
-            final org.json.JSONObject runtimeResult = ZeppOsAppSideRuntimeActivity.request(appId, method, safeParams);
+            // Pass this service instance so the runtime routes bridge calls back to
+            // the device that made the request, instead of a global last-connected one.
+            final org.json.JSONObject runtimeResult = ZeppOsAppSideRuntimeActivity.request(this, appId, method, safeParams);
             if (runtimeResult == null) {
                 throw new SideServiceException("APP_SIDE_RUNTIME_UNAVAILABLE",
                         "The app-side runtime is enabled but not ready");
