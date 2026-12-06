@@ -22,8 +22,11 @@ import org.slf4j.LoggerFactory;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -172,7 +175,6 @@ public class ZeppOsHybridChargeService extends AbstractZeppOsService {
             lastTimestamp = timestamp;
             records.add(new long[]{timestamp * 1000L, energy});
         }
-
         if (records.isEmpty()) {
             LOG.info("HybridCharge {}: no valid records found", label);
             return;
@@ -203,19 +205,45 @@ public class ZeppOsHybridChargeService extends AbstractZeppOsService {
             final long rangeEnd = readLe32(data, dataOffset + (count - 1) * recordSize) * 1000L;
             final List<GenericBodyEnergySample> existingSamples = provider.getAllSamples(rangeStart, rangeEnd);
             final Map<Long, Integer> existing = new HashMap<>();
+            final Map<Long, Integer> existingCounts = new HashMap<>();
             for (final GenericBodyEnergySample sample : existingSamples) {
                 existing.put(sample.getTimestamp(), sample.getEnergy());
+                existingCounts.merge(sample.getTimestamp(), 1, Integer::sum);
             }
 
-            final Map<Long, Integer> incoming = new HashMap<>();
-            final List<GenericBodyEnergySample> samples = new ArrayList<>(records.size());
+            // Deduplicate by timestamp, keeping the last occurrence in the file: a
+            // wrapped/ring file can repeat a minute non-consecutively with a revised
+            // value, and each timestamp must map to a single row.
+            final Map<Long, Integer> incoming = new LinkedHashMap<>();
             for (final long[] record : records) {
                 incoming.put(record[0], (int) record[1]);
-                final Integer oldValue = existing.get(record[0]);
-                if (oldValue != null && oldValue == (int) record[1]) {
+            }
+
+            // Timestamps whose stored rows must be replaced: revised values, and rows
+            // duplicated by earlier parses. Inserting on top of them would create
+            // permanent duplicate rows at the same timestamp.
+            final Set<Long> replacedTimestamps = new LinkedHashSet<>();
+            for (final Map.Entry<Long, Integer> entry : incoming.entrySet()) {
+                final Integer oldValue = existing.get(entry.getKey());
+                if (oldValue != null && oldValue.intValue() != entry.getValue()) {
+                    replacedTimestamps.add(entry.getKey());
+                }
+            }
+            for (final Map.Entry<Long, Integer> entry : existingCounts.entrySet()) {
+                if (entry.getValue() > 1) {
+                    replacedTimestamps.add(entry.getKey());
+                }
+            }
+
+            final List<GenericBodyEnergySample> samples = new ArrayList<>(incoming.size());
+            for (final Map.Entry<Long, Integer> entry : incoming.entrySet()) {
+                final Integer oldValue = existing.get(entry.getKey());
+                if (oldValue != null && oldValue.intValue() == entry.getValue()
+                        && !replacedTimestamps.contains(entry.getKey())) {
                     continue;
                 }
-                samples.add(new GenericBodyEnergySample(record[0], device.getId(), user.getId(), (int) record[1]));
+                samples.add(new GenericBodyEnergySample(
+                        entry.getKey(), device.getId(), user.getId(), entry.getValue()));
             }
 
             if ("minute".equals(label)) {
@@ -223,24 +251,23 @@ public class ZeppOsHybridChargeService extends AbstractZeppOsService {
                 // preserve the wake-up sample, which is written by the wake file.
                 final long wakeTimestamp = GBApplication.getDeviceSpecificSharedPrefs(
                         getSupport().getDevice().getAddress()).getLong(PREF_WAKE_TIMESTAMP, 0);
-                final List<GenericBodyEnergySample> stale = new ArrayList<>();
+                final List<Long> staleTimestamps = new ArrayList<>();
                 for (final GenericBodyEnergySample sample : existingSamples) {
-                    if (!incoming.containsKey(sample.getTimestamp()) && sample.getTimestamp() != wakeTimestamp) {
-                        stale.add(sample);
-                    }
-                }
-                if (!stale.isEmpty()) {
-                    final List<Long> staleTimestamps = new ArrayList<>(stale.size());
-                    for (final GenericBodyEnergySample sample : stale) {
+                    if (!incoming.containsKey(sample.getTimestamp())
+                            && sample.getTimestamp() != wakeTimestamp
+                            && !replacedTimestamps.contains(sample.getTimestamp())) {
                         staleTimestamps.add(sample.getTimestamp());
                     }
-                    provider.getSampleDao().queryBuilder()
-                            .where(GenericBodyEnergySampleDao.Properties.Timestamp.in(staleTimestamps),
-                                    GenericBodyEnergySampleDao.Properties.DeviceId.eq(device.getId()))
-                            .buildDelete()
-                            .executeDeleteWithoutDetachingEntities();
-                    LOG.info("HybridCharge minute: removed {} stale samples", stale.size());
                 }
+                if (!staleTimestamps.isEmpty()) {
+                    deleteSamplesAt(provider, device, staleTimestamps);
+                    LOG.info("HybridCharge minute: removed {} stale samples", staleTimestamps.size());
+                }
+            }
+
+            if (!replacedTimestamps.isEmpty()) {
+                deleteSamplesAt(provider, device, new ArrayList<>(replacedTimestamps));
+                LOG.info("HybridCharge {}: replaced {} revised samples", label, replacedTimestamps.size());
             }
 
             if (!samples.isEmpty()) {
@@ -253,6 +280,15 @@ public class ZeppOsHybridChargeService extends AbstractZeppOsService {
         }
 
         LOG.info("HybridCharge {}: stored {} new samples ({} valid records)", label, inserted, records.size());
+    }
+
+    private void deleteSamplesAt(final GenericBodyEnergySampleProvider provider, final Device device,
+                                 final List<Long> timestamps) {
+        provider.getSampleDao().queryBuilder()
+                .where(GenericBodyEnergySampleDao.Properties.Timestamp.in(timestamps),
+                        GenericBodyEnergySampleDao.Properties.DeviceId.eq(device.getId()))
+                .buildDelete()
+                .executeDeleteWithoutDetachingEntities();
     }
 
     private static int readLe32(final byte[] data, final int offset) {

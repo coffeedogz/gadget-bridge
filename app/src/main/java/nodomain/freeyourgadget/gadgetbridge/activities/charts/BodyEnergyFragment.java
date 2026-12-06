@@ -144,15 +144,22 @@ public class BodyEnergyFragment extends AbstractChartFragment<BodyEnergyFragment
         final SharedPreferences devicePrefs = GBApplication.getDeviceSpecificSharedPrefs(
                 getChartsHost().getDevice().getAddress());
         final int wakeValue = devicePrefs.getInt(ZeppOsHybridChargeService.PREF_WAKE_VALUE, 0);
+        final long wakeTimestamp = devicePrefs.getLong(ZeppOsHybridChargeService.PREF_WAKE_TIMESTAMP, 0);
+        // Only show the wake-up reference on the day it belongs to, like the stat tile,
+        // so browsing other days does not show an unexplained line.
+        final boolean wakeToday = wakeValue > 0
+                && wakeTimestamp >= getTSStart() * 1000L
+                && wakeTimestamp < (getTSStart() + 86400L) * 1000L;
+        final int wakeReference = wakeToday ? wakeValue : 0;
         final ChartSpec spec = BodyEnergyChartData.daySpec(
                 midnight, sampleSeconds, levels, averages, levelLabel, levelColor, averageLabel,
-                AVERAGE_LINE_COLOR, wakeValue, getString(R.string.body_energy_wake), wakeColor
+                AVERAGE_LINE_COLOR, wakeReference, getString(R.string.body_energy_wake), wakeColor
         );
         bodyEnergyChart.setSelectionContent(x -> daySelection(Math.round(x), spec, levelColor));
         bodyEnergyChart.setSpec(spec);
 
         final List<ChartSeries> legendSeries = new ArrayList<>();
-        if (wakeValue > 0) {
+        if (wakeReference > 0) {
             legendSeries.add(ChartLegendView.lineItem(getString(R.string.body_energy_wake), wakeColor));
         }
         for (int i = spec.getSeries().size() - 1; i >= 0; i--) {
@@ -174,8 +181,7 @@ public class BodyEnergyFragment extends AbstractChartFragment<BodyEnergyFragment
                 100
         ));
         final List<StatTileData> stats = new ArrayList<>();
-        final long wakeTimestamp = devicePrefs.getLong(ZeppOsHybridChargeService.PREF_WAKE_TIMESTAMP, 0);
-        if (wakeValue > 0 && wakeTimestamp >= getTSStart() * 1000L && wakeTimestamp < (getTSStart() + 86400L) * 1000L) {
+        if (wakeToday) {
             stats.add(new StatTileData(String.valueOf(wakeValue), getString(R.string.body_energy_wake)));
         }
         stats.add(new StatTileData(String.format("+ %s", gainedValue), getString(R.string.body_energy_gained)));
