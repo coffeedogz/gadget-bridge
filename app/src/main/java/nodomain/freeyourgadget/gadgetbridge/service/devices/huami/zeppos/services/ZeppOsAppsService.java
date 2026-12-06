@@ -31,6 +31,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.UnsupportedEncodingException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
@@ -54,7 +55,6 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.net.URLEncoder;
 
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
-import nodomain.freeyourgadget.gadgetbridge.externalevents.IntentApiReceiver;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDeviceApp;
 import nodomain.freeyourgadget.gadgetbridge.internet.InternetFirewall;
@@ -99,6 +99,10 @@ public class ZeppOsAppsService extends AbstractZeppOsService {
 
     // Max dimension (watch screen) when converting images for watch apps
     private static final int SIDE_IMAGE_MAX_DIMENSION = 480;
+
+    // Whether third-party watch apps are allowed to send side-service messages to Gadgetbridge.
+    // Default: off.
+    public static final String PREF_WATCH_APP_MESSAGES = "zepp_os_watch_app_messages";
 
     private final java.util.concurrent.atomic.AtomicInteger sideServiceTraceId = new java.util.concurrent.atomic.AtomicInteger(1);
 
@@ -198,6 +202,8 @@ public class ZeppOsAppsService extends AbstractZeppOsService {
                 watchPorts.remove(frame.appId);
                 appSessions.remove(frame.appId);
                 requestAssemblers.remove(frame.appId);
+                final String firstSeqPrefix = frame.appId + ":";
+                firstSeqIdByMessage.keySet().removeIf(k -> k.startsWith(firstSeqPrefix));
                 return;
             case ZeppOsJsMessage.TYPE_MESSAGE:
                 if (!handleSideServiceRequest(frame)) {
@@ -237,6 +243,7 @@ public class ZeppOsAppsService extends AbstractZeppOsService {
         if (totalAssemblers > MAX_PENDING_MESSAGES) {
             LOG.warn("Too many pending side-service messages, dropping buffers");
             requestAssemblers.clear();
+            firstSeqIdByMessage.clear();
         }
         final long messageKey = ((long) data.traceId << 8) | data.payloadType;
         final ConcurrentHashMap<Long, ZeppOsChunkAssembler> byTrace =
@@ -627,7 +634,7 @@ public class ZeppOsAppsService extends AbstractZeppOsService {
                 .put("sha256", sha256);
         if (!sendToWatchApp(appId, name, bytes, transferParams)) {
             throw new SideServiceException("TRANSFER_UNAVAILABLE",
-                    "No se pudo encolar el archivo al reloj");
+                    "Could not enqueue the file to the watch");
         }
 
         return new JSONObject()
@@ -688,7 +695,7 @@ public class ZeppOsAppsService extends AbstractZeppOsService {
                 .put("type", "image");
         if (!sendToWatchApp(appId, "image.png", converted, transferParams)) {
             throw new SideServiceException("TRANSFER_UNAVAILABLE",
-                    "No se pudo encolar la imagen al reloj");
+                    "Could not enqueue the image to the watch");
         }
 
         return new JSONObject()
@@ -742,7 +749,7 @@ public class ZeppOsAppsService extends AbstractZeppOsService {
                 Locale.US,
                 "jsapp://file_transfer?appId=%d&params=%s",
                 appId,
-                URLEncoder.encode(params.toString(), StandardCharsets.UTF_8)
+                encodeUtf8(params.toString())
         );
         try {
             final boolean queued = fileTransferService.sendFile(url, filename, bytes, false, new ZeppOsFileTransferService.UploadCallback() {
@@ -830,8 +837,12 @@ public class ZeppOsAppsService extends AbstractZeppOsService {
      */
     public boolean onWatchAppFileReceived(final String url, final String filename, final byte[] data) {
         LOG.info("Watch app file received: url={} filename={} length={}", url, filename, data.length);
+        if (!messagesAllowed()) {
+            LOG.debug("Watch app messages are disabled, ignoring file from {}", url);
+            return false;
+        }
         final int appId;
-        JSONObject transferParams = new JSONObject();
+        JSONObject parsedParams = new JSONObject();
         try {
             final Uri uri = Uri.parse(url);
             final String appIdStr = uri.getQueryParameter("appId");
@@ -842,64 +853,68 @@ public class ZeppOsAppsService extends AbstractZeppOsService {
             appId = Integer.parseInt(appIdStr);
             final String paramsStr = uri.getQueryParameter("params");
             if (paramsStr != null) {
-                transferParams = new JSONObject(paramsStr);
+                parsedParams = new JSONObject(paramsStr);
             }
         } catch (final Exception e) {
             LOG.warn("Failed to parse jsapp url {}: {}", url, e.getMessage());
             return false;
         }
+        final JSONObject transferParams = parsedParams;
 
-        // Keep the file in the side storage
-        boolean saved = true;
+        // Keep the file in the side storage and notify the app off the BLE thread
         try {
-            saveSideFile(appId, "data://in/" + filename, data);
-        } catch (final Exception e) {
-            saved = false;
-            LOG.warn("Failed to save incoming watch app file {}: {}", filename, e.getMessage());
-        }
+            sideServiceExecutor.execute(() -> {
+                boolean saved = true;
+                try {
+                    saveSideFile(appId, "data://in/" + filename, data);
+                } catch (final Exception e) {
+                    saved = false;
+                    LOG.warn("Failed to save incoming watch app file {}: {}", filename, e.getMessage());
+                }
 
-        // Remember it for file.in.status, like the official app-side (_lastIn)
-        try {
-            final JSONObject last = new JSONObject()
-                    .put("fileName", filename)
-                    .put("filePath", "data://in/" + filename)
-                    .put("size", data.length)
-                    .put("params", transferParams)
-                    .put("sha256", transferParams.has("sha256") ? transferParams.optString("sha256") : JSONObject.NULL)
-                    .put("readyState", saved ? "transferred" : "error")
-                    .put("ok", saved)
-                    .put("ts", System.currentTimeMillis());
-            lastWatchAppFiles.put(appId, last);
-        } catch (final JSONException ignored) {
-        }
+                // Remember it for file.in.status, like the official app-side (_lastIn)
+                try {
+                    final JSONObject last = new JSONObject()
+                            .put("fileName", filename)
+                            .put("filePath", "data://in/" + filename)
+                            .put("size", data.length)
+                            .put("params", transferParams)
+                            .put("sha256", transferParams.has("sha256") ? transferParams.optString("sha256") : JSONObject.NULL)
+                            .put("readyState", saved ? "transferred" : "error")
+                            .put("ok", saved)
+                            .put("ts", System.currentTimeMillis());
+                    lastWatchAppFiles.put(appId, last);
+                } catch (final JSONException ignored) {
+                }
 
-        // Notify the watch app, like the official app-side sideLog():
-        // call({method:'log', params:{v:1, test, ok, src:'side', bytes, sha256, name}})
-        try {
-            final JSONObject params = new JSONObject()
-                    .put("v", 1)
-                    .put("test", transferParams.optString("test", "file.in"))
-                    .put("ok", saved)
-                    .put("src", "side")
-                    .put("ms", 0)
-                    .put("bytes", data.length)
-                    .put("name", filename);
-            if (transferParams.has("sha256")) {
-                params.put("sha256", transferParams.optString("sha256"));
-            }
-            final JSONObject payload = new JSONObject()
-                    .put("jsonrpc", "hmrpcv1")
-                    .put("method", "log")
-                    .put("params", params);
-            try {
-                sideServiceExecutor.execute(() -> sendSideServiceCall(appId, payload));
-            } catch (final RejectedExecutionException e) {
-                LOG.warn("Side-service executor is shut down, file received call not sent");
-            }
-        } catch (final JSONException e) {
-            LOG.warn("Failed to build file received call: {}", e.getMessage());
+                // Notify the watch app, like the official app-side sideLog():
+                // call({method:'log', params:{v:1, test, ok, src:'side', bytes, sha256, name}})
+                try {
+                    final JSONObject params = new JSONObject()
+                            .put("v", 1)
+                            .put("test", transferParams.optString("test", "file.in"))
+                            .put("ok", saved)
+                            .put("src", "side")
+                            .put("ms", 0)
+                            .put("bytes", data.length)
+                            .put("name", filename);
+                    if (transferParams.has("sha256")) {
+                        params.put("sha256", transferParams.optString("sha256"));
+                    }
+                    final JSONObject payload = new JSONObject()
+                            .put("jsonrpc", "hmrpcv1")
+                            .put("method", "log")
+                            .put("params", params);
+                    sendSideServiceCall(appId, payload);
+                } catch (final JSONException e) {
+                    LOG.warn("Failed to build file received call: {}", e.getMessage());
+                }
+            });
+        } catch (final RejectedExecutionException e) {
+            LOG.warn("Side-service executor is shut down, watch app file not saved");
+            return false;
         }
-        return saved;
+        return true;
     }
 
     /**
@@ -1058,6 +1073,18 @@ public class ZeppOsAppsService extends AbstractZeppOsService {
         return name.isEmpty() || ".".equals(name) || "..".equals(name) ? "download.bin" : name;
     }
 
+    /**
+     * URL-encode a string as UTF-8. URLEncoder.encode(String, Charset) requires
+     * API 33, which is above our minSdk.
+     */
+    private static String encodeUtf8(final String s) {
+        try {
+            return URLEncoder.encode(s, "UTF-8");
+        } catch (final UnsupportedEncodingException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     private static MessageDigest sha256() {
         try {
             return MessageDigest.getInstance("SHA-256");
@@ -1127,7 +1154,7 @@ public class ZeppOsAppsService extends AbstractZeppOsService {
             return false;
         }
         return GBApplication.getDeviceSpecificSharedPrefs(device.getAddress())
-                .getBoolean(IntentApiReceiver.THIRD_PARTY_APPS_WATCH_APP_MESSAGES, false);
+                .getBoolean(PREF_WATCH_APP_MESSAGES, false);
     }
 
     private void handleAppsPayload(final byte[] payload) {
