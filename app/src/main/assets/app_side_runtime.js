@@ -84,6 +84,9 @@
       setItem: function (key, value) { Android.settingsSet(String(key), String(value)); },
       removeItem: function (key) { Android.settingsRemove(String(key)); },
       clear: function () { Android.settingsClear(); },
+      addListener: function () {},
+      removeListener: function () {},
+      onChange: function () {},
       toObject: function () {
         try { return JSON.parse(Android.settingsGetAll() || "{}"); } catch (_) { return {}; }
       },
@@ -165,6 +168,9 @@
 
   g.AppSideService = function (config) {
     g.__appSide = config;
+    // Some app-side wrappers expose the settings storage as this.storage.
+    config.storage = g.settings.settingsStorage;
+    config.settings = g.settings;
     // The wrapped app-side expects this.call/sendFile to reach the watch.
     config.call = function (payload) { Android.sendCall(JSON.stringify(payload || {})); };
     config.sendFile = function (path, params) { return transferOutbox.enqueueFile(path, params); };
@@ -185,7 +191,11 @@
       if (error) {
         Android.resolveRequest(id, JSON.stringify({ __error: String(error.message || error) }));
       } else {
-        Android.resolveRequest(id, JSON.stringify({ result: result }));
+        // The native side-service host wraps this value in the JSON-RPC
+        // "result" field itself. Return the app-side result as-is so the
+        // watch receives {"result": <app-side result>} and not an extra
+        // nested result level.
+        Android.resolveRequest(id, JSON.stringify(result));
       }
     }
     try {

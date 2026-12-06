@@ -85,6 +85,7 @@ class ZeppOsAppSideRuntimeActivity : AbstractGBActivity() {
     private val pending = ConcurrentHashMap<String, (String) -> Unit>()
     private val requestCounter = AtomicLong(1)
     private var entries: List<ZeppOsAppSideStore.Entry> = emptyList()
+    private var selectedAppId: Int = 0
     private var currentAppId: Int = 0
     private var loaded = false
     private var loading = false
@@ -163,12 +164,7 @@ class ZeppOsAppSideRuntimeActivity : AbstractGBActivity() {
                 if (updatingSwitch) return@setOnCheckedChangeListener
                 val entry = selectedEntry() ?: return@setOnCheckedChangeListener
                 ZeppOsAppSideStore.setEnabled(this@ZeppOsAppSideRuntimeActivity, entry.appId, checked)
-                if (checked) {
-                    loadEntry(entry)
-                } else {
-                    unloadRuntime()
-                    updateStatus()
-                }
+                refreshEntries()
             }
         }
         root.addView(enableSwitch)
@@ -210,6 +206,7 @@ class ZeppOsAppSideRuntimeActivity : AbstractGBActivity() {
 
         spinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
+                selectedAppId = selectedEntry()?.appId ?: 0
                 updateStatus()
                 val entry = selectedEntry()
                 if (entry != null && entry.enabled) {
@@ -264,10 +261,14 @@ class ZeppOsAppSideRuntimeActivity : AbstractGBActivity() {
     private fun refreshEntries() {
         entries = ZeppOsAppSideStore.list(this)
         val labels = entries.map { "${it.name} (${it.appId})" }
+        val preferredAppId = selectedAppId.takeIf { id -> entries.any { it.appId == id } }
+            ?: entries.firstOrNull { it.enabled }?.appId
+            ?: entries.firstOrNull()?.appId
         spinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, labels).apply {
             setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
         }
         if (entries.isEmpty()) {
+            selectedAppId = 0
             enableSwitch.isEnabled = false
             removeButton.isEnabled = false
             unloadRuntime()
@@ -276,6 +277,13 @@ class ZeppOsAppSideRuntimeActivity : AbstractGBActivity() {
         }
         enableSwitch.isEnabled = true
         removeButton.isEnabled = true
+        if (preferredAppId != null) {
+            val index = entries.indexOfFirst { it.appId == preferredAppId }
+            if (index >= 0 && spinner.selectedItemPosition != index) {
+                spinner.setSelection(index, false)
+            }
+        }
+        selectedAppId = selectedEntry()?.appId ?: preferredAppId ?: 0
         val selected = selectedEntry()
         if (selected != null && selected.enabled) loadEntry(selected) else unloadRuntime()
         updateStatus()
