@@ -16,6 +16,7 @@
     along with this program.  If not, see <https://www.gnu.org/licenses/>. */
 package nodomain.freeyourgadget.gadgetbridge.activities.charts;
 
+import nodomain.freeyourgadget.gadgetbridge.devices.ManualSleepSessionProvider;
 import androidx.annotation.Nullable;
 
 import android.os.Bundle;
@@ -622,8 +623,7 @@ public class HRVStatusFragment extends AbstractChartFragment<HRVStatusFragment.H
         final int startTs = (int) (searchStart.getTimeInMillis() / 1000);
         final int endTs = (int) (searchEnd.getTimeInMillis() / 1000);
 
-        final List<SleepSession> sleepSessions = device.getDeviceCoordinator()
-                .getSleepSessionProvider(device, db.getDaoSession())
+        final List<SleepSession> sleepSessions = ManualSleepSessionProvider.forDevice(device, db.getDaoSession())
                 .getSleepSessions(startTs, endTs);
         if (sleepSessions.isEmpty()) {
             return new LastNightData(new ArrayList<>(), searchStart, searchEnd);

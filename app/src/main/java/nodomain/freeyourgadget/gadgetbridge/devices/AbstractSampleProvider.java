@@ -724,7 +724,7 @@ public abstract class AbstractSampleProvider<T extends AbstractActivitySample> i
                                 final boolean keepIntensity) {
         // Look further back than this window so a session that started before it (e.g. sleep that
         // started the previous day) is still found and overlaid onto samples in this window.
-        final List<SleepSession> sleepSessions = sleepSessionProvider.getSleepSessions(
+        final List<SleepSession> sleepSessions = ManualSleepSessionProvider.wrap(getDevice(), sleepSessionProvider).getSleepSessions(
                 timestamp_from - LOOK_BACK_SECONDS,
                 timestamp_to
         );
@@ -762,7 +762,7 @@ public abstract class AbstractSampleProvider<T extends AbstractActivitySample> i
                                 final int timestamp_to) {
         // Look further back than this window so a session that started before it (e.g. sleep that
         // started the previous day) is still found and overlaid onto samples in this window.
-        final List<SleepSession> sleepSessions = sleepSessionProvider.getSleepSessions(
+        final List<SleepSession> sleepSessions = ManualSleepSessionProvider.wrap(getDevice(), sleepSessionProvider).getSleepSessions(
                 timestamp_from - LOOK_BACK_SECONDS,
                 timestamp_to
         );

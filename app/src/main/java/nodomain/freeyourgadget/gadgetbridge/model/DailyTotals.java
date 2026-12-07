@@ -17,6 +17,7 @@
     along with this program.  If not, see <https://www.gnu.org/licenses/>. */
 package nodomain.freeyourgadget.gadgetbridge.model;
 
+import nodomain.freeyourgadget.gadgetbridge.devices.ManualSleepSessionProvider;
 import static nodomain.freeyourgadget.gadgetbridge.devices.GenericMetricSampleProvider.getLatestMetricSample;
 import static nodomain.freeyourgadget.gadgetbridge.devices.GenericMetricSampleProvider.supportsMetrics;
 import static nodomain.freeyourgadget.gadgetbridge.model.MetricSample.Metric.GENERIC_RESTING_METABOLIC_RATE;
@@ -140,7 +141,7 @@ public class DailyTotals implements Serializable {
 
     private static long[] getTotalsSleepForDay(final DBHandler db, final Calendar day, final GBDevice device) {
         final int[] range = SleepRangeUtils.getSleepRange(day);
-        final SleepSessionProvider provider = device.getDeviceCoordinator().getSleepSessionProvider(device, db.getDaoSession());
+        final SleepSessionProvider provider = ManualSleepSessionProvider.forDevice(device, db.getDaoSession());
 
         long totalSecondsLightSleep = 0;
         long totalSecondsDeepSleep = 0;

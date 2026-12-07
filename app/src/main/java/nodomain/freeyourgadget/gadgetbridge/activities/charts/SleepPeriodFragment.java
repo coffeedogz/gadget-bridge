@@ -17,6 +17,7 @@
     along with this program.  If not, see <https://www.gnu.org/licenses/>. */
 package nodomain.freeyourgadget.gadgetbridge.activities.charts;
 
+import nodomain.freeyourgadget.gadgetbridge.devices.ManualSleepSessionProvider;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.view.LayoutInflater;
@@ -128,8 +129,7 @@ public class SleepPeriodFragment extends SleepFragment<SleepPeriodFragment.MyCha
         final int[] firstRange = SleepRangeUtils.getSleepRange(firstDay);
         final int[] lastRange = SleepRangeUtils.getSleepRange(day);
 
-        final List<SleepSession> allSessions = device.getDeviceCoordinator()
-                .getSleepSessionProvider(device, db.getDaoSession())
+        final List<SleepSession> allSessions = ManualSleepSessionProvider.forDevice(device, db.getDaoSession())
                 .getSleepSessionsCenteredIn(firstRange[0], lastRange[1]);
 
         final List<List<SleepSession>> result = new ArrayList<>(TOTAL_DAYS);

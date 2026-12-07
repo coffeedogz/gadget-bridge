@@ -6,6 +6,7 @@ import nodomain.freeyourgadget.gadgetbridge.GBApplication
 import nodomain.freeyourgadget.gadgetbridge.activities.charts.StepAnalysis
 import nodomain.freeyourgadget.gadgetbridge.database.DBHandler
 import nodomain.freeyourgadget.gadgetbridge.database.DBHelper
+import nodomain.freeyourgadget.gadgetbridge.devices.ManualSleepSessionProvider
 import nodomain.freeyourgadget.gadgetbridge.entities.BaseActivitySummary
 import nodomain.freeyourgadget.gadgetbridge.entities.BaseActivitySummaryDao
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
@@ -232,7 +233,7 @@ class WidgetDataScope(
     suspend fun sleepStretches(): List<HypnogramSegment> = db { db ->
         val (rangeFrom, rangeTo) = SleepRangeUtils.getSleepRange(query.timeTo)
         val nights = devices.filter { it.deviceCoordinator.supportsSleepMeasurement(it) }.map { dev ->
-            val sessions = dev.deviceCoordinator.getSleepSessionProvider(dev, db.daoSession)
+            val sessions = ManualSleepSessionProvider.forDevice(dev, db.daoSession)
                 .getSleepSessionsCenteredIn(rangeFrom, rangeTo)
             if (sessions.isEmpty()) {
                 return@map emptyList<Pair<Long, Int>>()

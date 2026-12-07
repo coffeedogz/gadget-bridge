@@ -16,6 +16,7 @@
     along with this program.  If not, see <https://www.gnu.org/licenses/>. */
 package nodomain.freeyourgadget.gadgetbridge.util.healthconnect
 
+import nodomain.freeyourgadget.gadgetbridge.devices.ManualSleepSessionProvider
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
@@ -799,7 +800,7 @@ class HealthConnectUtils {
         }
 
         internal fun getSleepSessions(db: DBHandler, device: GBDevice, tsFrom: Int, tsTo: Int): List<SleepSession> {
-            return device.deviceCoordinator.getSleepSessionProvider(device, db.daoSession).getSleepSessions(tsFrom, tsTo)
+            return ManualSleepSessionProvider.forDevice(device, db.daoSession).getSleepSessions(tsFrom, tsTo)
         }
 
         private fun loadSleepRows(gbDevice: GBDevice): List<SleepSessionRow> {

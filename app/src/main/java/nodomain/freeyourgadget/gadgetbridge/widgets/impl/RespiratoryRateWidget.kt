@@ -1,5 +1,6 @@
 package nodomain.freeyourgadget.gadgetbridge.widgets.impl
 
+import nodomain.freeyourgadget.gadgetbridge.devices.ManualSleepSessionProvider
 import android.content.Context
 import android.graphics.PointF
 import androidx.core.content.ContextCompat
@@ -54,7 +55,7 @@ object RespiratoryRateWidget : MetricWidget<RespiratoryRateWidget.Data>() {
             for (dev in scope.devices) {
                 scope.db { db ->
                     val sleep = if (dev.deviceCoordinator.supportsDayRespiratoryRate(dev)) {
-                        dev.deviceCoordinator.getSleepSessionProvider(dev, db.daoSession)
+                        ManualSleepSessionProvider.forDevice(dev, db.daoSession)
                             .getSleepSessions(scope.query.timeFrom - SLEEP_LOOK_BACK_SECONDS, scope.query.timeTo)
                             .map { it.startTime..it.endTime }
                     } else {

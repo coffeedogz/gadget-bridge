@@ -16,6 +16,7 @@
     along with this program.  If not, see <https://www.gnu.org/licenses/>. */
 package nodomain.freeyourgadget.gadgetbridge.activities.charts;
 
+import nodomain.freeyourgadget.gadgetbridge.devices.ManualSleepSessionProvider;
 import androidx.annotation.Nullable;
 
 import org.slf4j.Logger;
@@ -76,8 +77,7 @@ abstract class RespiratoryRateFragment<T extends ChartsData> extends AbstractCha
             day.add(Calendar.HOUR, 0);
             startTs = (int) (day.getTimeInMillis() / 1000);
             endTs = startTs + 24 * 60 * 60 - 1;
-            final List<SleepSession> sleepSessions = device.getDeviceCoordinator()
-                .getSleepSessionProvider(device, db.getDaoSession())
+            final List<SleepSession> sleepSessions = ManualSleepSessionProvider.forDevice(device, db.getDaoSession())
                 .getSleepSessions(startTs - SLEEP_LOOK_BACK_SECONDS, endTs)
                 .stream()
                 .filter(session -> session.getEndTime() > startTs * 1000L)

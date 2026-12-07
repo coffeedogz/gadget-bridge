@@ -55,6 +55,7 @@ import kotlin.jvm.functions.Function1;
 
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.R;
+import nodomain.freeyourgadget.gadgetbridge.devices.ManualSleepSessionProvider;
 import nodomain.freeyourgadget.gadgetbridge.activities.HeartRateUtils;
 import nodomain.freeyourgadget.gadgetbridge.model.SleepSession;
 import nodomain.freeyourgadget.gadgetbridge.activities.charts.mpchart.ChartLegendView;
@@ -86,6 +87,8 @@ import nodomain.freeyourgadget.gadgetbridge.util.SleepRangeUtils;
 
 
 public class SleepDailyFragment extends SleepFragment<SleepDailyFragment.MyChartsData> {
+    /** Sessions of the displayed day, for the manual sleep editor. */
+    private volatile List<SleepSession> lastSleepSessions = java.util.Collections.emptyList();
     protected static final Logger LOG = LoggerFactory.getLogger(SleepDailyFragment.class);
 
     private static final String PREF_DAY_CHART = "chart_sleep_day_chart";
@@ -108,9 +111,9 @@ public class SleepDailyFragment extends SleepFragment<SleepDailyFragment.MyChart
         final SleepRangeUtils.SleepRangeMode rangeMode = SleepRangeUtils.getMode();
         final int[] range = SleepRangeUtils.getSleepRange(getTSEnd(), rangeMode);
 
-        final List<SleepSession> sleepSessions = device.getDeviceCoordinator()
-                .getSleepSessionProvider(device, db.getDaoSession())
+        final List<SleepSession> sleepSessions = ManualSleepSessionProvider.forDevice(device, db.getDaoSession())
                 .getSleepSessionsCenteredIn(range[0], range[1]);
+        lastSleepSessions = sleepSessions;
 
         // In ROLLING_24H mode, or when there is nothing to anchor on, the chart spans the whole
         // requested range. Otherwise, it spans exactly the sessions found in that range, so the chart
@@ -605,6 +608,16 @@ public class SleepDailyFragment extends SleepFragment<SleepDailyFragment.MyChart
             tempChip.setTag(OverlayType.RESPIRATORY_RATE);
             chipGroup.addView(tempChip);
         }
+
+        // Manual sleep corrections
+        Chip editChip = (Chip) inflater.inflate(R.layout.layout_chart_chip, chipGroup, false);
+        editChip.setText(ContextCompat.getString(GBApplication.getContext(), R.string.manual_sleep_edit));
+        editChip.setCheckable(false);
+        editChip.setChipIconVisible(true);
+        editChip.setChipIconResource(R.drawable.ic_edit);
+        editChip.setOnClickListener(v -> ManualSleepEditor.show(
+                requireContext(), getChartsHost().getDevice(), lastSleepSessions, getTSEnd(), this::refresh));
+        chipGroup.addView(editChip);
 
         binding.sleepchartInfo.setMaxLines(sleepLinesLimit);
 

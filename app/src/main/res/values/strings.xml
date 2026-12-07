@@ -6989,4 +6989,15 @@ The result is the average of all the measurements.</string>
     <string name="magic_touch_head_init_title">Massage head init</string>
     <string name="magic_touch_unplug_charger">Unplug the charger to control the massager</string>
     <string name="magic_touch_turn_on_first">Turn the massager on first</string>
+    <string name="manual_sleep_edit">Edit sleep</string>
+    <string name="manual_sleep_add">Add sleep…</string>
+    <string name="manual_sleep_added">added</string>
+    <string name="manual_sleep_edited">edited</string>
+    <string name="manual_sleep_change_times">Change times</string>
+    <string name="manual_sleep_delete">Delete</string>
+    <string name="manual_sleep_restore">Restore the original</string>
+    <string name="manual_sleep_pick_start">Fell asleep at</string>
+    <string name="manual_sleep_pick_end">Woke up at</string>
+    <string name="manual_sleep_invalid">The wake-up time must be after the fall-asleep time</string>
+    <string name="manual_sleep_overlap">This overlaps another sleep session: change that one instead</string>
 </resources>

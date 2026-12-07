@@ -173,8 +173,7 @@ public class ComputedHrvSummarySampleProvider implements TimeSampleProvider<HrvS
         int lastNight5MinHigh = 0;
 
         // Find the previous night's sleep session
-        final List<SleepSession> sleepSessions = device.getDeviceCoordinator()
-            .getSleepSessionProvider(device, session)
+        final List<SleepSession> sleepSessions = ManualSleepSessionProvider.forDevice(device, session)
             .getSleepSessions(startTs, endTs);
 
         // Use the last (most recent) sleep session - this should be the previous night
@@ -264,8 +263,7 @@ public class ComputedHrvSummarySampleProvider implements TimeSampleProvider<HrvS
         final Calendar earliestWindowStart = (Calendar) latestWindowEnd.clone();
         earliestWindowStart.add(Calendar.DATE, -DAYS_FOR_BASELINE);
 
-        final List<SleepSession> allSessions = device.getDeviceCoordinator()
-            .getSleepSessionProvider(device, session)
+        final List<SleepSession> allSessions = ManualSleepSessionProvider.forDevice(device, session)
             .getSleepSessions(
                 (int) (earliestWindowStart.getTimeInMillis() / 1000),
                 (int) (latestWindowEnd.getTimeInMillis() / 1000)
