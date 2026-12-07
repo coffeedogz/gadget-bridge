@@ -67,7 +67,8 @@ public final class ArrhythmiaSampleLoader {
                         ppgSample.getWaveClass(),
                         ppgSample.getRriArrayLen(),
                         ppgSample.getFirstValley(),
-                        ppgSample.getAccStatus()
+                        ppgSample.getAccStatus(),
+                        ppgSample.getDetails()
                 ));
             }
             for (final ArrhythmiaRecord record : records) {

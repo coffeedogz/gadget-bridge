@@ -6064,6 +6064,7 @@ The result is the average of all the measurements.</string>
     <string name="huawei_arrhythmia_event_subtitle">%1$s - %2$s</string>
     <string name="huawei_arrhythmia_no_events">No events</string>
     <string name="huawei_arrhythmia_ppg_stats">Pulse wave: %1$d intervals, %2$d-%3$d ms (avg %4$d ms)</string>
+    <string name="huawei_arrhythmia_ppg_waveform">Pulse wave waveform</string>
     <string name="huawei_arrhythmia_measure_automatic">Automatic measurement</string>
     <string name="huawei_arrhythmia_measure_manual">Manual measurement</string>
     <string name="huawei_arrhythmia_type_normal">Normal</string>

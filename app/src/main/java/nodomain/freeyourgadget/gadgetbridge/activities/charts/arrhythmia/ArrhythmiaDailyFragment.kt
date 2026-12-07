@@ -21,6 +21,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -103,21 +104,45 @@ class ArrhythmiaDailyFragment : AbstractCoroutineChartFragment<ArrhythmiaDailyFr
 
         val ppg = record.ppg
         val rri = ppg?.takeIf { it.hasData() }?.rriMillis
-        if (rri != null && rri.isNotEmpty()) {
-            val min = rri.min()
-            val max = rri.max()
-            val avg = rri.sum() / rri.size
-            message.append("\n")
-            message.append(getString(R.string.huawei_arrhythmia_ppg_stats, rri.size, min, avg, max))
-
-            val chart = RriTachogramView(requireContext())
-            chart.setColor(type.getColor(requireContext()))
-            chart.setValues(rri)
+        val wave = ppg?.waveSamples
+        if ((rri != null && rri.isNotEmpty()) || (wave != null && wave.isNotEmpty())) {
             val density = resources.displayMetrics.density
-            val height = (140 * density).toInt()
-            chart.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, height)
-            chart.setPadding((16 * density).toInt(), (8 * density).toInt(), (16 * density).toInt(), (8 * density).toInt())
-            builder.setView(chart)
+            val paddingH = (16 * density).toInt()
+            val paddingV = (8 * density).toInt()
+            val container = LinearLayout(requireContext()).apply {
+                orientation = LinearLayout.VERTICAL
+            }
+
+            if (rri != null && rri.isNotEmpty()) {
+                val min = rri.min()
+                val max = rri.max()
+                val avg = rri.sum() / rri.size
+                message.append("\n")
+                message.append(getString(R.string.huawei_arrhythmia_ppg_stats, rri.size, min, avg, max))
+
+                val chart = RriTachogramView(requireContext())
+                chart.setColor(type.getColor(requireContext()))
+                chart.setValues(rri)
+                chart.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (140 * density).toInt())
+                chart.setPadding(paddingH, paddingV, paddingH, paddingV)
+                container.addView(chart)
+            }
+
+            if (wave != null && wave.isNotEmpty()) {
+                val label = TextView(requireContext()).apply {
+                    setText(R.string.huawei_arrhythmia_ppg_waveform)
+                    setPadding(paddingH, paddingV, paddingH, 0)
+                }
+                container.addView(label)
+                val waveChart = RriTachogramView(requireContext())
+                waveChart.setColor(type.getColor(requireContext()))
+                waveChart.setValues(wave)
+                waveChart.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (120 * density).toInt())
+                waveChart.setPadding(paddingH, paddingV, paddingH, paddingV)
+                container.addView(waveChart)
+            }
+
+            builder.setView(container)
         }
 
         builder.setMessage(message.toString()).show()

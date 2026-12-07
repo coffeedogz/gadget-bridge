@@ -112,7 +112,7 @@ public class GBDaoGenerator {
             outputDir.mkdirs();
         }
 
-        final Schema schema = new Schema(166, MAIN_PACKAGE + ".entities");
+        final Schema schema = new Schema(167, MAIN_PACKAGE + ".entities");
 
         final List<Entity> sampleProvidersToGenerate = new LinkedList<>();
         final List<Entity> batterySampleProvidersToGenerate = new LinkedList<>();
@@ -2454,6 +2454,7 @@ public class GBDaoGenerator {
         ppgSample.addIntProperty("rriArrayLen").notNull();
         ppgSample.addIntProperty("firstValley").notNull();
         ppgSample.addStringProperty("accStatus");
+        ppgSample.addByteArrayProperty("details");
         return ppgSample;
     }
 

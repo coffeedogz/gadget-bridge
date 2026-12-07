@@ -3009,6 +3009,7 @@ public class HuaweiSupportProvider {
                             sample.setRriArrayLen(ppgData.getRriArrayLen());
                             sample.setFirstValley(ppgData.getFirstValley());
                             sample.setAccStatus(ppgData.getAccStatus());
+                            sample.setDetails(sd.getDetails());
                             ppgSamples.add(sample);
                         }
                         try (DBHandler db = GBApplication.acquireDB()) {

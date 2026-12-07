@@ -45,11 +45,16 @@ public final class ArrhythmiaPpgParser {
     }
 
     public static class PpgData {
+        /** Size of one raw waveform block: 2 int headers + 5 samples. */
+        private static final int DETAIL_BLOCK_SIZE = 28;
+        private static final int DETAIL_BLOCK_SAMPLES = 5;
+
         private byte[] rriArray;
         private byte[] waveClass;
         private int rriArrayLen;
         private int firstValley;
         private String accStatus;
+        private byte[] details;
 
         public byte[] getRriArray() {
             return rriArray;
@@ -70,6 +75,36 @@ public final class ArrhythmiaPpgParser {
         @Nullable
         public String getAccStatus() {
             return accStatus;
+        }
+
+        @Nullable
+        public byte[] getDetails() {
+            return details;
+        }
+
+        /**
+         * Raw waveform samples from the details block. Each 28 byte block holds
+         * a timestamp, a constant and 5 little endian 32 bit samples.
+         */
+        @NonNull
+        public int[] getWaveSamples() {
+            if (details == null || details.length < DETAIL_BLOCK_SIZE) {
+                return new int[0];
+            }
+            final int blocks = details.length / DETAIL_BLOCK_SIZE;
+            final int[] samples = new int[blocks * DETAIL_BLOCK_SAMPLES];
+            int out = 0;
+            for (int block = 0; block < blocks; block++) {
+                final int offset = block * DETAIL_BLOCK_SIZE + 8;
+                for (int i = 0; i < DETAIL_BLOCK_SAMPLES; i++) {
+                    final int p = offset + i * 4;
+                    samples[out++] = (details[p] & 0xff)
+                            | ((details[p + 1] & 0xff) << 8)
+                            | ((details[p + 2] & 0xff) << 16)
+                            | ((details[p + 3] & 0xff) << 24);
+                }
+            }
+            return samples;
         }
 
         /**
@@ -98,13 +133,15 @@ public final class ArrhythmiaPpgParser {
                                      @Nullable final byte[] waveClass,
                                      final int rriArrayLen,
                                      final int firstValley,
-                                     @Nullable final String accStatus) {
+                                     @Nullable final String accStatus,
+                                     @Nullable final byte[] details) {
         final PpgData data = new PpgData();
         data.rriArray = rriArray;
         data.waveClass = waveClass;
         data.rriArrayLen = rriArrayLen;
         data.firstValley = firstValley;
         data.accStatus = accStatus;
+        data.details = details;
         return data;
     }
 
