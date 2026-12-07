@@ -2,6 +2,9 @@ package nodomain.freeyourgadget.gadgetbridge.service.devices.garmin;
 
 import android.util.SparseArray;
 
+import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
+
 import org.apache.commons.lang3.EnumUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
@@ -13,13 +16,17 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Queue;
+import java.util.Set;
 
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.R;
@@ -40,9 +47,61 @@ import nodomain.freeyourgadget.gadgetbridge.util.NotificationUtils;
 public class NotificationsHandler implements MessageHandler {
     public static final SimpleDateFormat NOTIFICATION_DATE_FORMAT = new SimpleDateFormat("yyyyMMdd'T'HHmmss", Locale.ROOT);
     private static final Logger LOG = LoggerFactory.getLogger(NotificationsHandler.class);
+    @VisibleForTesting
+    static final int MAX_QUEUED_NOTIFICATIONS = 64;
     private final Queue<NotificationSpec> notificationSpecQueue = new LinkedList<>();
     private final Upload upload = new Upload();
+    // Whether notifications are sent: the subscription state reported by the watch, or enabled by
+    // any change of the "send app notifications" preference (its actual state is only reported to
+    // the watch in the subscription status, see GarminSupport.sendNotificationSubscriptionStatus()).
     private boolean enabled = false;
+    // The subscription state last reported by the watch, possibly on a previous connection. Unlike
+    // enabled, this is not changed by the preference.
+    private boolean watchSubscribed = false;
+    // After a (re)connection the watch usually resets its notification subscription (disable, then
+    // enable). Notifications sent before the subscription is active again are acknowledged but
+    // never displayed, so they are held back until the watch has (re-)subscribed and its quiet
+    // phase after subscribing is over (see resubscribedWhileAwaiting).
+    private boolean awaitingSubscription = false;
+    // Whether the watch has disabled its subscription while it was awaited, i.e. it is resetting
+    // it rather than keeping the subscription from the previous connection.
+    private boolean subscriptionResetWhileAwaiting = false;
+    // Whether the watch has (re-)subscribed while notifications were held back. Right after it has
+    // subscribed, the watch shows notifications without alerting (no vibration, no ringing for
+    // calls), so they are held back for a short quiet phase longer (see onSubscriptionTimeout()).
+    private boolean resubscribedWhileAwaiting = false;
+    private final Map<Integer, NotificationSpec> heldNotifications = new LinkedHashMap<>();
+    // Deletions of notifications that may be on the watch, held back until it has (re-)subscribed,
+    // with the deleted notification, or null if it is not known, e.g. because it was sent on a
+    // previous connection by another instance. The deleted notifications stay in
+    // notificationSpecQueue until then (unless evicted by its size limit), so that a new version of
+    // a deleted notification is still sent as a modification of the one on the watch.
+    private final Map<Integer, NotificationSpec> heldDeletions = new LinkedHashMap<>();
+    // Held back incoming calls whose latest version was also sent right away while awaiting the
+    // subscription, because the watch was still subscribed from the previous connection (see
+    // onSetCallState()). If the watch has kept its subscription they are already shown and are not
+    // sent again on release.
+    private final Set<Integer> sentWhileAwaiting = new HashSet<>();
+    // Notifications that were sent as new notifications (not as modifications of one already on
+    // the watch) while the watch's subscription was possibly not active (see sentWhileAwaiting). If
+    // the watch has reset its subscription, it does not know them: on release they are sent as new
+    // notifications again, even if they were updated in the meantime, and if they are dropped
+    // instead they are removed from notificationSpecQueue.
+    private final Set<Integer> possiblyNotShown = new HashSet<>();
+    // Whether held back notifications were sent by the fallback timeout, relying on the watch
+    // having kept its subscription from the previous connection, and the watch has not reported
+    // its subscription on this connection yet. If it resets its subscription after all, what was
+    // sent in the meantime was not shown and is sent again once the watch has re-subscribed and
+    // its quiet phase is over.
+    private boolean awaitingConfirmation = false;
+    private final Map<Integer, NotificationSpec> unconfirmedNotifications = new LinkedHashMap<>();
+    // Unconfirmed notifications that were sent as new notifications (see possiblyNotShown).
+    private final Set<Integer> unconfirmedAdditions = new HashSet<>();
+    // Deletions of notifications the watch had before, released by the fallback or sent while
+    // awaiting confirmation, with the deleted notification (null if not known, see heldDeletions).
+    // Held back again if the watch resets its subscription or the connection is lost before the
+    // watch has confirmed its subscription.
+    private final Map<Integer, NotificationSpec> unconfirmedDeletions = new LinkedHashMap<>();
     // Keep track of Notification ID -> action handle, as BangleJSDeviceSupport.
     // TODO: This needs to be simplified.
     private final LimitedQueue<Integer, Long> mNotificationReplyAction = new LimitedQueue<>(32);
@@ -71,11 +130,18 @@ public class NotificationsHandler implements MessageHandler {
         return found;
     }
 
-    public NotificationUpdateMessage onSetCallState(CallSpec callSpec) {
-        if (!enabled)
-            return null;
+    public synchronized NotificationUpdateMessage onSetCallState(CallSpec callSpec) {
+        // An incoming call while (re)connecting is held back like any other notification and shown
+        // once the watch has re-subscribed and its quiet phase is over, so that it rings. Ending the
+        // call drops it again if still held.
+        // If the watch is still subscribed from the previous connection, the call is also sent right
+        // away instead of only after the fallback timeout: a watch that keeps its subscription shows
+        // it immediately, a watch that resets its subscription gets it again when re-subscribing.
+        // Not once the watch has re-subscribed on this connection: it would not ring for it.
         final int id = StringUtils.firstNonBlank(callSpec.getNumber(), "Gadgetbridge Call").hashCode();
         if (callSpec.getCommand() == CallSpec.CALL_INCOMING) {
+            if (!enabled && !awaitingSubscription)
+                return null;
             final String caller = StringUtils.firstNonBlank(callSpec.getName(), callSpec.getNumber(), GBApplication.getContext().getString(R.string.unknown));
             final NotificationSpec callNotificationSpec = new NotificationSpec(id);
             callNotificationSpec.setPhoneNumber(callSpec.getNumber());
@@ -88,22 +154,68 @@ public class NotificationsHandler implements MessageHandler {
             callNotificationSpec.setAttachedActions(new ArrayList<>());
             callNotificationSpec.getAttachedActions().add(0, new NotificationSpec.Action());
 
-
+            if (awaitingSubscription && watchSubscribed && !resubscribedWhileAwaiting) {
+                holdNotification(callNotificationSpec);
+                sentWhileAwaiting.add(id);
+                if (findInQueue(id) == null) {
+                    possiblyNotShown.add(id);
+                }
+                LOG.info("Watch is still subscribed, also sending incoming call {} right away", id);
+                return buildNotificationUpdate(callNotificationSpec);
+            }
             return onNotification(callNotificationSpec);
         } else {
+            if (awaitingSubscription && watchSubscribed && findInQueue(id) != null) {
+                // The watch is still subscribed and may show the call, which was sent right away
+                // (or is still from the previous connection), so its end is sent right away as well.
+                heldNotifications.remove(id);
+                heldDeletions.remove(id);
+                sentWhileAwaiting.remove(id);
+                possiblyNotShown.remove(id);
+                return buildDeleteUpdate(id, null);
+            }
             return onDeleteNotification(id);
         }
     }
 
-    public NotificationUpdateMessage onNotification(NotificationSpec notificationSpec) {
+    public synchronized NotificationUpdateMessage onNotification(NotificationSpec notificationSpec) {
+        if (awaitingSubscription) {
+            holdNotification(notificationSpec);
+            LOG.info("{}, holding back notification {}", holdBackReason(), notificationSpec.getId());
+            return null;
+        }
         if (!enabled)
             return null;
+        if (awaitingConfirmation) {
+            // If its deletion was sent before, the watch still has the earlier version in case it
+            // resets its subscription after all, as the deletion is then lost as well.
+            // A notification that is not known (deleted without it) is sent as a new notification,
+            // so it is also sent as such again, as the watch may not have it.
+            if (unconfirmedDeletions.remove(notificationSpec.getId()) == null && findInQueue(notificationSpec.getId()) == null) {
+                unconfirmedAdditions.add(notificationSpec.getId());
+            }
+            unconfirmedNotifications.remove(notificationSpec.getId()); // keep the latest version, in arrival order
+            unconfirmedNotifications.put(notificationSpec.getId(), notificationSpec);
+        }
+        return buildNotificationUpdate(notificationSpec);
+    }
+
+    private void holdNotification(final NotificationSpec notificationSpec) {
+        heldDeletions.remove(notificationSpec.getId());
+        // this version was not sent yet, so it has to be sent on release in any case
+        sentWhileAwaiting.remove(notificationSpec.getId());
+        heldNotifications.remove(notificationSpec.getId()); // keep the latest version, in arrival order
+        heldNotifications.put(notificationSpec.getId(), notificationSpec);
+    }
+
+    private NotificationUpdateMessage buildNotificationUpdate(final NotificationSpec notificationSpec) {
+        // a deletion held back from an earlier connection must not remove the new notification
+        heldDeletions.remove(notificationSpec.getId());
         final boolean isUpdate = addNotificationToQueue(notificationSpec);
 
         NotificationUpdateMessage.NotificationUpdateType notificationUpdateType = isUpdate ? NotificationUpdateMessage.NotificationUpdateType.MODIFY : NotificationUpdateMessage.NotificationUpdateType.ADD;
 
-        if (notificationSpecQueue.size() > 64)
-            notificationSpecQueue.poll(); //remove the oldest notification TODO: should send a delete notification message to watch!
+        limitQueueSize();
 
         final boolean hasActions = (null != notificationSpec.getAttachedActions() && !notificationSpec.getAttachedActions().isEmpty());
         if (hasActions) {
@@ -128,27 +240,91 @@ public class NotificationsHandler implements MessageHandler {
         return count;
     }
 
-    private NotificationSpec getNotificationSpecFromQueue(int id) {
-        for (NotificationSpec e : notificationSpecQueue) {
-            if (e.getId() == id) {
-                return e;
-            }
-        }
-        LOG.warn("Failed to find notificationSpec in queue for {}", id);
-        return null;
+    private void limitQueueSize() {
+        if (notificationSpecQueue.size() > MAX_QUEUED_NOTIFICATIONS)
+            notificationSpecQueue.poll(); //remove the oldest notification TODO: should send a delete notification message to watch!
     }
 
-    public String getNotificationAttachmentPath(int notificationId) {
+    private NotificationSpec getNotificationSpecFromQueue(int id) {
+        final NotificationSpec notificationSpec = findInQueue(id);
+        if (notificationSpec == null) {
+            LOG.warn("Failed to find notificationSpec in queue for {}", id);
+        }
+        return notificationSpec;
+    }
+
+    public synchronized String getNotificationAttachmentPath(int notificationId) {
         NotificationSpec notificationSpec = getNotificationSpecFromQueue(notificationId);
         if (null != notificationSpec)
             return notificationSpec.getPicturePath();
         return null;
     }
 
-    public NotificationUpdateMessage onDeleteNotification(int id) {
-        if (!enabled)
+    public synchronized NotificationUpdateMessage onDeleteNotification(int id) {
+        if (awaitingSubscription) {
+            final boolean wasHeld = heldNotifications.remove(id) != null;
+            sentWhileAwaiting.remove(id);
+            if (wasHeld) {
+                LOG.info("Dropping held back notification {}, it was removed in the meantime", id);
+            }
+            // An earlier version was sent to the watch, it has to be removed there. If this
+            // instance does not know the notification, it may still be on the watch from a previous
+            // connection, e.g. when it was removed while the connection was being established.
+            final NotificationSpec queued = findInQueue(id);
+            if (queued != null || !wasHeld) {
+                holdDeletion(id, queued);
+                LOG.info("{}, holding back deletion of {}", holdBackReason(), id);
+            }
             return null;
+        }
+        if (!enabled) {
+            // The watch is not subscribed (anymore), but may still show the notification, e.g.
+            // when it did not re-subscribe in time after reconnecting. Removed once it subscribes.
+            // Not for unknown notifications: nothing is sent while not subscribed, so these would
+            // be all the notifications removed on the phone in the meantime.
+            final NotificationSpec queued = findInQueue(id);
+            if (queued != null) {
+                holdDeletion(id, queued);
+                LOG.info("Watch is not subscribed to notifications, holding back deletion of {}", id);
+            }
+            return null;
+        }
+        // sent now, so a deletion still held back from a connection without subscription is obsolete
+        heldDeletions.remove(id);
+        unconfirmedNotifications.remove(id);
+        if (awaitingConfirmation) {
+            // a notification that was only added while awaiting confirmation is not on a watch
+            // that resets its subscription after all, so its deletion need not be sent again
+            if (!unconfirmedAdditions.remove(id)) {
+                // A repeated deletion (e.g. of a call) must not forget the notification it deleted
+                final NotificationSpec queued = findInQueue(id);
+                if (queued != null || !unconfirmedDeletions.containsKey(id)) {
+                    unconfirmedDeletions.put(id, queued);
+                }
+            }
+        }
+        return buildDeleteUpdate(id, null);
+    }
 
+    /**
+     * @param deleted the deleted notification, or null if it is not known
+     */
+    private void holdDeletion(final int id, @Nullable final NotificationSpec deleted) {
+        heldDeletions.remove(id); // keep arrival order
+        heldDeletions.put(id, deleted);
+        // bounded like notificationSpecQueue, as deletions may be kept across several connections
+        if (heldDeletions.size() > MAX_QUEUED_NOTIFICATIONS) {
+            final Iterator<Integer> oldest = heldDeletions.keySet().iterator();
+            LOG.warn("Too many held back deletions, dropping the deletion of {}", oldest.next());
+            oldest.remove();
+        }
+    }
+
+    /**
+     * @param deleted the deleted notification if it may no longer be in the queue, e.g. for a
+     *                deletion that was held back, or null
+     */
+    private NotificationUpdateMessage buildDeleteUpdate(final int id, @Nullable final NotificationSpec deleted) {
         Iterator<NotificationSpec> iterator = notificationSpecQueue.iterator();
         while (iterator.hasNext()) {
             NotificationSpec e = iterator.next();
@@ -158,13 +334,19 @@ public class NotificationsHandler implements MessageHandler {
             }
         }
 
-        LOG.warn("Failed to find notification in queue for id={}", id);
+        if (deleted != null) {
+            return new NotificationUpdateMessage(NotificationUpdateMessage.NotificationUpdateType.REMOVE, deleted.getType(), getNotificationsCount(deleted.getType()), id, false, false);
+        }
+
+        // e.g. sent on a previous connection by another instance: the watch removes it without
+        // knowing its type as well
+        LOG.info("Notification {} is not known, removing it without its type", id);
 
         return new NotificationUpdateMessage(NotificationUpdateMessage.NotificationUpdateType.REMOVE, NotificationType.UNKNOWN, 0, id, false, false);
     }
 
     @Override
-    public GFDIMessage handle(GFDIMessage message) {
+    public synchronized GFDIMessage handle(GFDIMessage message) {
         if (!enabled)
             return null;
         if (message instanceof NotificationControlMessage notificationControlMessage) {
@@ -302,8 +484,294 @@ public class NotificationsHandler implements MessageHandler {
         return upload.setCurrentlyUploading(notificationFragment);
     }
 
-    public void setEnabled(boolean enable) {
+    /**
+     * Sets whether notifications are sent, without this being a subscription by the watch. Does not
+     * release notifications held back while (re)connecting.
+     */
+    public synchronized void setEnabled(boolean enable) {
         this.enabled = enable;
+    }
+
+    /**
+     * Updates the subscription state as reported by the watch.
+     * <p>
+     * If the watch (re-)subscribes while notifications are held back after a (re)connection, they
+     * are held back for its quiet phase longer ({@link #isInQuietPhase()}): right after it has
+     * subscribed, the watch shows notifications without alerting. They are released by
+     * {@link #onSubscriptionTimeout()} once the quiet phase is over.
+     *
+     * @return the held back deletions to send now, if this enables the subscription while they are
+     * still held back from an earlier connection without subscription
+     */
+    public synchronized List<NotificationUpdateMessage> onWatchSubscriptionChanged(boolean enable) {
+        this.enabled = enable;
+        this.watchSubscribed = enable;
+        if (!enable) {
+            if (awaitingConfirmation) {
+                holdUnconfirmedNotificationsAgain();
+            }
+            if (awaitingSubscription) {
+                subscriptionResetWhileAwaiting = true;
+                resubscribedWhileAwaiting = false;
+            }
+            return Collections.emptyList();
+        }
+        if (awaitingConfirmation) {
+            // the watch has kept its subscription, so what the fallback sent is shown
+            stopAwaitingConfirmation();
+        }
+        if (awaitingSubscription) {
+            resubscribedWhileAwaiting = true;
+            return Collections.emptyList();
+        }
+        if (heldDeletions.isEmpty()) {
+            return Collections.emptyList();
+        }
+        // only deletions are held back, which do not alert anyway
+        return releaseHeldUpdates(false);
+    }
+
+    /**
+     * The watch resets its subscription although the fallback has already sent the held back
+     * notifications, relying on the watch having kept its subscription. They were not shown, so
+     * they are held back again and sent again once the watch has re-subscribed and its quiet phase
+     * is over. The caller marks
+     * the subscription as being reset, so that they are all sent again on release.
+     */
+    private void holdUnconfirmedNotificationsAgain() {
+        LOG.info("Watch resets its notification subscription after all, holding back the {} notifications and {} deletions sent in the meantime again",
+                unconfirmedNotifications.size(), unconfirmedDeletions.size());
+        for (final NotificationSpec notificationSpec : unconfirmedNotifications.values()) {
+            heldNotifications.put(notificationSpec.getId(), notificationSpec);
+            if (unconfirmedAdditions.contains(notificationSpec.getId())) {
+                possiblyNotShown.add(notificationSpec.getId());
+            }
+        }
+        // the deletions were lost as well, so the watch still shows the deleted notifications
+        holdUnconfirmedDeletionsAgain(true);
+        stopAwaitingConfirmation();
+        awaitingSubscription = true;
+    }
+
+    /**
+     * Holds back the deletions sent while awaiting confirmation again, as they may not have reached
+     * the watch. Sending them again later is harmless.
+     *
+     * @param restoreInQueue whether the deleted notifications are put back into the queue, because
+     *                       the deletions are known to be lost and the watch still shows them
+     */
+    private void holdUnconfirmedDeletionsAgain(final boolean restoreInQueue) {
+        for (final Map.Entry<Integer, NotificationSpec> deletion : unconfirmedDeletions.entrySet()) {
+            final NotificationSpec deleted = deletion.getValue();
+            if (restoreInQueue && deleted != null && findInQueue(deletion.getKey()) == null) {
+                notificationSpecQueue.offer(deleted);
+                limitQueueSize();
+            }
+            holdDeletion(deletion.getKey(), deleted);
+        }
+    }
+
+    private void stopAwaitingConfirmation() {
+        awaitingConfirmation = false;
+        unconfirmedNotifications.clear();
+        unconfirmedAdditions.clear();
+        unconfirmedDeletions.clear();
+    }
+
+    /**
+     * @return whether notifications are held back until the watch has re-subscribed, and the watch
+     * has already disabled its subscription in the meantime, i.e. it is resetting the subscription
+     * and will most likely enable it again
+     */
+    public synchronized boolean isSubscriptionBeingReset() {
+        return awaitingSubscription && subscriptionResetWhileAwaiting && !resubscribedWhileAwaiting;
+    }
+
+    /**
+     * @return whether notifications are held back until the watch has (re-)subscribed, or until
+     * its quiet phase after it has (re-)subscribed is over
+     */
+    public synchronized boolean isAwaitingSubscription() {
+        return awaitingSubscription;
+    }
+
+    private String holdBackReason() {
+        return resubscribedWhileAwaiting
+                ? "Watch is in its quiet phase after subscribing to notifications"
+                : "Watch has not re-subscribed to notifications yet";
+    }
+
+    /**
+     * @return whether the watch has (re-)subscribed while notifications were held back, and they
+     * are still held back for its quiet phase, in which it would show them without alerting
+     */
+    public synchronized boolean isInQuietPhase() {
+        return awaitingSubscription && resubscribedWhileAwaiting;
+    }
+
+    /**
+     * @return whether the fallback has sent the held back notifications without the watch having
+     * reported its subscription on this connection, so they are sent again if the watch resets its
+     * subscription after all
+     */
+    public synchronized boolean isAwaitingConfirmation() {
+        return awaitingConfirmation;
+    }
+
+    /**
+     * @return the notification sent to the watch with this id, or null if there is none
+     */
+    @Nullable
+    private NotificationSpec findInQueue(final int id) {
+        for (final NotificationSpec notificationSpec : notificationSpecQueue) {
+            if (notificationSpec.getId() == id) {
+                return notificationSpec;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Holds back notifications until the watch has (re-)subscribed and its quiet phase after
+     * subscribing is over. To be called when a connection to the watch is being established.
+     * <p>
+     * Notifications still held back at this point are dropped: they are only passed to initialized
+     * devices, so they belong to the previous connection and may be long outdated. This also covers
+     * disconnections that never reached {@link #onDisconnected()}. Held back deletions are kept,
+     * as are deletions that were sent while awaiting confirmation of the subscription.
+     */
+    public synchronized void startAwaitingSubscription() {
+        dropHeldNotifications("New connection");
+        holdUnconfirmedDeletionsAgain(false);
+        stopAwaitingConfirmation();
+        awaitingSubscription = true;
+        subscriptionResetWhileAwaiting = false;
+        resubscribedWhileAwaiting = false;
+    }
+
+    private void dropHeldNotifications(final String reason) {
+        if (!heldNotifications.isEmpty()) {
+            LOG.info("{}, dropping {} held back notifications", reason, heldNotifications.size());
+            heldNotifications.clear();
+        }
+        if (subscriptionResetWhileAwaiting && !possiblyNotShown.isEmpty()) {
+            // the watch has reset its subscription, so it does not know the notifications that
+            // were sent as new notifications in the meantime
+            notificationSpecQueue.removeIf(e -> possiblyNotShown.contains(e.getId()));
+            heldDeletions.keySet().removeAll(possiblyNotShown);
+        }
+        sentWhileAwaiting.clear();
+        possiblyNotShown.clear();
+    }
+
+    /**
+     * To be called when the connection to the watch is lost. Held back notifications are dropped:
+     * by the time the watch re-subscribes they may be long outdated (e.g. a call that has ended in
+     * the meantime), and removals on the phone while disconnected never reach this handler. Held
+     * back deletions are kept, as are deletions that were sent while awaiting confirmation of the
+     * subscription: sending them later is harmless and still removes notifications that are
+     * already on the watch.
+     */
+    public synchronized void onDisconnected() {
+        dropHeldNotifications("Connection lost");
+        holdUnconfirmedDeletionsAgain(false);
+        stopAwaitingConfirmation();
+        resubscribedWhileAwaiting = false;
+    }
+
+    /**
+     * To be called when the quiet phase after the watch has (re-)subscribed is over
+     * ({@link #isInQuietPhase()}): the held back notifications are sent, now alerting as usual.
+     * <p>
+     * Otherwise, a fallback for watches that do not renew their subscription after reconnecting. To
+     * be called when the watch has not (re-)subscribed in time, and again when it has not reset its
+     * subscription in time after the held back notifications were sent ({@link #isAwaitingConfirmation()}).
+     * <p>
+     * If the watch was subscribed on the previous connection and has not reported anything since,
+     * it most likely kept its subscription: the held back notifications are sent, but remembered
+     * in case the watch resets its subscription after all, e.g. because it was busy syncing.
+     * Otherwise held back notifications are dropped, but held back deletions are kept until the
+     * watch subscribes again, as the notifications they remove may still be on the watch.
+     *
+     * @return the held back notification updates to send now
+     */
+    public synchronized List<NotificationUpdateMessage> onSubscriptionTimeout() {
+        if (awaitingConfirmation) {
+            LOG.debug("Watch did not reset its notification subscription, it has kept it");
+            stopAwaitingConfirmation();
+            return Collections.emptyList();
+        }
+        if (!awaitingSubscription) {
+            return Collections.emptyList();
+        }
+        awaitingSubscription = false;
+        if (resubscribedWhileAwaiting) {
+            resubscribedWhileAwaiting = false;
+            // Notifications sent right away were only not shown if the watch has reset its
+            // subscription in the meantime. Otherwise it has kept its subscription and already
+            // shows them.
+            return releaseHeldUpdates(subscriptionResetWhileAwaiting);
+        }
+        // the preference may have enabled notifications, but only the watch's own subscription
+        // shows that it will display them (watchSubscribed implies enabled)
+        if (!watchSubscribed) {
+            dropHeldNotifications("Watch did not subscribe to notifications");
+            subscriptionResetWhileAwaiting = false;
+            return Collections.emptyList();
+        }
+        LOG.info("Watch did not re-subscribe to notifications in time, sending {} held back notifications and {} deletions anyway",
+                heldNotifications.size(), heldDeletions.size());
+        // Includes notifications sent right away, which are sent again if the watch resets its
+        // subscription after all. Determined before the release, which adds them to the queue.
+        for (final NotificationSpec notificationSpec : heldNotifications.values()) {
+            final int id = notificationSpec.getId();
+            if (possiblyNotShown.contains(id) || findInQueue(id) == null) {
+                unconfirmedAdditions.add(id);
+            }
+        }
+        unconfirmedNotifications.putAll(heldNotifications);
+        unconfirmedDeletions.putAll(heldDeletions);
+        // if the watch has kept its subscription, notifications sent right away are already shown
+        final List<NotificationUpdateMessage> updates = releaseHeldUpdates(false);
+        awaitingConfirmation = true;
+        return updates;
+    }
+
+    /**
+     * @param subscriptionWasReset whether the watch has reset its subscription while it was
+     *                             awaited, so it has not shown anything sent in the meantime. If
+     *                             so, notifications sent right away are sent again: as new
+     *                             notifications if they were sent as such ({@link #possiblyNotShown}),
+     *                             otherwise as modifications. If not, they are skipped.
+     */
+    private List<NotificationUpdateMessage> releaseHeldUpdates(final boolean subscriptionWasReset) {
+        // Only called once notifications are enabled and no longer held back, and not while awaiting
+        // confirmation, so the updates are built directly instead of via onDeleteNotification() and
+        // onNotification(), which would also modify heldDeletions while it is iterated.
+        final List<NotificationUpdateMessage> updates = new ArrayList<>();
+        for (final Map.Entry<Integer, NotificationSpec> deletion : heldDeletions.entrySet()) {
+            updates.add(buildDeleteUpdate(deletion.getKey(), deletion.getValue()));
+        }
+        for (final NotificationSpec notificationSpec : heldNotifications.values()) {
+            final int id = notificationSpec.getId();
+            if (!subscriptionWasReset && sentWhileAwaiting.contains(id)) {
+                continue;
+            }
+            if (subscriptionWasReset && possiblyNotShown.contains(id)) {
+                // not shown by the watch, so send it as a new notification rather than a modification
+                notificationSpecQueue.removeIf(e -> e.getId() == id);
+            }
+            updates.add(buildNotificationUpdate(notificationSpec));
+        }
+        if (!updates.isEmpty()) {
+            LOG.info("Releasing {} held back notification updates", updates.size());
+        }
+        heldDeletions.clear();
+        heldNotifications.clear();
+        sentWhileAwaiting.clear();
+        possiblyNotShown.clear();
+        subscriptionResetWhileAwaiting = false;
+        return updates;
     }
 
     public enum NotificationCommand { //was AncsCommand

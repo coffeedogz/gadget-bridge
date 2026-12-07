@@ -22,6 +22,7 @@ import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothGatt;
 import android.bluetooth.BluetoothGattCharacteristic;
 import android.bluetooth.BluetoothGattService;
+import android.bluetooth.BluetoothProfile;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -31,6 +32,8 @@ import android.graphics.BitmapFactory;
 import android.location.Location;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
@@ -163,6 +166,7 @@ import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.messages.Devi
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.messages.DownloadRequestMessage;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.messages.GFDIMessage;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.messages.MusicControlEntityUpdateMessage;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.messages.NotificationUpdateMessage;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.messages.SetDeviceSettingsMessage;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.messages.SetFileFlagsMessage;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.messages.SupportedFileTypesMessage;
@@ -197,6 +201,47 @@ import static nodomain.freeyourgadget.gadgetbridge.proto.garmin.GdiFileAccess.Tr
 
 public class GarminSupport extends AbstractBTLESingleDeviceSupport implements ICommunicator.Callback {
     private static final Logger LOG = LoggerFactory.getLogger(GarminSupport.class);
+    /**
+     * How long after initialization to keep holding back notifications while waiting for the watch
+     * to (re-)subscribe to them. Then they are sent if the watch was subscribed on the previous
+     * connection, and dropped otherwise. A Venu 4 re-subscribes within a second, this is only a
+     * fallback for watches that keep their subscription across reconnects.
+     */
+    private static final long NOTIFICATION_SUBSCRIPTION_TIMEOUT_MS = TimeUnit.SECONDS.toMillis(5);
+    /**
+     * How long to keep holding back notifications once the watch has disabled its subscription
+     * while it was awaited. The watch is then resetting its subscription and will most likely
+     * enable it again, possibly only after the regular timeout, e.g. when it is busy syncing.
+     * Also how long after the regular timeout has released held back notifications the watch may
+     * still reset its subscription, in which case they are sent again once it has re-subscribed.
+     */
+    private static final long NOTIFICATION_RESUBSCRIPTION_TIMEOUT_MS = TimeUnit.SECONDS.toMillis(30);
+    /**
+     * How long to keep holding back notifications after the watch has (re-)subscribed to them on a
+     * new connection. During a quiet phase right after subscribing, the watch shows notifications
+     * without alerting, so held back calls would not ring. A Venu 4 alerted for notifications sent
+     * 3 s after it had subscribed, but not for those sent after 2 s.
+     */
+    @VisibleForTesting
+    static final long NOTIFICATION_QUIET_PHASE_MS = TimeUnit.SECONDS.toMillis(4);
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private final Runnable notificationSubscriptionTimeout = this::onNotificationSubscriptionTimeout;
+    /**
+     * Notification updates are built and sent under this lock, so that updates for the same
+     * notification reach the watch in the order in which they were built, even if they come from
+     * different threads (e.g. held back deletions released on the Bluetooth thread when the watch
+     * subscribes, while a notification or removal comes in on the main thread).
+     */
+    private final Object notificationUpdateLock = new Object();
+    /**
+     * Whether the BLE connection is initialized, so that the fallback timeout may send held back
+     * notifications. Except in {@link #dispose()}, it is only changed under
+     * {@link #notificationUpdateLock} together with the state of the {@link NotificationsHandler},
+     * so that a timeout that is already running cannot release them while a disconnection is being
+     * handled. Per instance, unlike the state of the shared {@link GBDevice}, so that a timeout of a
+     * disposed instance never sends anything.
+     */
+    private volatile boolean notificationConnectionInitialized = false;
     final ProtocolBufferHandler protocolBufferHandler;
     private final NotificationsHandler notificationsHandler;
     private final FileTransferHandler fileTransferHandler;
@@ -289,6 +334,9 @@ public class GarminSupport extends AbstractBTLESingleDeviceSupport implements IC
     public void dispose() {
         synchronized (ConnectionMonitor) {
             LOG.info("Garmin dispose()");
+            // not under notificationUpdateLock, the communicator is disposed below anyway
+            notificationConnectionInitialized = false;
+            mainHandler.removeCallbacks(notificationSubscriptionTimeout);
             resetFileSyncState();
             if (sleepAsAndroidSender != null) {
                 sleepAsAndroidSender.stopTracking();
@@ -364,6 +412,8 @@ public class GarminSupport extends AbstractBTLESingleDeviceSupport implements IC
         builder.setDeviceState(GBDevice.State.INITIALIZING);
 
         resetFileSyncState();
+
+        startAwaitingNotificationSubscription();
 
         if (getDevicePrefs().getBoolean(GarminPreferences.PREF_GARMIN_RFCOMM_FILE_TRANSFER, false) && rfcommListener == null) {
             rfcommListener = new GarminRfcommListener(this, null);
@@ -444,6 +494,15 @@ public class GarminSupport extends AbstractBTLESingleDeviceSupport implements IC
     @Override
     public void onConnectionStateChange(final BluetoothGatt gatt, final int status, final int newState) {
         super.onConnectionStateChange(gatt, status, newState);
+        if (newState == BluetoothProfile.STATE_DISCONNECTED) {
+            // Held back notifications are dropped, held back deletions are kept. The next
+            // initialization starts holding back notifications again until the watch re-subscribes.
+            synchronized (notificationUpdateLock) {
+                notificationConnectionInitialized = false;
+                mainHandler.removeCallbacks(notificationSubscriptionTimeout);
+                notificationsHandler.onDisconnected();
+            }
+        }
         if (communicator != null) {
             communicator.onConnectionStateChange(gatt, status, newState);
         }
@@ -453,7 +512,8 @@ public class GarminSupport extends AbstractBTLESingleDeviceSupport implements IC
      * Messages from the RFCOMM link are handled on the listener thread, which routes all replies
      * back over RFCOMM.
      */
-    private boolean isRfcommThread() {
+    @VisibleForTesting
+    boolean isRfcommThread() {
         return rfcommListener != null && Thread.currentThread() == rfcommListener;
     }
 
@@ -548,7 +608,9 @@ public class GarminSupport extends AbstractBTLESingleDeviceSupport implements IC
 
     @Override
     public void onSetCallState(CallSpec callSpec) {
-        sendOutgoingMessage("send call", notificationsHandler.onSetCallState(callSpec));
+        synchronized (notificationUpdateLock) {
+            sendOutgoingMessage("send call", notificationsHandler.onSetCallState(callSpec));
+        }
     }
 
     @Override
@@ -586,23 +648,26 @@ public class GarminSupport extends AbstractBTLESingleDeviceSupport implements IC
             );
         } else if (deviceEvent instanceof NotificationSubscriptionDeviceEvent) {
             final boolean enable = ((NotificationSubscriptionDeviceEvent) deviceEvent).enable;
-            notificationsHandler.setEnabled(enable);
-
-            final NotificationSubscriptionStatusMessage.NotificationStatus finalStatus;
-            if (getDevicePrefs().getBoolean(PREF_SEND_APP_NOTIFICATIONS, true)) {
-                finalStatus = NotificationSubscriptionStatusMessage.NotificationStatus.ENABLED;
+            if (isRfcommThread()) {
+                // Notifications are sent over BLE. The RFCOMM link is only an additional link for
+                // file transfer next to the BLE link, which runs the full handshake including the
+                // watch's own subscription on BLE. So a subscription on the RFCOMM link
+                // must not change the notification state or release held back notifications,
+                // which would then be sent over RFCOMM and could be overtaken by later updates over
+                // BLE. Only answer it.
+                LOG.info("Notification subscription enable={} on the RFCOMM link, not changing the BLE notification state", enable);
+                sendNotificationSubscriptionStatus(enable);
             } else {
-                finalStatus = NotificationSubscriptionStatusMessage.NotificationStatus.DISABLED;
+                synchronized (notificationUpdateLock) {
+                    final List<NotificationUpdateMessage> heldUpdates = notificationsHandler.onWatchSubscriptionChanged(enable);
+                    // Releases the held back notifications after the watch's quiet phase once it has
+                    // subscribed, or waits longer when it is resetting its subscription, instead of
+                    // dropping them after the regular timeout.
+                    scheduleNotificationSubscriptionTimeout();
+                    sendNotificationSubscriptionStatus(enable);
+                    sendHeldNotificationUpdates(heldUpdates);
+                }
             }
-
-            LOG.info("NOTIFICATIONS ARE NOW enabled={}, status={}", enable, finalStatus);
-
-            sendOutgoingMessage("toggle notification subscription", new NotificationSubscriptionStatusMessage(
-                    GFDIMessage.Status.ACK,
-                    finalStatus,
-                    enable,
-                    0
-            ));
         } else if (deviceEvent instanceof MaxPacketSizeDeviceEvent maxPacketSizeDeviceEvent) {
             LOG.debug("Got new max packet size of {}", maxPacketSizeDeviceEvent.getMaxPacketSize());
             maxPacketSize = maxPacketSizeDeviceEvent.getMaxPacketSize();
@@ -745,12 +810,118 @@ public class GarminSupport extends AbstractBTLESingleDeviceSupport implements IC
 
     @Override
     public void onNotification(final NotificationSpec notificationSpec) {
-        sendOutgoingMessage("send notification " + notificationSpec.getId(), notificationsHandler.onNotification(notificationSpec));
+        synchronized (notificationUpdateLock) {
+            sendOutgoingMessage("send notification " + notificationSpec.getId(), notificationsHandler.onNotification(notificationSpec));
+        }
     }
 
     @Override
     public void onDeleteNotification(int id) {
-        sendOutgoingMessage("delete notification " + id, notificationsHandler.onDeleteNotification(id));
+        synchronized (notificationUpdateLock) {
+            sendOutgoingMessage("delete notification " + id, notificationsHandler.onDeleteNotification(id));
+        }
+    }
+
+    @VisibleForTesting
+    NotificationsHandler getNotificationsHandler() {
+        return notificationsHandler;
+    }
+
+    /**
+     * (Re)starts the fallback timeout for the watch to (re-)subscribe to notifications, or stops it
+     * if nothing is awaited anymore. If the watch has already disabled its subscription while it
+     * was awaited, it is resetting its subscription and will most likely enable it again, so it
+     * gets more time. Once the fallback has sent the held back notifications, the watch gets the
+     * same time to still reset its subscription. If it does, they are sent again once it has
+     * re-subscribed, otherwise they are forgotten when this time is up.
+     * <p>
+     * Once the watch has (re-)subscribed, the same timer ends its quiet phase instead, after which
+     * the held back notifications are sent.
+     * <p>
+     * Must be called under {@link #notificationUpdateLock}.
+     */
+    private void scheduleNotificationSubscriptionTimeout() {
+        mainHandler.removeCallbacks(notificationSubscriptionTimeout);
+        if (!notificationConnectionInitialized) {
+            // started once initialization has completed
+            return;
+        }
+        final long timeoutMs;
+        if (notificationsHandler.isInQuietPhase()) {
+            timeoutMs = NOTIFICATION_QUIET_PHASE_MS;
+        } else if (notificationsHandler.isSubscriptionBeingReset() || notificationsHandler.isAwaitingConfirmation()) {
+            timeoutMs = NOTIFICATION_RESUBSCRIPTION_TIMEOUT_MS;
+        } else if (notificationsHandler.isAwaitingSubscription()) {
+            timeoutMs = NOTIFICATION_SUBSCRIPTION_TIMEOUT_MS;
+        } else {
+            return;
+        }
+        mainHandler.postDelayed(notificationSubscriptionTimeout, timeoutMs);
+    }
+
+    /**
+     * To be called when a BLE connection is being initialized. The watch usually (re-)subscribes to
+     * notifications only after initialization has completed, and anything sent before it has
+     * re-subscribed is not shown, e.g. notifications cached while the watch was out of range. A
+     * subscription that arrives earlier is handled as well. The fallback timeout is only started
+     * once initialization has completed.
+     */
+    @VisibleForTesting
+    void startAwaitingNotificationSubscription() {
+        synchronized (notificationUpdateLock) {
+            notificationConnectionInitialized = false;
+            mainHandler.removeCallbacks(notificationSubscriptionTimeout);
+            notificationsHandler.startAwaitingSubscription();
+        }
+    }
+
+    /**
+     * To be called when the BLE connection has been initialized. Starts the fallback timeout for the
+     * watch to (re-)subscribe to notifications, or, if it has already subscribed, the timer for the
+     * end of its quiet phase.
+     */
+    @VisibleForTesting
+    void onNotificationConnectionInitialized() {
+        synchronized (notificationUpdateLock) {
+            notificationConnectionInitialized = true;
+            scheduleNotificationSubscriptionTimeout();
+        }
+    }
+
+    private void onNotificationSubscriptionTimeout() {
+        synchronized (notificationUpdateLock) {
+            if (!notificationConnectionInitialized) {
+                // connection lost in the meantime, keep holding back until the next initialization
+                LOG.debug("Not releasing held back notifications, connection is not initialized");
+                return;
+            }
+            sendHeldNotificationUpdates(notificationsHandler.onSubscriptionTimeout());
+            scheduleNotificationSubscriptionTimeout();
+        }
+    }
+
+    private void sendNotificationSubscriptionStatus(final boolean enable) {
+        final NotificationSubscriptionStatusMessage.NotificationStatus finalStatus;
+        if (getDevicePrefs().getBoolean(PREF_SEND_APP_NOTIFICATIONS, true)) {
+            finalStatus = NotificationSubscriptionStatusMessage.NotificationStatus.ENABLED;
+        } else {
+            finalStatus = NotificationSubscriptionStatusMessage.NotificationStatus.DISABLED;
+        }
+
+        LOG.info("Sending notification subscription status: requested={}, status={}", enable, finalStatus);
+
+        sendOutgoingMessage("toggle notification subscription", new NotificationSubscriptionStatusMessage(
+                GFDIMessage.Status.ACK,
+                finalStatus,
+                enable,
+                0
+        ));
+    }
+
+    private void sendHeldNotificationUpdates(final List<NotificationUpdateMessage> updates) {
+        for (final NotificationUpdateMessage update : updates) {
+            sendOutgoingMessage("send held back notification update", update);
+        }
     }
 
     @Override
@@ -1128,6 +1299,8 @@ public class GarminSupport extends AbstractBTLESingleDeviceSupport implements IC
 
         getDevice().setUpdateState(GBDevice.State.INITIALIZED, getContext());
 
+        onNotificationConnectionInitialized();
+
 
         if (mFirstConnect) {
             // sendOutgoingMessage("set pair start", new SystemEventMessage(SystemEventMessage.GarminSystemEventType.PAIR_START, 0));
@@ -1165,9 +1338,12 @@ public class GarminSupport extends AbstractBTLESingleDeviceSupport implements IC
 
         switch (config) {
             case PREF_SEND_APP_NOTIFICATIONS:
-                NotificationSubscriptionDeviceEvent notificationSubscriptionDeviceEvent = new NotificationSubscriptionDeviceEvent();
-                notificationSubscriptionDeviceEvent.enable = true; // actual status is fetched from preferences
-                evaluateGBDeviceEvent(notificationSubscriptionDeviceEvent);
+                // Not a subscription by the watch, so this must not release notifications that are
+                // held back until the watch has re-subscribed after (re)connecting.
+                synchronized (notificationUpdateLock) {
+                    notificationsHandler.setEnabled(true);
+                    sendNotificationSubscriptionStatus(true); // actual status is fetched from preferences
+                }
                 return;
             case PREF_HYDRATION_UNIT:
                 sendHydrationSettings();

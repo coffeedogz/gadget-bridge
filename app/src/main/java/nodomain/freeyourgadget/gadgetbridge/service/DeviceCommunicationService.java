@@ -34,6 +34,7 @@ import static nodomain.freeyourgadget.gadgetbridge.model.DeviceService.ACTION_SL
 import static nodomain.freeyourgadget.gadgetbridge.model.DeviceService.EXTRA_SLEEP_AS_ANDROID_ACTION;
 import static nodomain.freeyourgadget.gadgetbridge.model.DeviceService.EXTRA_CONNECT_FIRST_TIME;
 import static nodomain.freeyourgadget.gadgetbridge.model.DeviceService.EXTRA_NOTIFICATION_ID;
+import static nodomain.freeyourgadget.gadgetbridge.model.DeviceService.EXTRA_NOTIFICATION_SPEC;
 
 import android.Manifest;
 import android.app.ActivityManager;
@@ -57,6 +58,7 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
+import androidx.annotation.VisibleForTesting;
 import androidx.core.app.ServiceCompat;
 import androidx.core.content.ContextCompat;
 import androidx.localbroadcastmanager.content.LocalBroadcastManager;
@@ -69,7 +71,9 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import nodomain.freeyourgadget.gadgetbridge.BuildConfig;
@@ -82,6 +86,7 @@ import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.externalevents.BluetoothConnectReceiver;
 import nodomain.freeyourgadget.gadgetbridge.externalevents.CalendarReceiver;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
+import nodomain.freeyourgadget.gadgetbridge.model.NotificationSpec;
 import nodomain.freeyourgadget.gadgetbridge.service.btle.BLEScanService;
 import nodomain.freeyourgadget.gadgetbridge.service.receivers.AutoConnectIntervalReceiver;
 import nodomain.freeyourgadget.gadgetbridge.util.GB;
@@ -153,6 +158,7 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
     private final int NOTIFICATIONS_CACHE_MAX = 10;  // maximum amount of notifications to cache per device while disconnected
 
     private final PendingSleepAsAndroidAction pendingSleepAsAndroidAction = new PendingSleepAsAndroidAction();
+    private final PendingNotificationDeletions pendingNotificationDeletions = new PendingNotificationDeletions();
     private boolean allowBluetoothIntentApi = false;
     private boolean reconnectViaScan = GBPrefs.RECONNECT_SCAN_DEFAULT;
     private boolean previousProcessFailed = false;
@@ -281,6 +287,9 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
                             .putLong(GBPrefs.LAST_CONNECTED_TS, System.currentTimeMillis())
                             .apply();
                     sendDeviceConnectedBroadcast(device.getAddress());
+                    // Deferred deletions go first. A deletion already dropped its notification
+                    // from the cache, so none of them is about a notification still to be sent.
+                    sendPendingNotificationDeletions(device);
                     sendCachedNotifications(device);
                     sendPendingSleepAsAndroidAction(device);
                     new CatimaManager(DeviceCommunicationService.this).autoSync(device);
@@ -744,8 +753,16 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
                 connectToDevice(targetDevice, firstTime);
                 break;
             default:
+                if (ACTION_DELETE_NOTIFICATION.equals(action)) {
+                    // Whatever the state of the device, a deleted notification must not be sent later
+                    removeCachedNotification(cachedNotifications, intent.getIntExtra(EXTRA_NOTIFICATION_ID, -1),
+                            targetDevice != null ? targetDevice.getAddress() : null);
+                }
                 ArrayList<GBDevice> targetedDevices = new ArrayList<>();
-                if (targetDevice != null) {
+                if (targetDevice != null && ACTION_DELETE_NOTIFICATION.equals(action) && !isDeviceInitialized(targetDevice)) {
+                    // There is no support yet to delete it with, but the deletion must not get lost
+                    deferNotificationDeletion(intent, targetDevice);
+                } else if (targetDevice != null) {
                     targetedDevices.add(targetDevice);
                 } else if (ACTION_SLEEP_AS_ANDROID.equals(action)) {
                     final GBDevice saaDevice = getSleepAsAndroidDevice();
@@ -771,17 +788,7 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
                                 notifCache.remove(0);
                             }
                         } else if (action.equals(ACTION_DELETE_NOTIFICATION)) {
-                            ArrayList<Intent> notifCache = cachedNotifications.get(device.getAddress());
-                            if (notifCache != null) {
-                                int notifId = intent.getIntExtra(EXTRA_NOTIFICATION_ID, -1);
-                                ArrayList<Intent> toRemove = new ArrayList<>();
-                                for (Intent cached : notifCache) {
-                                    if (notifId == cached.getIntExtra(EXTRA_NOTIFICATION_ID, -1)) {
-                                        toRemove.add(cached);
-                                    }
-                                }
-                                notifCache.removeAll(toRemove);
-                            }
+                            deferNotificationDeletion(intent, device);
                         } else if (action.equals(ACTION_DISCONNECT) && device.getState() != GBDevice.State.NOT_CONNECTED) {
                             targetedDevices.add(device);
                         }
@@ -952,6 +959,87 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
             return device.getState().equalsOrHigherThan(GBDevice.State.NOT_CONNECTED);
         }
         return false;
+    }
+
+    /**
+     * Removes the notification with the given id from the notifications cached for the device with
+     * the given address, or from the cache of every device if the address is null, so that it is not
+     * sent once they are connected. The cached intents carry the notification in their
+     * {@link NotificationSpec}.
+     */
+    @VisibleForTesting
+    static void removeCachedNotification(final Map<String, ArrayList<Intent>> cache, final int notifId, @Nullable final String deviceAddress) {
+        for (final Map.Entry<String, ArrayList<Intent>> entry : cache.entrySet()) {
+            if (deviceAddress == null || entry.getKey().equalsIgnoreCase(deviceAddress)) {
+                final Iterator<Intent> iterator = entry.getValue().iterator();
+                while (iterator.hasNext()) {
+                    final NotificationSpec cachedSpec = iterator.next().getParcelableExtra(EXTRA_NOTIFICATION_SPEC);
+                    if (cachedSpec != null && cachedSpec.getId() == notifId) {
+                        iterator.remove();
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Defers the deletion of a notification for a device that is connecting or waiting to reconnect
+     * until it is initialized.
+     * <p>
+     * A notification the device already shows from an earlier connection stays on it, so its
+     * deletion must not get lost while there is no initialized device support to send it with. The
+     * deferred deletions are sent once the device is initialized, see
+     * {@link #sendPendingNotificationDeletions(GBDevice)}. If the connection attempt fails, they are
+     * kept for the next connection, as the device still shows the notifications then.
+     * <p>
+     * Deletions for a device that is not connected are not deferred (see
+     * {@link PendingNotificationDeletions#isDeferredIn(GBDevice.State)}); its cached notifications
+     * are cleaned up regardless (see {@link #removeCachedNotification(Map, int, String)}).
+     */
+    private void deferNotificationDeletion(final Intent intent, final GBDevice device) {
+        // The state of the parcelled device of a targeted intent may be stale, look up our own.
+        // Not through getDeviceByAddressOrNull(), which warns about every device we never connected.
+        GBDevice registeredDevice = null;
+        for (DeviceStruct struct : deviceStructs) {
+            if (struct.getDevice().getAddress().compareToIgnoreCase(device.getAddress()) == 0) {
+                registeredDevice = struct.getDevice();
+                break;
+            }
+        }
+        if (registeredDevice == null) {
+            return;
+        }
+
+        if (PendingNotificationDeletions.isDeferredIn(registeredDevice.getState())) {
+            final int notifId = intent.getIntExtra(EXTRA_NOTIFICATION_ID, -1);
+            LOG.info("Device {} is not initialized yet, deferring the deletion of notification {}", registeredDevice.getAliasOrName(), notifId);
+            pendingNotificationDeletions.add(registeredDevice.getAddress(), notifId);
+        }
+    }
+
+    private void sendPendingNotificationDeletions(final GBDevice device) {
+        // isInitialized() also accepts SCANNED, which has no link to delete anything over yet
+        if (!hasLiveLink(device)) {
+            return;
+        }
+
+        final List<Integer> notifIds = pendingNotificationDeletions.take(device.getAddress());
+        if (notifIds.isEmpty()) {
+            return;
+        }
+
+        LOG.info("Sending {} deferred notification deletion(s) to {}", notifIds.size(), device.getAliasOrName());
+        for (final int notifId : notifIds) {
+            // One failing deletion must not swallow the others
+            try {
+                handleAction(new Intent(ACTION_DELETE_NOTIFICATION).putExtra(EXTRA_NOTIFICATION_ID, notifId), ACTION_DELETE_NOTIFICATION, device);
+            } catch (DeviceNotFoundException e) {
+                LOG.warn("Failed to find device in sendPendingNotificationDeletions: {}", device);
+                return;
+            } catch (Exception e) {
+                LOG.error("Error while sending the deferred deletion of notification {} to {}", notifId, device.getAliasOrName(), e);
+            }
+        }
     }
 
     private void sendCachedNotifications(GBDevice device) {

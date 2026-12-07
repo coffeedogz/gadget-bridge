@@ -1077,17 +1077,24 @@ public class NotificationListener extends NotificationListenerService {
         // Clean up removed notifications from internal list
         notificationsActive.removeAll(notificationsToRemove);
 
-        // Send notification remove request to device
-        List<GBDevice> devices = GBApplication.app().getDeviceManager().getSelectedDevices();
-        for (GBDevice device : devices) {
-            if (!device.isInitialized()) {
-                continue;
-            }
+        if (notificationsToRemove.isEmpty()) {
+            return;
+        }
 
+        // Send the removal to every device, not only to the initialized (selected) ones: a device
+        // that is connecting or waiting to reconnect may still show the notification once it is
+        // initialized, so the service defers the removal for it. For devices that are not
+        // connected, it only removes the notification from their notification cache.
+        List<GBDevice> devices = GBApplication.app().getDeviceManager().getDevices();
+        for (GBDevice device : devices) {
             Prefs devicePrefs = new Prefs(GBApplication.getDeviceSpecificSharedPrefs(device.getAddress()));
             if (devicePrefs.getBoolean("autoremove_notifications", true)) {
                 for (int id : notificationsToRemove) {
-                    LOG.info("Notification {} removed, deleting from {}", id, device.getAliasOrName());
+                    if (device.isInitialized()) {
+                        LOG.info("Notification {} removed, deleting from {}", id, device.getAliasOrName());
+                    } else {
+                        LOG.debug("Notification {} removed, deleting from {} (not initialized)", id, device.getAliasOrName());
+                    }
                     GBApplication.deviceService(device).onDeleteNotification(id);
                 }
             }
