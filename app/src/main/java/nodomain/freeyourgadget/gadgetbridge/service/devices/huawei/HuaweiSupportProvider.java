@@ -76,6 +76,8 @@ import nodomain.freeyourgadget.gadgetbridge.devices.huawei.HuaweiCoordinator.Hua
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.HuaweiCrypto;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.HuaweiDeviceStateManager;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.HuaweiDictTypes;
+import nodomain.freeyourgadget.gadgetbridge.activities.charts.arrhythmia.ArrhythmiaPpgParser;
+import nodomain.freeyourgadget.gadgetbridge.devices.huawei.HuaweiArrhythmiaPpgSampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.HuaweiEcgFileParser;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.HuaweiGpsParser;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.HuaweiGpxRouteInstallHandler;
@@ -97,6 +99,7 @@ import nodomain.freeyourgadget.gadgetbridge.entities.BaseActivitySummary;
 import nodomain.freeyourgadget.gadgetbridge.entities.HuaweiActivitySample;
 import nodomain.freeyourgadget.gadgetbridge.entities.HuaweiSleepStageSample;
 import nodomain.freeyourgadget.gadgetbridge.entities.HuaweiSleepStatsSample;
+import nodomain.freeyourgadget.gadgetbridge.entities.HuaweiArrhythmiaPpgSample;
 import nodomain.freeyourgadget.gadgetbridge.entities.HuaweiStressSample;
 import nodomain.freeyourgadget.gadgetbridge.entities.HuaweiWorkoutSummarySample;
 import nodomain.freeyourgadget.gadgetbridge.export.AutoFitExporter;
@@ -2950,7 +2953,15 @@ public class HuaweiSupportProvider {
             return true;
         }
         // Keep the first capture small: the watch retention is unknown and the file may be big.
-        final int captureStart = Math.max(start, end - (30 * 24 * 60 * 60));
+        int captureStart = Math.max(start, end - (30 * 24 * 60 * 60));
+        try (DBHandler db = GBApplication.acquireDB()) {
+            final long lastTimestamp = new HuaweiArrhythmiaPpgSampleProvider(getDevice(), db.getDaoSession()).getLastFetchTimestamp();
+            if (lastTimestamp > 0) {
+                captureStart = (int) Math.max(captureStart, lastTimestamp / 1000L + 1L);
+            }
+        } catch (final Exception e) {
+            LOG.warn("Unable to get last arrhythmia PPG timestamp", e);
+        }
         LOG.info("ARRHYTHMIA PPG capture: {} - {}", captureStart, end);
         huaweiFileDownloadManager.addToQueue(HuaweiFileDownloadManager.FileRequest.sequenceDataFileRequest(
                 captureStart,
@@ -2974,11 +2985,36 @@ public class HuaweiSupportProvider {
                         LOG.info("ARRHYTHMIA PPG file: dictId={} fileType={} version={} entries={}",
                                 fileData.getDictId(), fileData.getFileType(), fileData.getFileVersion(),
                                 fileData.getSequenceDataList().size());
+                        final List<HuaweiArrhythmiaPpgSample> ppgSamples = new ArrayList<>();
                         for (HuaweiSequenceDataFileParser.SequenceData sd : fileData.getSequenceDataList()) {
                             LOG.info("ARRHYTHMIA PPG entry: start={} end={} version={} summaryType={} summary={} details={}",
                                     sd.getStartTime(), sd.getEndTime(), sd.getDataVersion(), sd.getSummaryType(),
                                     hexdumpTruncated(sd.getSummary(), 256),
                                     hexdumpTruncated(sd.getDetails(), 512));
+
+                            final ArrhythmiaPpgParser.PpgData ppgData = ArrhythmiaPpgParser.parseSummary(sd.getSummary());
+                            if (ppgData == null || !ppgData.hasData()) {
+                                LOG.warn("ARRHYTHMIA PPG entry without decodable summary");
+                                continue;
+                            }
+                            final int[] rri = ppgData.getRriMillis();
+                            LOG.info("ARRHYTHMIA PPG decoded: {} intervals, rriArrayLen={} firstValley={} accStatus={}",
+                                    rri.length, ppgData.getRriArrayLen(), ppgData.getFirstValley(), ppgData.getAccStatus());
+
+                            final HuaweiArrhythmiaPpgSample sample = new HuaweiArrhythmiaPpgSample();
+                            sample.setTimestamp(sd.getStartTime() * 1000L);
+                            sample.setLastTimestamp(sd.getEndTime() * 1000L);
+                            sample.setRriArray(ppgData.getRriArray());
+                            sample.setWaveClass(ppgData.getWaveClass() != null ? ppgData.getWaveClass() : new byte[0]);
+                            sample.setRriArrayLen(ppgData.getRriArrayLen());
+                            sample.setFirstValley(ppgData.getFirstValley());
+                            sample.setAccStatus(ppgData.getAccStatus());
+                            ppgSamples.add(sample);
+                        }
+                        try (DBHandler db = GBApplication.acquireDB()) {
+                            new HuaweiArrhythmiaPpgSampleProvider(getDevice(), db.getDaoSession()).persistSamples(ppgSamples, context);
+                        } catch (final Exception e) {
+                            LOG.error("Cannot save arrhythmia PPG samples, continue", e);
                         }
                     }
 

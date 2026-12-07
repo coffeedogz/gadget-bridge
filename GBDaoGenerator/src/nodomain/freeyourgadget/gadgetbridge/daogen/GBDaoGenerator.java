@@ -112,7 +112,7 @@ public class GBDaoGenerator {
             outputDir.mkdirs();
         }
 
-        final Schema schema = new Schema(165, MAIN_PACKAGE + ".entities");
+        final Schema schema = new Schema(166, MAIN_PACKAGE + ".entities");
 
         final List<Entity> sampleProvidersToGenerate = new LinkedList<>();
         final List<Entity> batterySampleProvidersToGenerate = new LinkedList<>();
@@ -261,6 +261,7 @@ public class GBDaoGenerator {
         addHuaweiSleepStatsSample(schema, user, device);
         addHuaweiSleepApneaSample(schema, user, device);
         addHuaweiArrhythmiaSample(schema, user, device);
+        addHuaweiArrhythmiaPpgSample(schema, user, device);
         addHuaweiTemperatureSample(schema, user, device);
         addHuaweiHrvValuesSample(schema, user, device);
         addHuaweiEmotionsSample(schema, user, device);
@@ -2442,6 +2443,18 @@ public class GBDaoGenerator {
         arrhythmiaSample.addIntProperty("measureType").notNull();
         arrhythmiaSample.addIntProperty("irregularHeartbeat").notNull();
         return arrhythmiaSample;
+    }
+
+    private static Entity addHuaweiArrhythmiaPpgSample(Schema schema, Entity user, Entity device) {
+        Entity ppgSample = addEntity(schema, "HuaweiArrhythmiaPpgSample");
+        addCommonTimeSampleProperties("AbstractTimeSample", ppgSample, user, device);
+        ppgSample.addLongProperty("lastTimestamp").notNull().index();
+        ppgSample.addByteArrayProperty("rriArray").notNull();
+        ppgSample.addByteArrayProperty("waveClass").notNull();
+        ppgSample.addIntProperty("rriArrayLen").notNull();
+        ppgSample.addIntProperty("firstValley").notNull();
+        ppgSample.addStringProperty("accStatus");
+        return ppgSample;
     }
 
     private static Entity addHuaweiSleepStatsSample(Schema schema, Entity user, Entity device) {

@@ -20,6 +20,7 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.LinearLayout
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -83,24 +84,43 @@ class ArrhythmiaDailyFragment : AbstractCoroutineChartFragment<ArrhythmiaDailyFr
 
     private fun showDetails(record: ArrhythmiaRecord) {
         val type = record.type
-        val message = buildString {
-            append(DateTimeUtils.formatDateTimeRelative(requireContext(), Date(record.timestamp)))
-            append("\n")
-            append(
-                if (record.isAutomatic) {
-                    getString(R.string.huawei_arrhythmia_measure_automatic)
-                } else {
-                    getString(R.string.huawei_arrhythmia_measure_manual)
-                }
-            )
-            append("\n")
-            append(getString(R.string.huawei_arrhythmia_value, record.irregularHeartbeat))
-        }
-        MaterialAlertDialogBuilder(requireContext())
+        val message = StringBuilder()
+        message.append(DateTimeUtils.formatDateTimeRelative(requireContext(), Date(record.timestamp)))
+        message.append("\n")
+        message.append(
+            if (record.isAutomatic) {
+                getString(R.string.huawei_arrhythmia_measure_automatic)
+            } else {
+                getString(R.string.huawei_arrhythmia_measure_manual)
+            }
+        )
+        message.append("\n")
+        message.append(getString(R.string.huawei_arrhythmia_value, record.irregularHeartbeat))
+
+        val builder = MaterialAlertDialogBuilder(requireContext())
             .setTitle(type.getLabel(requireContext()))
-            .setMessage(message)
             .setPositiveButton(android.R.string.ok, null)
-            .show()
+
+        val ppg = record.ppg
+        val rri = ppg?.takeIf { it.hasData() }?.rriMillis
+        if (rri != null && rri.isNotEmpty()) {
+            val min = rri.min()
+            val max = rri.max()
+            val avg = rri.sum() / rri.size
+            message.append("\n")
+            message.append(getString(R.string.huawei_arrhythmia_ppg_stats, rri.size, min, avg, max))
+
+            val chart = RriTachogramView(requireContext())
+            chart.setColor(type.getColor(requireContext()))
+            chart.setValues(rri)
+            val density = resources.displayMetrics.density
+            val height = (140 * density).toInt()
+            chart.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, height)
+            chart.setPadding((16 * density).toInt(), (8 * density).toInt(), (16 * density).toInt(), (8 * density).toInt())
+            builder.setView(chart)
+        }
+
+        builder.setMessage(message.toString()).show()
     }
 
     companion object {

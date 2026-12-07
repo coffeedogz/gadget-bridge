@@ -17,12 +17,14 @@
 package nodomain.freeyourgadget.gadgetbridge.activities.charts.arrhythmia;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 public class ArrhythmiaRecord {
     private final long timestamp;
     private final long lastTimestamp;
     private final int measureType;
     private final int irregularHeartbeat;
+    private ArrhythmiaPpgParser.PpgData ppg;
 
     public ArrhythmiaRecord(final long timestamp, final long lastTimestamp,
                             final int measureType, final int irregularHeartbeat) {
@@ -55,6 +57,18 @@ public class ArrhythmiaRecord {
 
     public boolean isAutomatic() {
         return measureType == 0;
+    }
+
+    /**
+     * The pulse wave data for this event, if it was synced from the watch.
+     */
+    @Nullable
+    public ArrhythmiaPpgParser.PpgData getPpg() {
+        return ppg;
+    }
+
+    public void setPpg(@Nullable final ArrhythmiaPpgParser.PpgData ppg) {
+        this.ppg = ppg;
     }
 
     @NonNull

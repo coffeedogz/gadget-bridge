@@ -20,10 +20,14 @@ import androidx.annotation.NonNull;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
+import nodomain.freeyourgadget.gadgetbridge.devices.huawei.HuaweiArrhythmiaPpgSampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.HuaweiArrhythmiaSampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.entities.DaoSession;
+import nodomain.freeyourgadget.gadgetbridge.entities.HuaweiArrhythmiaPpgSample;
 import nodomain.freeyourgadget.gadgetbridge.entities.HuaweiArrhythmiaSample;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 
@@ -51,6 +55,26 @@ public final class ArrhythmiaSampleLoader {
             ));
         }
         records.sort((a, b) -> Long.compare(b.getTimestamp(), a.getTimestamp()));
+
+        // Attach the pulse wave data synced for the same events
+        final List<HuaweiArrhythmiaPpgSample> ppgSamples =
+                new HuaweiArrhythmiaPpgSampleProvider(device, session).getAllSamples(from, to);
+        if (!ppgSamples.isEmpty()) {
+            final Map<Long, ArrhythmiaPpgParser.PpgData> ppgByTimestamp = new HashMap<>(ppgSamples.size());
+            for (final HuaweiArrhythmiaPpgSample ppgSample : ppgSamples) {
+                ppgByTimestamp.put(ppgSample.getTimestamp(), ArrhythmiaPpgParser.fromStored(
+                        ppgSample.getRriArray(),
+                        ppgSample.getWaveClass(),
+                        ppgSample.getRriArrayLen(),
+                        ppgSample.getFirstValley(),
+                        ppgSample.getAccStatus()
+                ));
+            }
+            for (final ArrhythmiaRecord record : records) {
+                record.setPpg(ppgByTimestamp.get(record.getTimestamp()));
+            }
+        }
+
         return records.isEmpty() ? Collections.emptyList() : records;
     }
 }
