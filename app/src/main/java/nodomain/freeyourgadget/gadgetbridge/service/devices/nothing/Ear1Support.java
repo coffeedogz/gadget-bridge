@@ -236,6 +236,8 @@ public class Ear1Support extends AbstractHeadphoneBTBRDeviceSupport {
 
         private boolean isFirstExchange = true;
 
+        private static final byte CONTROL_DEVICE_TYPE_EVENT = 0;
+
         private static final byte CONTROL_DEVICE_TYPE_TWS_HEADSET = 1;
 
         private static final int CONTROL_CRC = 0x20;
@@ -817,7 +819,8 @@ public class Ear1Support extends AbstractHeadphoneBTBRDeviceSupport {
         }
 
         private boolean isSupportedDevice(short control) {
-            return getDeviceType(control) == CONTROL_DEVICE_TYPE_TWS_HEADSET;
+            return getDeviceType(control) == CONTROL_DEVICE_TYPE_EVENT
+                || getDeviceType(control) == CONTROL_DEVICE_TYPE_TWS_HEADSET;
         }
 
         private byte getDeviceType(short control) {
