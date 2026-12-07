@@ -30,18 +30,21 @@ Connection and setup
 Notifications and calls
 - **Notifications** with title, text and app name; removed when dismissed on the phone; **quick reply** and
   **dismiss** from the watch.
-- **Phone calls**: the caller is shown on the watch when the phone rings, and reject works. Both go over the headset
-  link (HFP), not through the driver. The driver also sends the call state (`6.1`) and SIM list (`6.6`); `6.2` from the
-  watch is only logged.
+- **Phone calls**: the caller is shown on the watch when the phone rings; answer, reject, mute and placing a call from
+  the watch work (tested on the watch). All of it goes over the headset link (HFP), not through the driver. The driver
+  also sends the call state (`6.1`) and SIM list (`6.6`); `6.2` from the watch is only logged.
 
 Health data (stored in Gadgetbridge's database)
 - **Heart rate** history (about one reading per minute in Continuous mode) and a **monitoring mode** setting:
   Off / Smart / Continuous, which sets the watch's automatic measurement and the polling interval (none / 10 min / 1 min).
 - **SpO2** history (unreliable and empty readings dropped).
 - **Sleep** as light, deep and awake stages per minute, grouped into sleep sessions.
-- **Steps, distance and calories** per minute, in their own table (`OnePlusActivitySample`, database schema 164); the
+- **Steps, distance and calories** per minute, in their own table (`OnePlusActivitySample`, database schema 165); the
   sample provider merges them with heart rate and sleep stages. Calories come from the watch (kcal per active minute).
-- All four are fetched the same way: the first sync asks for 14 days (heart rate: 24 hours); later syncs start one day
+- **Resting heart rate** (`5.17/5.18`, a few readings a day, own table `OnePlusHeartRateRestingSample`; the charts
+  show the day's latest) and **stress** (`5.34/5.35`, about one reading every 10 minutes, levels 1-100, stored as
+  generic stress samples). Implemented from captured replies, not yet checked in Gadgetbridge's charts.
+- All six are fetched the same way: the first sync asks for 14 days (heart rate: 24 hours); later syncs start one day
   before the last one (heart rate: 15 minutes before the newest reading received), never more than 14 days back. The
   sync point moves only when storing worked. For heart rate it is the newest reading, not the time of the sync: the
   watch hands readings over 4-5 minutes late, and while asleep it holds them back for hours (all night, handed over on
@@ -67,7 +70,7 @@ Weather and altitude
 
 Media and navigation
 - **Music**: now-playing info (`8.3`, `8.9`, `8.6`) and play/pause, previous, next and volume from the watch
-  (`8.1`, `8.5`, `8.17`). Not yet verified on the watch. The device setting "Media apps" limits both to chosen apps:
+  (`8.1`, `8.5`, `8.17`), tested on the watch. The device setting "Media apps" limits both to chosen apps:
   the driver then follows those apps' media sessions itself and sends the watch's buttons straight to them; with none
   chosen, Gadgetbridge's usual choice (the app that played last) applies.
 - **Turn-by-turn navigation** from Gadgetbridge's navigation sources (Google Maps, OsmAnd, CoMaps): a
@@ -83,8 +86,7 @@ Watch faces
   is cropped and scaled to 454x454 and sent as raw RGB565 over file transfer (`WF://custom`).
 
 ## Known limitations
-- Answer, mute and place call from the watch are not handled.
-- At most 60 packets are requested per data type (SpO2, sleep, activity) and sync.
+- At most 60 packets are requested per data type (all but heart rate) and sync.
 - If one workout record keeps failing while the watch reports more pages, the workout list is requested again from the
   same point.
 - Sleep stage code 4 is taken as awake (seen once); REM (3) has never been seen and is not mapped.
@@ -92,8 +94,6 @@ Watch faces
 - Charging state is handled but has never been observed.
 - Spot measurements taken on the watch (heart rate, SpO2) do not appear in the history.
 - The setup handshake is answered once per connection, whenever the watch says it is waiting; the wrist side is fixed.
-- Weather icon ids (OpenWeatherMap codes mapped to what looks like the AccuWeather set, no night variants) are not
-  verified for all conditions.
 
 ## Protocol
 
@@ -108,7 +108,7 @@ is CRC-16/XMODEM over all preceding bytes including `AA`. Timestamps are Unix se
 | 2 | notifications | `1` post, `3` remove, `4` dismissed on watch, `7` quick reply, `112` navigation card |
 | 3 | file transfer (data channel) | `4` offer, `2` chunk, `3` complete, `5` cancel; replies are the command + 128 |
 | 4 | workouts | `1` workout list, `2` request a record, `14` air-pressure request, `39` new sport data |
-| 5 | fitness | `4` automatic HR measurement; history queries `11/12` heart rate, `13/14` sleep, `9/10` activity, `23/24` SpO2 |
+| 5 | fitness | `4` automatic HR measurement; history queries `11/12` heart rate, `13/14` sleep, `9/10` activity, `23/24` SpO2, `17/18` resting heart rate, `34/35` stress |
 | 6 | calls | `1` call state, `6` SIM list (phone → watch); `2` from the watch, logged only |
 | 8 | media | `1`, `5`, `17` controls from the watch; `3`, `6`, `9` now-playing info to the watch |
 | 9 | weather | `1` city list, `2` weather of a city, `5` location |

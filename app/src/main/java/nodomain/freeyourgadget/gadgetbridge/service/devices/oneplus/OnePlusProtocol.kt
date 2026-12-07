@@ -69,6 +69,10 @@ object OnePlusProtocol {
     const val CMD_SLEEP_DETAIL = 14
     const val CMD_SPO2_QUERY = 23
     const val CMD_SPO2_DETAIL = 24
+    const val CMD_RESTING_HR_QUERY = 17
+    const val CMD_RESTING_HR_DETAIL = 18
+    const val CMD_STRESS_QUERY = 34
+    const val CMD_STRESS_DETAIL = 35
 
     /** Constant "hello" the phone sends first (service 1, command 1); the watch answers with its limits. */
     val HELLO: ByteArray = frame(SERVICE_DEVICE, CMD_HELLO, Proto.encode(1 to 5L, 2 to 5940L, 3 to 990L, 5 to 3L))
@@ -87,6 +91,31 @@ object OnePlusProtocol {
             val item = Proto.decode(it)
             val bpm = Proto.long(item, 2)?.toInt() ?: return@mapNotNull null
             if (bpm !in 30..250) null else HeartRateReading(start + 60 * (Proto.long(item, 1) ?: 0L), bpm)
+        }
+    }
+
+    /**
+     * 5.18 resting heart rate: the same layout as [parseHeartRate] (OHealth reads it as `HeartRateData` too), a few
+     * readings a day. OHealth takes the lowest reading of a packet as the resting rate; Gadgetbridge's charts show the
+     * day's latest one.
+     */
+    fun parseRestingHeartRate(body: ByteArray): List<HeartRateReading> = parseHeartRate(body)
+
+    /** A stress reading: time (s) and stress level (1-100). */
+    class StressReading(val timestamp: Long, val stress: Int)
+
+    /**
+     * 5.35: `StressData{1: index, 2: start (s), 3: repeated item}`, item = `StressItem{1: minutes since start (absent = 0),
+     * 2: stress, 3: reliability, 4: type, 5: sdnn, 6: rmssd}`; about one reading every 10 minutes. Levels outside 1-100
+     * are dropped; reliability is not used.
+     */
+    fun parseStress(body: ByteArray): List<StressReading> {
+        val f = Proto.decode(body)
+        val start = Proto.long(f, 2) ?: return emptyList()
+        return Proto.repeated(f, 3).mapNotNull {
+            val item = Proto.decode(it)
+            val stress = Proto.long(item, 2)?.toInt() ?: return@mapNotNull null
+            if (stress !in 1..100) null else StressReading(start + 60 * (Proto.long(item, 1) ?: 0L), stress)
         }
     }
 

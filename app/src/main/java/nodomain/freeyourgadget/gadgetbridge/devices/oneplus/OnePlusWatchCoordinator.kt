@@ -28,6 +28,10 @@ import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.device
 import nodomain.freeyourgadget.gadgetbridge.devices.AbstractBLClassicDeviceCoordinator
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator
 import nodomain.freeyourgadget.gadgetbridge.devices.GenericSpo2SampleProvider
+import nodomain.freeyourgadget.gadgetbridge.devices.GenericStressSampleProvider
+import nodomain.freeyourgadget.gadgetbridge.devices.OnePlusHeartRateRestingSampleProvider
+import nodomain.freeyourgadget.gadgetbridge.model.HeartRateSample
+import nodomain.freeyourgadget.gadgetbridge.model.StressSample
 import nodomain.freeyourgadget.gadgetbridge.devices.SampleProvider
 import nodomain.freeyourgadget.gadgetbridge.devices.SleepSessionProvider
 import nodomain.freeyourgadget.gadgetbridge.devices.TimeSampleProvider
@@ -127,6 +131,19 @@ class OnePlusWatchCoordinator : AbstractBLClassicDeviceCoordinator() {
 
     override fun getSpo2SampleProvider(device: GBDevice, session: DaoSession): TimeSampleProvider<out Spo2Sample> =
         GenericSpo2SampleProvider(device, session)
+
+    override fun supportsHeartRateRestingMeasurement(device: GBDevice): Boolean = true
+
+    override fun getHeartRateRestingSampleProvider(device: GBDevice, session: DaoSession): TimeSampleProvider<out HeartRateSample> =
+        OnePlusHeartRateRestingSampleProvider(device, session)
+
+    override fun supportsStressMeasurement(device: GBDevice): Boolean = true
+
+    override fun getStressSampleProvider(device: GBDevice, session: DaoSession): TimeSampleProvider<out StressSample> =
+        GenericStressSampleProvider(device, session)
+
+    /** One stress reading about every 10 minutes. */
+    override fun getStressChartParameters(): IntArray = intArrayOf(600, 0, 0)
 
     override fun getSleepSessionProvider(device: GBDevice, session: DaoSession): SleepSessionProvider =
         OnePlusSleepSessionProvider(device, session)

@@ -139,6 +139,40 @@ class OnePlusProtocolTest {
         assertEquals(0, OnePlusProtocol.parseHeartRate(Proto.encode(1 to 1L)).size) // no start
     }
 
+    /** 5.18 as captured from the watch (2026-11-13), offsets in minutes. */
+    @Test
+    fun restingHeartRatePacket() {
+        val body = hex("080110e0fcbad7061a0210521a060878104318011a0708d005103e18021a0508b80810421a0508b817103d" +
+            "1a0508d822105d1a0508d023104d1a0508c82410481a0508b826103f1a0508982a10491a0708f02e104218031a05089839104c" +
+            "1a0508903a10461a0508b84410481a0508b04510461a0508a846103c")
+        val readings = OnePlusProtocol.parseRestingHeartRate(body)
+        val start = 1794031200L
+        assertEquals(16, readings.size)
+        assertEquals(listOf(start, start + 120 * 60, start + 720 * 60), readings.take(3).map { it.timestamp })
+        assertEquals(listOf(82, 67, 62), readings.take(3).map { it.bpm })
+        assertEquals(start + 9000 * 60, readings.last().timestamp)
+        assertEquals(60, readings.last().bpm)
+    }
+
+    /** 5.35: the first three items as captured (2026-11-13), plus an empty and an out-of-range reading. */
+    @Test
+    fun stressPacket() {
+        val captured = hex("080110b0b0b9d7061a04100e185a1a06080b101218601a060815100c1858")
+        val readings = OnePlusProtocol.parseStress(captured)
+        val start = 1794005040L
+        assertEquals(listOf(start, start + 11 * 60, start + 21 * 60), readings.map { it.timestamp })
+        assertEquals(listOf(14, 18, 12), readings.map { it.stress })
+
+        val body = Proto.encode(
+            2 to 1000L,
+            3 to Proto.encode(1 to 1L, 2 to 0L, 3 to 50L),   // no reading: dropped
+            3 to Proto.encode(1 to 2L, 2 to 120L),           // out of range: dropped
+            3 to Proto.encode(1 to 3L, 2 to 45L, 3 to 80L),
+        )
+        assertEquals(listOf(1180L), OnePlusProtocol.parseStress(body).map { it.timestamp })
+        assertEquals(0, OnePlusProtocol.parseStress(Proto.encode(1 to 1L)).size) // no start
+    }
+
     @Test
     fun spo2Packet() {
         val body = Proto.encode(

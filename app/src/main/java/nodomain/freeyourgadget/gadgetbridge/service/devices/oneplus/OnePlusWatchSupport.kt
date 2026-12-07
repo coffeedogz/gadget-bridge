@@ -35,11 +35,15 @@ import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventVersionInf
 import nodomain.freeyourgadget.gadgetbridge.devices.GenericHeartRateSampleProvider
 import nodomain.freeyourgadget.gadgetbridge.devices.GenericSleepStageSampleProvider
 import nodomain.freeyourgadget.gadgetbridge.devices.GenericSpo2SampleProvider
+import nodomain.freeyourgadget.gadgetbridge.devices.GenericStressSampleProvider
+import nodomain.freeyourgadget.gadgetbridge.devices.OnePlusHeartRateRestingSampleProvider
 import nodomain.freeyourgadget.gadgetbridge.devices.oneplus.OnePlusWatchCoordinator
 import nodomain.freeyourgadget.gadgetbridge.entities.GenericHeartRateSample
 import nodomain.freeyourgadget.gadgetbridge.entities.DaoSession
 import nodomain.freeyourgadget.gadgetbridge.entities.GenericSleepStageSample
 import nodomain.freeyourgadget.gadgetbridge.entities.GenericSpo2Sample
+import nodomain.freeyourgadget.gadgetbridge.entities.GenericStressSample
+import nodomain.freeyourgadget.gadgetbridge.entities.OnePlusHeartRateRestingSample
 import nodomain.freeyourgadget.gadgetbridge.entities.OnePlusActivitySample
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDeviceApp
@@ -135,6 +139,10 @@ class OnePlusWatchSupport : AbstractBTBRDeviceSupport(LOG, BUFFER_SIZE) {
                 OnePlusProtocol.CMD_SPO2_DETAIL -> onSpo2Packet(msg.body)
                 OnePlusProtocol.CMD_SLEEP_DETAIL -> onSleepPacket(msg.body)
                 OnePlusProtocol.CMD_ACTIVITY_DETAIL -> onActivityPacket(msg.body)
+                OnePlusProtocol.CMD_RESTING_HR_QUERY -> restingHeartRateHistory.onIndex(msg.body)
+                OnePlusProtocol.CMD_RESTING_HR_DETAIL -> onRestingHeartRatePacket(msg.body)
+                OnePlusProtocol.CMD_STRESS_QUERY -> stressHistory.onIndex(msg.body)
+                OnePlusProtocol.CMD_STRESS_DETAIL -> onStressPacket(msg.body)
             }
         }
     }
@@ -1146,8 +1154,17 @@ class OnePlusWatchSupport : AbstractBTBRDeviceSupport(LOG, BUFFER_SIZE) {
     private val activityHistory = History<OnePlusActivitySample>(OnePlusProtocol.CMD_ACTIVITY_QUERY, PREF_LAST_ACTIVITY_SYNC,
         14 * DAY, DAY, MAX_PACKETS) { session, samples -> session.onePlusActivitySampleDao.insertOrReplaceInTx(samples) }
 
+    private val restingHeartRateHistory = History<OnePlusHeartRateRestingSample>(OnePlusProtocol.CMD_RESTING_HR_QUERY,
+        PREF_LAST_RESTING_HR_SYNC, 14 * DAY, DAY, MAX_PACKETS) { session, samples ->
+        OnePlusHeartRateRestingSampleProvider(device, session).addSamples(samples)
+    }
+    private val stressHistory = History<GenericStressSample>(OnePlusProtocol.CMD_STRESS_QUERY, PREF_LAST_STRESS_SYNC,
+        14 * DAY, DAY, MAX_PACKETS) { session, samples -> GenericStressSampleProvider(device, session).addSamples(samples) }
+
     private fun requestHistory() {
-        for (history in listOf(heartRateHistory, spo2History, sleepHistory, activityHistory)) history.request()
+        for (history in listOf(heartRateHistory, spo2History, sleepHistory, activityHistory, restingHeartRateHistory, stressHistory)) {
+            history.request()
+        }
     }
 
     /** (userId, deviceId) */
@@ -1240,6 +1257,24 @@ class OnePlusWatchSupport : AbstractBTBRDeviceSupport(LOG, BUFFER_SIZE) {
             spo2History.samples.add(GenericSpo2Sample(r.timestamp * 1000, ids.second, ids.first, r.percent))
         }
         spo2History.onPacket()
+    }
+
+    /** 5.18, see [OnePlusProtocol.parseRestingHeartRate]. */
+    private fun onRestingHeartRatePacket(body: ByteArray) {
+        val ids = idsOrNull() ?: return
+        for (r in OnePlusProtocol.parseRestingHeartRate(body)) {
+            restingHeartRateHistory.samples.add(OnePlusHeartRateRestingSample(r.timestamp * 1000, ids.second, ids.first, r.bpm))
+        }
+        restingHeartRateHistory.onPacket()
+    }
+
+    /** 5.35, see [OnePlusProtocol.parseStress]. */
+    private fun onStressPacket(body: ByteArray) {
+        val ids = idsOrNull() ?: return
+        for (r in OnePlusProtocol.parseStress(body)) {
+            stressHistory.samples.add(GenericStressSample(r.timestamp * 1000, ids.second, ids.first, r.stress))
+        }
+        stressHistory.onPacket()
     }
 
     /** 5.14, see [OnePlusProtocol.parseSleep]. */
@@ -1472,6 +1507,8 @@ class OnePlusWatchSupport : AbstractBTBRDeviceSupport(LOG, BUFFER_SIZE) {
         private const val HISTORY_PACKET_QUIET_MS = 1500L
         private const val PREF_LAST_HR_SYNC = "oneplus_last_hr_sync"
         private const val PREF_LAST_SPO2_SYNC = "oneplus_last_spo2_sync"
+        private const val PREF_LAST_RESTING_HR_SYNC = "oneplus_last_resting_hr_sync"
+        private const val PREF_LAST_STRESS_SYNC = "oneplus_last_stress_sync"
         private const val PREF_LAST_SLEEP_SYNC = "oneplus_last_sleep_sync"
         private const val PREF_LAST_ACTIVITY_SYNC = "oneplus_last_activity_sync"
         private const val PREF_LAST_WORKOUT_SYNC = "oneplus_last_workout_sync"

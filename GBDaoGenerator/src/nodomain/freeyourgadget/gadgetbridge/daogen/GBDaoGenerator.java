@@ -112,7 +112,7 @@ public class GBDaoGenerator {
             outputDir.mkdirs();
         }
 
-        final Schema schema = new Schema(164, MAIN_PACKAGE + ".entities");
+        final Schema schema = new Schema(165, MAIN_PACKAGE + ".entities");
 
         final List<Entity> sampleProvidersToGenerate = new LinkedList<>();
         final List<Entity> batterySampleProvidersToGenerate = new LinkedList<>();
@@ -190,6 +190,7 @@ public class GBDaoGenerator {
         addLaxasFitActivitySample(schema, user, device);
         addPineTimeActivitySample(schema, user, device);
         addOnePlusActivitySample(schema, user, device);
+        sampleProvidersToGenerate.add(addOnePlusHeartRateRestingSample(schema, user, device));
         addPolarH10ActivitySample(schema, user, device);
         addWithingsSteelHRActivitySample(schema, user, device);
         addWithingsScanwatchActivitySample(schema, user, device);
@@ -2244,6 +2245,14 @@ public class GBDaoGenerator {
         activitySample.addIntProperty(SAMPLE_STEPS).notNull().codeBeforeGetterAndSetter(OVERRIDE);
         addHeartRateProperties(activitySample);
         return activitySample;
+    }
+
+    /** Resting heart rate readings of the OnePlus Watch, a few per day. */
+    private static Entity addOnePlusHeartRateRestingSample(Schema schema, Entity user, Entity device) {
+        Entity sample = addEntity(schema, "OnePlusHeartRateRestingSample");
+        addCommonTimeSampleProperties("AbstractHeartRateSample", sample, user, device);
+        sample.addIntProperty(SAMPLE_HEART_RATE).notNull().codeBeforeGetter(OVERRIDE);
+        return sample;
     }
 
     /**
