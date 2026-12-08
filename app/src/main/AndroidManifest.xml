@@ -56,8 +56,8 @@
     <uses-permission android:name="nz.eloque.foss_wallet.READ_CARDS"/>
     <uses-permission android:name="nz.eloque.foss_wallet.dev.READ_CARDS"/>
 
-    <!-- Make sure we don't get the INTERNET permission even when a dependency requires it -->
-    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <!-- Lab build: direct internet access is required for the optional LLM provider. -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- Internet Helper -->
     <uses-permission android:name="nodomain.freeyourgadget.internethelper.INTERNET"/>
@@ -171,6 +171,7 @@
         android:name=".GBApplication"
         android:allowBackup="false"
         android:enableOnBackInvokedCallback="true"
+        tools:replace="android:allowBackup"
         android:supportsRtl="true"
         android:fullBackupContent="false"
         android:icon="@mipmap/ic_launcher"

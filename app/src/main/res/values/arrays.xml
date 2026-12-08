@@ -5394,4 +5394,39 @@
         <item>repebble</item>
     </string-array>
 
+    <string-array name="zepp_os_assistant_stt_models">
+        <item>Vosk Spanish (small, offline)</item>
+        <item>Whisper Tiny (77 MB, download)</item>
+        <item>Whisper Base (148 MB, download)</item>
+        <item>Whisper Medium (1.5 GB, download, slow)</item>
+        <item>Disabled</item>
+    </string-array>
+    <string-array name="zepp_os_assistant_stt_models_values">
+        <item>vosk_es_small</item>
+        <item>whisper_tiny</item>
+        <item>whisper_base</item>
+        <item>whisper_medium</item>
+        <item>off</item>
+    </string-array>
+
+
+    <string-array name="zepp_os_assistant_llm_providers">
+        <item>OpenCode</item>
+        <item>Custom OpenAI-compatible</item>
+    </string-array>
+    <string-array name="zepp_os_assistant_llm_provider_values">
+        <item>opencode</item>
+        <item>custom</item>
+    </string-array>
+
+    <string-array name="zepp_os_assistant_playback_sources">
+        <item>Processed / trimmed audio</item>
+        <item>Original received audio</item>
+        <item>No audio</item>
+    </string-array>
+    <string-array name="zepp_os_assistant_playback_source_values">
+        <item>processed</item>
+        <item>received</item>
+        <item>off</item>
+    </string-array>
 </resources>

@@ -96,6 +96,12 @@ android {
         resValues = true
     }
 
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+
     testOptions {
         unitTests {
             isReturnDefaultValues = true
@@ -291,6 +297,12 @@ dependencies {
 
     // Third-party Libraries & Utilities
     implementation(libs.gson)
+    implementation("com.alphacephei:vosk-android:0.3.75")
+    implementation("dev.ffmpegkit-maintained:whisper-android:1.0.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
+    implementation("com.github.naman14:TAndroidLame:1.1") {
+        isTransitive = false
+    }
     implementation(libs.dfu)
     implementation(libs.logback.android)
     implementation(libs.slf4j.api)

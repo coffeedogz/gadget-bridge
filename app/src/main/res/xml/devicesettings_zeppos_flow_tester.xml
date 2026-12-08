@@ -1,0 +1,484 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.preference.PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <PreferenceCategory
+        android:key="zepp_os_assistant_llm_header"
+        android:title="AI assistant (LLM)">
+
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="zepp_os_assistant_llm_enabled"
+            android:layout="@layout/preference_checkbox"
+            android:summary="Use the LLM to understand, answer and execute watch skills"
+            android:title="Enable AI assistant" />
+
+        <ListPreference
+            android:defaultValue="opencode"
+            android:key="zepp_os_assistant_llm_provider"
+            android:title="Provider"
+            android:entries="@array/zepp_os_assistant_llm_providers"
+            android:entryValues="@array/zepp_os_assistant_llm_provider_values"
+            app:useSimpleSummaryProvider="true" />
+
+        <EditTextPreference
+            android:defaultValue="https://opencode.ai/inference/openai/v1/chat/completions"
+            android:key="zepp_os_assistant_llm_endpoint"
+            android:title="Custom endpoint"
+            android:summary="Only used with the Custom provider"
+            app:useSimpleSummaryProvider="true" />
+
+        <EditTextPreference
+            android:defaultValue="deepseek-v4.1-flash"
+            android:key="zepp_os_assistant_llm_model"
+            android:title="Model"
+            app:useSimpleSummaryProvider="true" />
+
+        <EditTextPreference
+            android:defaultValue=""
+            android:inputType="textPassword"
+            android:key="zepp_os_assistant_llm_api_key"
+            android:title="API key"
+            android:summary="Stored in device preferences and never written to the Flow log" />
+
+        <EditTextPreference
+            android:defaultValue="1200"
+            android:key="zepp_os_assistant_llm_max_tokens"
+            android:title="Max tokens"
+            app:useSimpleSummaryProvider="true" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="zepp_os_assistant_llm_skills"
+            android:layout="@layout/preference_checkbox"
+            android:summary="Allow safe flex:// actions returned by the LLM"
+            android:title="Enable watch skills" />
+
+        <EditTextPreference
+            android:defaultValue=""
+            android:key="zepp_os_assistant_llm_system_prompt"
+            android:title="System prompt"
+            android:summary="Empty = built-in prompt. Paste a custom prompt to override it." />
+
+        <Preference
+            android:key="zepp_os_assistant_llm_test"
+            android:title="Test LLM connection"
+            android:summary="Sends a small request to the configured provider and logs the result" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:key="zepp_os_assistant_stt_header"
+        android:title="Local STT (offline)">
+
+        <ListPreference
+            android:defaultValue="vosk_es_small"
+            android:key="zepp_os_assistant_stt_model"
+            android:title="STT model"
+            android:entries="@array/zepp_os_assistant_stt_models"
+            android:entryValues="@array/zepp_os_assistant_stt_models_values"
+            app:useSimpleSummaryProvider="true" />
+
+        <EditTextPreference
+            android:defaultValue="es"
+            android:key="zepp_os_assistant_whisper_language"
+            android:title="Whisper language (ISO)"
+            android:summary="es, en, fr, de...; used for Whisper transcription"
+            app:useSimpleSummaryProvider="true" />
+
+        <EditTextPreference
+            android:defaultValue="10000"
+            android:key="zepp_os_assistant_hold_after_speech_ms"
+            android:title="Hold listening after speech (ms)"
+            android:summary="Keep the watch in Listening while STT/LLM answer; 0 disables the hold"
+            app:useSimpleSummaryProvider="true" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="zepp_os_assistant_listening_beep"
+            android:layout="@layout/preference_checkbox"
+            android:summary="Beep on the phone when listening starts/ends"
+            android:title="Listening beep" />
+
+        <EditTextPreference
+            android:defaultValue="1500"
+            android:key="zepp_os_assistant_whisper_min_ms"
+            android:title="Minimum Whisper audio (ms)"
+            android:summary="Pad short VAD trims with silence; 1500 ms avoids empty transcripts"
+            app:useSimpleSummaryProvider="true" />
+
+        <EditTextPreference
+            android:defaultValue="5"
+            android:key="zepp_os_assistant_whisper_beam"
+            android:title="Whisper beam size"
+            android:summary="Tiny uses 5; Base automatically uses 1"
+            app:useSimpleSummaryProvider="true" />
+
+        <EditTextPreference
+            android:defaultValue="Transcripción de voz en español. Puede ser una pregunta que empieza con cuál, cuánto, qué o cómo, o una acción como abre, pon o recuérdame. Números siempre con letras: siete, cinco, ciento ochenta y ocho, veintisiete, seis. Nunca escribas 7, 5, 188, 27 ni 6."
+            android:key="zepp_os_assistant_whisper_prompt"
+            android:title="Whisper initial prompt"
+            android:summary="Bias language, question/action vocabulary and number spelling" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="zepp_os_flow_lab_stt_echo"
+            android:layout="@layout/preference_checkbox"
+            android:summary="Send the local transcription as the Flow response; no LLM or TTS"
+            android:title="Reply with transcription" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="zepp_os_assistant_stt_preload"
+            android:layout="@layout/preference_checkbox"
+            android:summary="Keep the selected STT model in RAM. Whisper uses more memory but avoids load time per query"
+            android:title="Preload STT model" />
+
+        <Preference
+            android:key="zepp_os_assistant_stt_download"
+            android:title="Download / reload STT model"
+            android:summary="Downloads the selected Whisper model and verifies its SHA-256" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="zepp_os_assistant_stt_confidence"
+            android:layout="@layout/preference_checkbox"
+            android:summary="Annotate each Whisper word with its token probability, e.g. (panto:0.42)"
+            android:title="Annotate word confidence" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="zepp_os_assistant_stt_confidence_all"
+            android:layout="@layout/preference_checkbox"
+            android:summary="Off: annotate only words below the confidence threshold"
+            android:title="Annotate every word" />
+
+        <EditTextPreference
+            android:defaultValue="0.85"
+            android:key="zepp_os_assistant_stt_confidence_threshold"
+            android:title="Confidence threshold (0-1)"
+            app:useSimpleSummaryProvider="true" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:key="zepp_os_assistant_vad_header"
+        android:title="VAD test and audio filters">
+
+        <EditTextPreference
+            android:defaultValue="250"
+            android:key="zepp_os_assistant_vad_threshold"
+            android:title="VAD threshold (RMS)"
+            app:useSimpleSummaryProvider="true" />
+
+        <EditTextPreference
+            android:defaultValue="650"
+            android:key="zepp_os_assistant_vad_silence_ms"
+            android:title="Silence to stop (ms)"
+            app:useSimpleSummaryProvider="true" />
+
+        <EditTextPreference
+            android:defaultValue="300"
+            android:key="zepp_os_assistant_vad_preroll_ms"
+            android:title="Pre-roll before voice (ms)"
+            app:useSimpleSummaryProvider="true" />
+
+        <EditTextPreference
+            android:defaultValue="200"
+            android:key="zepp_os_assistant_vad_postroll_ms"
+            android:title="Post-roll after voice (ms)"
+            app:useSimpleSummaryProvider="true" />
+
+        <EditTextPreference
+            android:defaultValue="5000"
+            android:key="zepp_os_assistant_vad_no_voice_ms"
+            android:title="No-voice timeout (ms)"
+            app:useSimpleSummaryProvider="true" />
+
+        <EditTextPreference
+            android:defaultValue="400"
+            android:key="zepp_os_assistant_start_ack_delay"
+            android:title="Start ACK delay (ms)"
+            app:useSimpleSummaryProvider="true" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="zepp_os_assistant_audio_filter"
+            android:layout="@layout/preference_checkbox"
+            android:summary="Master switch for the audio filters below"
+            android:title="Apply audio filter" />
+
+        <EditTextPreference
+            android:defaultValue="85"
+            android:key="zepp_os_assistant_audio_highpass_hz"
+            android:title="High-pass cutoff (Hz, 0=off)"
+            app:useSimpleSummaryProvider="true" />
+
+        <EditTextPreference
+            android:defaultValue="7600"
+            android:key="zepp_os_assistant_audio_lowpass_hz"
+            android:title="Low-pass cutoff (Hz, 0=off)"
+            app:useSimpleSummaryProvider="true" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="zepp_os_assistant_audio_normalize"
+            android:layout="@layout/preference_checkbox"
+            android:summary="RMS loudness target plus peak limiter, no clipping"
+            android:title="Normalize volume" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="zepp_os_assistant_audio_preemphasis"
+            android:layout="@layout/preference_checkbox"
+            android:summary="Apply a mild pre-emphasis filter (may help consonants)"
+            android:title="Pre-emphasis" />
+
+        <EditTextPreference
+            android:defaultValue="-20"
+            android:key="zepp_os_assistant_audio_target_rms_db"
+            android:title="Target RMS level (dBFS)"
+            app:useSimpleSummaryProvider="true" />
+
+        <EditTextPreference
+            android:defaultValue="-1"
+            android:key="zepp_os_assistant_audio_limiter_db"
+            android:title="Peak limiter ceiling (dBFS)"
+            app:useSimpleSummaryProvider="true" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="zepp_os_assistant_audio_noise_gate"
+            android:layout="@layout/preference_checkbox"
+            android:summary="Light downward expander for steady background noise; off by default"
+            android:title="Light noise gate" />
+
+        <EditTextPreference
+            android:defaultValue="-45"
+            android:key="zepp_os_assistant_audio_noise_gate_db"
+            android:title="Noise gate threshold (dBFS)"
+            app:useSimpleSummaryProvider="true" />
+
+        <EditTextPreference
+            android:defaultValue="400"
+            android:key="zepp_os_assistant_stt_min_speech_ms"
+            android:title="Minimum speech to transcribe (ms)"
+            android:summary="Shorter clips are rejected to avoid empty or hallucinated transcripts"
+            app:useSimpleSummaryProvider="true" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="zepp_os_assistant_vad_debug"
+            android:layout="@layout/preference_checkbox"
+            android:summary="Log every RMS frame in the Flow console"
+            android:title="VAD debug" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="zepp_os_assistant_stt_playback"
+            android:layout="@layout/preference_checkbox"
+            android:summary="Send the filtered captured audio back to the watch after each transcription"
+            android:title="Play processed audio" />
+
+        <ListPreference
+            android:defaultValue="processed"
+            android:key="zepp_os_assistant_playback_source"
+            android:title="Audio to play"
+            android:entries="@array/zepp_os_assistant_playback_sources"
+            android:entryValues="@array/zepp_os_assistant_playback_source_values"
+            app:useSimpleSummaryProvider="true" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="zepp_os_assistant_save_capture"
+            android:layout="@layout/preference_checkbox"
+            android:summary="Save raw.wav, trimmed.wav, prepared.wav and meta.txt for every Flow capture"
+            android:title="Save capture audio for VAD analysis" />
+
+        <EditTextPreference
+            android:defaultValue="16000"
+            android:key="zepp_os_assistant_mp3_sample_rate"
+            android:title="Playback MP3 sample rate (Hz)"
+            android:summary="Official Flow TTS is MPEG-2 Layer III, 16 kHz, 32 kbps mono."
+            app:useSimpleSummaryProvider="true" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:key="zepp_os_flow_lab_header"
+        android:title="Programmable Flow response service">
+
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="zepp_os_flow_lab_enabled"
+            android:layout="@layout/preference_checkbox"
+            android:summary="When enabled, Gadgetbridge answers Flow sessions automatically using the payload and command below"
+            android:title="Start / stop programmable service" />
+
+        <EditTextPreference
+            android:defaultValue="52"
+            android:key="zepp_os_flow_lab_endpoint"
+            android:title="Service endpoint (hex)"
+            android:summary="0x52"
+            app:useSimpleSummaryProvider="true" />
+
+        <EditTextPreference
+            android:defaultValue="7000"
+            android:key="zepp_os_flow_lab_trigger_delay"
+            android:title="Stop-recording trigger delay (ms)"
+            android:summary="0 disables the automatic 0x06 trigger and lets the watch VAD stop on silence"
+            app:useSimpleSummaryProvider="true" />
+
+        <EditTextPreference
+            android:defaultValue="14000"
+            android:key="zepp_os_flow_lab_recording_limit_ms"
+            android:title="Recording limit (ms)"
+            android:summary="0 disables the GB 0x06 fallback; 14000 default; use 60000 for VAD tests"
+            app:useSimpleSummaryProvider="true" />
+
+        <EditTextPreference
+            android:defaultValue="4a"
+            android:key="zepp_os_flow_lab_trigger_endpoint"
+            android:title="Trigger endpoint (hex)"
+            android:summary="0x4a is the assistant control endpoint"
+            app:useSimpleSummaryProvider="true" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="zepp_os_flow_lab_encrypted"
+            android:layout="@layout/preference_checkbox"
+            android:title="Encrypt service payloads" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="zepp_os_flow_lab_send_transcript"
+            android:layout="@layout/preference_checkbox"
+            android:summary="Send the response text as 0x07 transcript"
+            android:title="Send transcript (0x07)" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="zepp_os_flow_lab_send_simple"
+            android:layout="@layout/preference_checkbox"
+            android:summary="Also send the response text as a 0x09 simple reply"
+            android:title="Send simple reply (0x09)" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="zepp_os_flow_lab_send_complex"
+            android:layout="@layout/preference_checkbox"
+            android:summary="Send a 0x08 0x0006 rich-text card with the test text"
+            android:title="Send complex reply (0x08/0x0006)" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="zepp_os_flow_lab_send_audio"
+            android:layout="@layout/preference_checkbox"
+            android:summary="Send assets/test_flow.mp3 as 0x0a MP3 chunks"
+            android:title="Send test MP3 audio (0x0a)" />
+
+        <EditTextPreference
+            android:defaultValue="Pon un temporizador de 15 segundos"
+            android:key="zepp_os_flow_lab_response"
+            android:title="Response payload"
+            android:summary="Text sent back to the watch"
+            app:useSimpleSummaryProvider="true" />
+
+        <EditTextPreference
+            android:defaultValue="flex://timer/start?seconds=15"
+            android:key="zepp_os_flow_lab_command"
+            android:title="Command to execute"
+            android:summary="flex:// URI or json:// payload"
+            app:useSimpleSummaryProvider="true" />
+
+        <Preference
+            android:key="zepp_os_flow_lab_btn_logs"
+            android:title="View Flow logs"
+            android:summary="Open the shared Zepp OS log" />
+
+        <Preference
+            android:key="zepp_os_flow_lab_btn_clear_logs"
+            android:title="Clear Flow logs"
+            android:summary="Clear the shared Zepp OS log" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:key="zepp_os_flow_tester_header"
+        android:title="Zepp Flow command tester">
+
+        <Preference
+            android:key="zepp_os_flow_tester_info"
+            android:selectable="false"
+            android:summary="Sends a raw Flow command to the watch. The watch normally expects the command after 0e 00 and before 02, while a Flow session is active." />
+
+        <EditTextPreference
+            android:defaultValue="flex://stopwatch/open"
+            android:key="zepp_os_flow_tester_uri"
+            android:title="Flow command URI"
+            android:summary="flex://stopwatch/open"
+            app:useSimpleSummaryProvider="true" />
+
+        <EditTextPreference
+            android:defaultValue="52"
+            android:key="zepp_os_flow_tester_endpoint"
+            android:title="Endpoint (hex)"
+            android:summary="0x52"
+            app:useSimpleSummaryProvider="true" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="zepp_os_flow_tester_encrypted"
+            android:title="Encrypt payload" />
+
+        <EditTextPreference
+            android:defaultValue=""
+            android:key="zepp_os_flow_tester_transcript"
+            android:title="Transcript text"
+            android:summary="Optional text sent before the command" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="zepp_os_flow_tester_send_transcript"
+            android:title="Send transcript before command" />
+
+        <Preference
+            android:key="zepp_os_flow_tester_btn_send"
+            android:title="Send Flow command"
+            android:summary="Send the URI above" />
+
+        <Preference
+            android:key="zepp_os_flow_tester_btn_send_with_transcript"
+            android:title="Send transcript + Flow command"
+            android:summary="Send the transcript text followed by the URI" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:key="zepp_os_flow_tester_presets"
+        android:title="Preset commands">
+
+        <Preference
+            android:key="zepp_os_flow_tester_btn_stopwatch_open"
+            android:title="stopwatch/open" />
+
+        <Preference
+            android:key="zepp_os_flow_tester_btn_stopwatch_start"
+            android:title="stopwatch/start" />
+
+        <Preference
+            android:key="zepp_os_flow_tester_btn_stopwatch_pause"
+            android:title="stopwatch/control?type=pause" />
+
+        <Preference
+            android:key="zepp_os_flow_tester_btn_timer_15"
+            android:title="timer/start?seconds=15" />
+
+        <Preference
+            android:key="zepp_os_flow_tester_btn_dnd_on"
+            android:title="system/set?mode=dnd&amp;value=on" />
+
+        <Preference
+            android:key="zepp_os_flow_tester_btn_find_phone"
+            android:title="find_phone/open" />
+
+        <Preference
+            android:key="zepp_os_flow_tester_btn_alarm_open"
+            android:title="alarm/open" />
+    </PreferenceCategory>
+</androidx.preference.PreferenceScreen>

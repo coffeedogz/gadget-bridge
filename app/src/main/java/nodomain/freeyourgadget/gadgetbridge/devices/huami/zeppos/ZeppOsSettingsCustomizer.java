@@ -57,6 +57,7 @@ import nodomain.freeyourgadget.gadgetbridge.devices.huami.HuamiConst;
 import nodomain.freeyourgadget.gadgetbridge.devices.huami.HuamiSettingsCustomizer;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huami.HuamiVibrationPatternNotificationType;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.huami.zeppos.ZeppOsConsole;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huami.zeppos.services.ZeppOsConfigService;
 import nodomain.freeyourgadget.gadgetbridge.util.AndroidUtils;
 import nodomain.freeyourgadget.gadgetbridge.util.PermissionsUtils;
@@ -93,6 +94,24 @@ public class ZeppOsSettingsCustomizer extends HuamiSettingsCustomizer {
                 final Intent intent = new Intent(handler.getContext(), ZeppOsCommandConsoleActivity.class);
                 intent.putExtra(GBDevice.EXTRA_DEVICE, device);
                 handler.getContext().startActivity(intent);
+                return true;
+            });
+        }
+
+        final Preference flowLabLogs = handler.findPreference("zepp_os_flow_lab_btn_logs");
+        if (flowLabLogs != null) {
+            flowLabLogs.setOnPreferenceClickListener(preference -> {
+                final Intent intent = new Intent(handler.getContext(), ZeppOsCommandConsoleActivity.class);
+                intent.putExtra(GBDevice.EXTRA_DEVICE, device);
+                handler.getContext().startActivity(intent);
+                return true;
+            });
+        }
+
+        final Preference flowLabClearLogs = handler.findPreference("zepp_os_flow_lab_btn_clear_logs");
+        if (flowLabClearLogs != null) {
+            flowLabClearLogs.setOnPreferenceClickListener(preference -> {
+                ZeppOsConsole.INSTANCE.clear();
                 return true;
             });
         }
@@ -471,7 +490,16 @@ public class ZeppOsSettingsCustomizer extends HuamiSettingsCustomizer {
                 // TODO: These are temporary for debugging and will be removed
                 handler.findPreference("zepp_os_assistant_btn_trigger"),
                 handler.findPreference("zepp_os_assistant_btn_send_simple"),
-                handler.findPreference("zepp_os_assistant_btn_send_complex")
+                handler.findPreference("zepp_os_assistant_btn_send_complex"),
+                handler.findPreference("zepp_os_flow_tester_btn_send"),
+                handler.findPreference("zepp_os_flow_tester_btn_send_with_transcript"),
+                handler.findPreference("zepp_os_flow_tester_btn_stopwatch_open"),
+                handler.findPreference("zepp_os_flow_tester_btn_stopwatch_start"),
+                handler.findPreference("zepp_os_flow_tester_btn_stopwatch_pause"),
+                handler.findPreference("zepp_os_flow_tester_btn_timer_15"),
+                handler.findPreference("zepp_os_flow_tester_btn_dnd_on"),
+                handler.findPreference("zepp_os_flow_tester_btn_find_phone"),
+                handler.findPreference("zepp_os_flow_tester_btn_alarm_open")
         );
 
         for (final Preference btn : wifiFtpButtons) {

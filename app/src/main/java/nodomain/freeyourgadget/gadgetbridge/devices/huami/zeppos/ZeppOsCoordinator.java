@@ -592,6 +592,11 @@ public abstract class ZeppOsCoordinator extends HuamiCoordinator {
         if (supportsAssistant(device)) {
             developer.add(R.xml.devicesettings_zeppos_assistant);
         }
+        // Keep the raw protocol tester accessible in debug builds even when the
+        // assistant capability has not been reported yet.
+        if (BuildConfig.DEBUG || supportsAssistant(device)) {
+            developer.add(R.xml.devicesettings_zeppos_flow_tester);
+        }
         if (supportsWifiHotspot(device)) {
             developer.add(R.xml.devicesettings_wifi_hotspot);
         }
