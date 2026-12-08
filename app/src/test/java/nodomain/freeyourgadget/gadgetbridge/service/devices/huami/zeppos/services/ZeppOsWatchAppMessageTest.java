@@ -18,6 +18,7 @@ package nodomain.freeyourgadget.gadgetbridge.service.devices.huami.zeppos.servic
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -51,6 +52,7 @@ import nodomain.freeyourgadget.gadgetbridge.externalevents.WatchAppMessageIntent
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huami.zeppos.ZeppOsSupport;
 import nodomain.freeyourgadget.gadgetbridge.test.TestBase;
+import nodomain.freeyourgadget.gadgetbridge.util.Prefs;
 
 public class ZeppOsWatchAppMessageTest extends TestBase {
     private static final String ADDRESS = "AA:BB:CC:DD:EE:01";
@@ -186,6 +188,51 @@ public class ZeppOsWatchAppMessageTest extends TestBase {
         assertNotNull(intent);
         assertEquals("com.example.one", intent.getPackage());
         assertEquals("", intent.getStringExtra(WatchAppMessageIntents.EXTRA_PAYLOAD));
+    }
+
+    @Test
+    public void togglingTheOptInAppliesWithoutReconnecting() {
+        service.handlePayload(openFrame());
+        verify(support, never()).writeToChunked2021(anyString(), anyShort(), any(byte[].class), anyBoolean());
+
+        toggle(true);
+        assertEquals(ZeppOsJsMessage.PHONE_PORT, ZeppOsJsMessage.parse(captureWrite("js app open")).port2);
+
+        clearInvocations(support);
+        service.sendWatchAppMessage(APP_ID, base64(BODY));
+        assertEquals(20, ZeppOsJsMessage.parse(captureWrite("js app message")).port1);
+
+        clearInvocations(support);
+        toggle(false);
+        service.sendWatchAppMessage(APP_ID, base64(BODY));
+        verify(support, never()).writeToChunked2021(anyString(), anyShort(), any(byte[].class), anyBoolean());
+
+        toggle(true);
+        service.sendWatchAppMessage(APP_ID, base64(BODY));
+        assertEquals(20, ZeppOsJsMessage.parse(captureWrite("js app message")).port1);
+    }
+
+    @Test
+    public void closedSessionIsNotOpenedByLaterOptIn() {
+        service.handlePayload(openFrame());
+        final byte[] close = openFrame();
+        close[2] = ZeppOsJsMessage.TYPE_CLOSE;
+        service.handlePayload(close);
+        toggle(true);
+        verify(support, never()).writeToChunked2021(anyString(), anyShort(), any(byte[].class), anyBoolean());
+    }
+
+    @Test
+    public void unrelatedConfigIsNotHandled() {
+        assertFalse(service.onSendConfiguration("something_else", new Prefs(GBApplication.getDeviceSpecificSharedPrefs(ADDRESS))));
+    }
+
+    private void toggle(final boolean enabled) {
+        GBApplication.getDeviceSpecificSharedPrefs(ADDRESS).edit()
+                .putBoolean(IntentApiReceiver.THIRD_PARTY_APPS_WATCH_APP_MESSAGES, enabled)
+                .commit();
+        assertTrue(service.onSendConfiguration(IntentApiReceiver.THIRD_PARTY_APPS_WATCH_APP_MESSAGES,
+                new Prefs(GBApplication.getDeviceSpecificSharedPrefs(ADDRESS))));
     }
 
     private void allow() {

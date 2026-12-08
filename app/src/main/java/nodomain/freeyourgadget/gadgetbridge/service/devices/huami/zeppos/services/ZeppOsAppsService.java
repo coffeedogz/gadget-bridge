@@ -38,6 +38,7 @@ import nodomain.freeyourgadget.gadgetbridge.impl.GBDeviceApp;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huami.zeppos.AbstractZeppOsService;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huami.zeppos.ZeppOsSupport;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huami.zeppos.ZeppOsTransactionBuilder;
+import nodomain.freeyourgadget.gadgetbridge.util.Prefs;
 import nodomain.freeyourgadget.gadgetbridge.util.StringUtils;
 
 public class ZeppOsAppsService extends AbstractZeppOsService {
@@ -60,6 +61,7 @@ public class ZeppOsAppsService extends AbstractZeppOsService {
 
     private final List<GBDeviceApp> apps = new ArrayList<>();
     private final ConcurrentHashMap<Integer, Integer> watchPorts = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<Integer, ZeppOsJsMessage.Frame> pendingOpens = new ConcurrentHashMap<>();
 
     public ZeppOsAppsService(final ZeppOsSupport support) {
         super(support, false);
@@ -99,6 +101,21 @@ public class ZeppOsAppsService extends AbstractZeppOsService {
     @Override
     public void dispose() {
         watchPorts.clear();
+        pendingOpens.clear();
+    }
+
+    @Override
+    public boolean onSendConfiguration(final String config, final Prefs prefs) {
+        if (!IntentApiReceiver.THIRD_PARTY_APPS_WATCH_APP_MESSAGES.equals(config)) {
+            return false;
+        }
+        if (prefs.getBoolean(config, false)) {
+            for (final ZeppOsJsMessage.Frame open : pendingOpens.values()) {
+                openSession(open);
+            }
+        }
+        pendingOpens.clear();
+        return true;
     }
 
     public List<GBDeviceApp> getApps() {
@@ -140,26 +157,36 @@ public class ZeppOsAppsService extends AbstractZeppOsService {
             LOG.warn("Malformed js payload, {} bytes", payload == null ? 0 : payload.length);
             return;
         }
-        if (!messagesAllowed()) {
-            LOG.info("Watch app messages not allowed, ignoring js type {}", frame.type);
-            return;
-        }
+        final boolean allowed = messagesAllowed();
         switch (frame.type) {
             case ZeppOsJsMessage.TYPE_OPEN:
-                watchPorts.put(frame.appId, frame.port1);
-                final byte[] ack = ZeppOsJsMessage.encodeOpenAck(frame);
-                if (ack != null) {
-                    write("js app open", ack);
+                if (allowed) {
+                    openSession(frame);
+                } else {
+                    pendingOpens.put(frame.appId, frame);
                 }
                 return;
             case ZeppOsJsMessage.TYPE_CLOSE:
                 watchPorts.remove(frame.appId);
+                pendingOpens.remove(frame.appId);
                 return;
             case ZeppOsJsMessage.TYPE_MESSAGE:
-                deliver(frame);
+                if (allowed) {
+                    deliver(frame);
+                } else {
+                    LOG.info("Watch app messages not allowed, ignoring js type {}", frame.type);
+                }
                 return;
             default:
                 LOG.info("Ignoring js type {}", frame.type);
+        }
+    }
+
+    private void openSession(final ZeppOsJsMessage.Frame open) {
+        watchPorts.put(open.appId, open.port1);
+        final byte[] ack = ZeppOsJsMessage.encodeOpenAck(open);
+        if (ack != null) {
+            write("js app open", ack);
         }
     }
 
