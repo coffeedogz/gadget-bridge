@@ -19,6 +19,7 @@ package nodomain.freeyourgadget.gadgetbridge.devices.huawei;
 import androidx.annotation.NonNull;
 
 import java.util.List;
+import java.util.Set;
 
 import de.greenrobot.dao.AbstractDao;
 import de.greenrobot.dao.Property;
@@ -57,6 +58,54 @@ public class HuaweiArrhythmiaPpgSampleProvider extends AbstractTimeSampleProvide
     @Override
     public HuaweiArrhythmiaPpgSample createSample() {
         return new HuaweiArrhythmiaPpgSample();
+    }
+
+    /**
+     * Timestamp of the oldest stored sample without waveform details at or after
+     * {@code fromTimestamp}, or 0 if none. Used to heal incomplete history on the next sync.
+     */
+    public long getFirstIncompleteTimestamp(final long fromTimestamp) {
+        Device dbDevice = DBHelper.findDevice(getDevice(), getSession());
+        if (dbDevice == null)
+            return 0;
+        List<HuaweiArrhythmiaPpgSample> samples = getSampleDao().queryBuilder()
+                .where(HuaweiArrhythmiaPpgSampleDao.Properties.DeviceId.eq(dbDevice.getId()),
+                        HuaweiArrhythmiaPpgSampleDao.Properties.Details.isNull(),
+                        HuaweiArrhythmiaPpgSampleDao.Properties.Timestamp.ge(fromTimestamp))
+                .orderAsc(HuaweiArrhythmiaPpgSampleDao.Properties.Timestamp)
+                .limit(1)
+                .list();
+        if (samples.isEmpty())
+            return 0;
+        return samples.get(0).getTimestamp();
+    }
+
+    /**
+     * Marks the samples without details in the given range that were not received during the
+     * last download as attempted (empty details), so they are not requested on every sync.
+     *
+     * @return the number of marked samples
+     */
+    public int markUnreceivedIncompleteSamples(final long fromTimestamp, final long toTimestamp,
+                                               final Set<Long> receivedTimestamps) {
+        Device dbDevice = DBHelper.findDevice(getDevice(), getSession());
+        if (dbDevice == null)
+            return 0;
+        List<HuaweiArrhythmiaPpgSample> samples = getSampleDao().queryBuilder()
+                .where(HuaweiArrhythmiaPpgSampleDao.Properties.DeviceId.eq(dbDevice.getId()),
+                        HuaweiArrhythmiaPpgSampleDao.Properties.Details.isNull(),
+                        HuaweiArrhythmiaPpgSampleDao.Properties.Timestamp.ge(fromTimestamp),
+                        HuaweiArrhythmiaPpgSampleDao.Properties.Timestamp.le(toTimestamp))
+                .list();
+        int marked = 0;
+        for (HuaweiArrhythmiaPpgSample sample : samples) {
+            if (receivedTimestamps.contains(sample.getTimestamp()))
+                continue;
+            sample.setDetails(new byte[0]);
+            getSampleDao().update(sample);
+            marked++;
+        }
+        return marked;
     }
 
     public long getLastFetchTimestamp() {
