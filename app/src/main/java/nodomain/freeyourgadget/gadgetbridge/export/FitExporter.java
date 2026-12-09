@@ -48,6 +48,7 @@ import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.RecordDat
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.enums.Event;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.enums.EventType;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.enums.GarminSport;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.enums.Intensity;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitActivity;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitEvent;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitFileCreator;
@@ -94,12 +95,6 @@ public class FitExporter {
     private static final int LMT_SPLIT = 9;
     private static final int LMT_SET = 10;
     private static final int LMT_TIMESTAMP_CORRELATION = 11;
-
-    // FIT lap intensity codes (from intensity_t in the FIT spec)
-    private static final int FIT_INTENSITY_ACTIVE = 0;
-    private static final int FIT_INTENSITY_REST = 1;
-    private static final int FIT_INTENSITY_WARMUP = 2;
-    private static final int FIT_INTENSITY_COOLDOWN = 3;
 
     // Tiny-segment threshold: ActivityTrack segments smaller than this are dropped
     // from the lap stream (their records still emit in the FIT record stream — only
@@ -161,14 +156,14 @@ public class FitExporter {
         }
     }
 
-    private static int mapIntensity(final ActivityTrack.SegmentIntensity intensity) {
+    private static Intensity mapIntensity(final ActivityTrack.SegmentIntensity intensity) {
         return switch (intensity) {
-            case REST -> FIT_INTENSITY_REST;
-            case WARMUP -> FIT_INTENSITY_WARMUP;
-            case COOLDOWN -> FIT_INTENSITY_COOLDOWN;
+            case REST -> Intensity.REST;
+            case WARMUP -> Intensity.WARMUP;
+            case COOLDOWN -> Intensity.COOLDOWN;
             // UNKNOWN defaults to active so that importers that filter by intensity still
             // surface the lap.
-            case ACTIVE, UNKNOWN -> FIT_INTENSITY_ACTIVE;
+            case ACTIVE, UNKNOWN -> Intensity.ACTIVE;
         };
     }
 

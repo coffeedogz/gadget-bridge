@@ -7,6 +7,7 @@ import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.FitFile
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.RecordData
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.enums.Event
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.enums.EventType
+import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.enums.Intensity
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.AbstractFitRecord
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitLap
 import org.junit.Assert.assertEquals
@@ -16,7 +17,7 @@ import java.util.Date
 
 class FitActivityTrackProviderIntervalTest {
 
-    private class Lap(val start: Long, val intensity: Int?, val distance: Double? = null)
+    private class Lap(val start: Long, val intensity: Intensity?, val distance: Double? = null)
 
     /** Encodes one record per second over [seconds] and the given laps, then parses the file back. */
     private fun track(seconds: Int, vararg laps: Lap): ActivityTrack {
@@ -49,9 +50,9 @@ class FitActivityTrackProviderIntervalTest {
     fun workAndRestLaps_becomeActiveAndRestSegments() {
         val track = track(
             30,
-            Lap(START, 0, 1000.0),
-            Lap(START + 10, 1, 0.0),
-            Lap(START + 20, 0, 980.0),
+            Lap(START, Intensity.ACTIVE, 1000.0),
+            Lap(START + 10, Intensity.REST, 0.0),
+            Lap(START + 20, Intensity.ACTIVE, 980.0),
         )
         assertEquals(listOf(SegmentIntensity.ACTIVE, SegmentIntensity.REST, SegmentIntensity.ACTIVE), track.intensities())
         assertEquals(listOf(10, 10, 10), track.segments.map { it.size })
@@ -60,32 +61,32 @@ class FitActivityTrackProviderIntervalTest {
 
     @Test
     fun recoveryAndIntervalLaps_areRestAndActive() {
-        val track = track(20, Lap(START, 5), Lap(START + 10, 4))
+        val track = track(20, Lap(START, Intensity.INTERVAL), Lap(START + 10, Intensity.RECOVERY))
         assertEquals(listOf(SegmentIntensity.ACTIVE, SegmentIntensity.REST), track.intensities())
     }
 
     @Test
     fun autoLapsWithoutRest_stayUnknown() {
-        val track = track(30, Lap(START, 0), Lap(START + 10, 0), Lap(START + 20, 0))
+        val track = track(30, Lap(START, Intensity.ACTIVE), Lap(START + 10, Intensity.ACTIVE), Lap(START + 20, Intensity.ACTIVE))
         assertEquals(List(3) { SegmentIntensity.UNKNOWN }, track.intensities())
     }
 
     @Test
     fun warmupAndCooldown_areKept() {
-        val track = track(30, Lap(START, 2), Lap(START + 10, 1), Lap(START + 20, 3))
+        val track = track(30, Lap(START, Intensity.WARMUP), Lap(START + 10, Intensity.REST), Lap(START + 20, Intensity.COOLDOWN))
         assertEquals(listOf(SegmentIntensity.WARMUP, SegmentIntensity.REST, SegmentIntensity.COOLDOWN), track.intensities())
     }
 
     @Test
     fun warmupAndCooldownWithoutRest_leaveActiveLapsUnknown() {
-        val track = track(30, Lap(START, 2), Lap(START + 10, 0), Lap(START + 20, 3))
+        val track = track(30, Lap(START, Intensity.WARMUP), Lap(START + 10, Intensity.ACTIVE), Lap(START + 20, Intensity.COOLDOWN))
         assertEquals(listOf(SegmentIntensity.WARMUP, SegmentIntensity.UNKNOWN, SegmentIntensity.COOLDOWN), track.intensities())
     }
 
     @Test
     fun lapsStartingBetweenRecords_openTheLastOne() {
         // the 0 s lap at START + 10 has no record of its own; the record at START + 10 opens the lap after it
-        val track = track(20, Lap(START, 0), Lap(START + 10, 1), Lap(START + 10, 0))
+        val track = track(20, Lap(START, Intensity.ACTIVE), Lap(START + 10, Intensity.REST), Lap(START + 10, Intensity.ACTIVE))
         assertEquals(listOf(SegmentIntensity.ACTIVE, SegmentIntensity.ACTIVE), track.intensities())
         assertEquals(listOf(10, 10), track.segments.map { it.size })
     }

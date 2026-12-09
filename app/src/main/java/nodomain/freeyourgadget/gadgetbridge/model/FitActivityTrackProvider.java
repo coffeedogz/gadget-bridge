@@ -35,6 +35,7 @@ import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.RecordDat
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.enums.Event;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.enums.EventType;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.enums.ExerciseCategory;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.enums.Intensity;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.exception.FitParseException;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitLap;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitLength;
@@ -230,22 +231,18 @@ public class FitActivityTrackProvider implements ActivityTrackProvider {
         return eventType == null || eventType == EventType.STOP;
     }
 
-    /**
-     * Maps the FIT {@code lap.intensity} enum: active 0, rest 1, warmup 2, cooldown 3,
-     * recovery 4, interval 5, other 6, main 7.
-     */
     @NonNull
     static ActivityTrack.SegmentIntensity intensityOf(@NonNull final FitLap lap) {
-        final Integer intensity = lap.getIntensity();
+        final Intensity intensity = lap.getIntensity();
         if (intensity == null) {
             return ActivityTrack.SegmentIntensity.UNKNOWN;
         }
         return switch (intensity) {
-            case 0, 5, 7 -> ActivityTrack.SegmentIntensity.ACTIVE;
-            case 1, 4 -> ActivityTrack.SegmentIntensity.REST;
-            case 2 -> ActivityTrack.SegmentIntensity.WARMUP;
-            case 3 -> ActivityTrack.SegmentIntensity.COOLDOWN;
-            default -> ActivityTrack.SegmentIntensity.UNKNOWN;
+            case ACTIVE, INTERVAL, MAIN -> ActivityTrack.SegmentIntensity.ACTIVE;
+            case REST, RECOVERY -> ActivityTrack.SegmentIntensity.REST;
+            case WARMUP -> ActivityTrack.SegmentIntensity.WARMUP;
+            case COOLDOWN -> ActivityTrack.SegmentIntensity.COOLDOWN;
+            case OTHER -> ActivityTrack.SegmentIntensity.UNKNOWN;
         };
     }
 

@@ -693,7 +693,7 @@
         {"num":20,"name":"max_power","base":"UINT16","UOM":"WATT"},
         {"num":21,"name":"total_ascent","base":"UINT16","UOM":"METER"},
         {"num":22,"name":"total_descent","base":"UINT16","UOM":"METER"},
-        {"num":23,"name":"intensity","base":"ENUM"},
+        {"num":23,"name":"intensity","base":"ENUM","type":"Intensity"},
         {"num":24,"name":"lap_trigger","base":"ENUM"},
         {"num":25,"name":"sport","base":"ENUM"},
         {"num":26,"name":"event_group","base":"UINT8"},
