@@ -43,6 +43,8 @@ import nodomain.freeyourgadget.gadgetbridge.R;
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventBatteryInfo;
 import nodomain.freeyourgadget.gadgetbridge.devices.oplayer.OPlayerConstants;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
+import nodomain.freeyourgadget.gadgetbridge.model.CallSpec;
+import nodomain.freeyourgadget.gadgetbridge.model.NotificationSpec;
 import nodomain.freeyourgadget.gadgetbridge.service.btle.AbstractBTLESingleDeviceSupport;
 import nodomain.freeyourgadget.gadgetbridge.service.btle.TransactionBuilder;
 import nodomain.freeyourgadget.gadgetbridge.util.GB;
@@ -122,6 +124,46 @@ public class OPlayerDeviceSupport extends AbstractBTLESingleDeviceSupport {
     @Override
     public void onSetTime() {
         enqueue(OPlayerProtocol.buildSetTime(Calendar.getInstance(), use12h(), nextSequence()));
+    }
+
+    @Override
+    public void onNotification(@NonNull final NotificationSpec notificationSpec) {
+        // TODO the type byte probably selects the icon on the watch; only 0x00 (call) is known so far
+        final String text = joinNonEmpty(": ",
+                notificationSpec.getSender() != null ? notificationSpec.getSender() : notificationSpec.getTitle(),
+                notificationSpec.getBody());
+        if (text.isEmpty()) {
+            return;
+        }
+        enqueue(OPlayerProtocol.buildNotification(OPlayerProtocol.NOTIFICATION_TYPE_CALL, text, nextSequence()));
+    }
+
+    @Override
+    public void onSetCallState(final CallSpec callSpec) {
+        // Only incoming calls are known; the vendor app sends nothing when a call is accepted or ended,
+        // and the watch keeps vibrating until it times out.
+        if (callSpec.getCommand() != CallSpec.CALL_INCOMING) {
+            return;
+        }
+        final String caller = callSpec.getName() != null ? callSpec.getName() : callSpec.getNumber();
+        if (caller == null || caller.isEmpty()) {
+            return;
+        }
+        enqueue(OPlayerProtocol.buildNotification(OPlayerProtocol.NOTIFICATION_TYPE_CALL, caller, nextSequence()));
+    }
+
+    private static String joinNonEmpty(final String separator, final String... parts) {
+        final StringBuilder sb = new StringBuilder();
+        for (final String part : parts) {
+            if (part == null || part.trim().isEmpty()) {
+                continue;
+            }
+            if (sb.length() > 0) {
+                sb.append(separator);
+            }
+            sb.append(part.trim());
+        }
+        return sb.toString();
     }
 
     @Override

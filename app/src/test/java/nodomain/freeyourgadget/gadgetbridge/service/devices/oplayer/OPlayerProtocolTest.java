@@ -80,6 +80,22 @@ public class OPlayerProtocolTest {
     }
 
     @Test
+    public void notificationMissedCalls() {
+        // vendor app on Pixel 8a, "missed calls" notification of the phone app
+        assertArrayEquals(
+                hex("ba2000280011008506006000230045006e007400670061006e00670065006e006500200041006e007200750066006500"),
+                OPlayerProtocol.buildNotification(OPlayerProtocol.NOTIFICATION_TYPE_CALL, "Entgangene Anrufe", 0x0085));
+    }
+
+    @Test
+    public void notificationIsShortened() {
+        final String longText = "x".repeat(200);
+        final byte[] frame = OPlayerProtocol.buildNotification(0, longText, 1);
+        assertEquals(13 + 1 + 2 * OPlayerProtocol.NOTIFICATION_MAX_CHARS, frame.length);
+        assertNotNull(OPlayerProtocol.parse(frame));
+    }
+
+    @Test
     public void unbind() {
         // vendor app, "remove watch"
         assertArrayEquals(hex("ba20000500b2006a0400420000"), OPlayerProtocol.buildUnbind(0x006a));

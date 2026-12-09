@@ -18,6 +18,7 @@ package nodomain.freeyourgadget.gadgetbridge.service.devices.oplayer;
 
 import androidx.annotation.Nullable;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Calendar;
 
@@ -50,6 +51,7 @@ public final class OPlayerProtocol {
     public static final int GROUP_SETTINGS = 0x02;
     public static final int GROUP_DEVICE = 0x04;
     public static final int GROUP_FIND = 0x05;
+    public static final int GROUP_NOTIFICATION = 0x06;
     public static final int GROUP_BIND = 0x83;
 
     public static final int CMD_SET_TIME = 0x20;          // group 0x02
@@ -62,7 +64,18 @@ public final class OPlayerProtocol {
     public static final int CMD_BIND_CONFIRM_RESPONSE = 0x45; // group 0x04
     public static final int CMD_UNBIND = 0x42;            // group 0x04, answered with 0x43
 
+    public static final int CMD_NOTIFICATION = 0x60;      // group 0x06
+
     public static final int BIND_ID_LENGTH = 6;
+
+    /** Type byte the vendor app uses for incoming calls (and for the "missed calls" notification). */
+    public static final int NOTIFICATION_TYPE_CALL = 0x00;
+
+    /**
+     * Longest text we send. Keeps the frame (13 + 1 + 2 * 80 = 174 bytes) below the
+     * negotiated MTU of 185. How much the watch can display is not known yet.
+     */
+    public static final int NOTIFICATION_MAX_CHARS = 80;
 
     private OPlayerProtocol() {}
 
@@ -230,6 +243,21 @@ public final class OPlayerProtocol {
      */
     public static byte[] buildUnbind(final int sequence) {
         return buildFrame(GROUP_DEVICE, CMD_UNBIND, new byte[0], sequence);
+    }
+
+    /**
+     * Notification or incoming call (group 0x06, command 0x60), answered with an empty 0x06/0x60.
+     * Payload: 1 type byte, then the text as UTF-16LE without terminator.
+     */
+    public static byte[] buildNotification(final int type, final String text, final int sequence) {
+        final String shortened = text.length() > NOTIFICATION_MAX_CHARS
+                ? text.substring(0, NOTIFICATION_MAX_CHARS)
+                : text;
+        final byte[] utf16 = shortened.getBytes(StandardCharsets.UTF_16LE);
+        final byte[] payload = new byte[1 + utf16.length];
+        payload[0] = (byte) type;
+        System.arraycopy(utf16, 0, payload, 1, utf16.length);
+        return buildFrame(GROUP_NOTIFICATION, CMD_NOTIFICATION, payload, sequence);
     }
 
     /** "CE:66:3C:70:4C:00" -> ce 66 3c 70 4c 00 */
