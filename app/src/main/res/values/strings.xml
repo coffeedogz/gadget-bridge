@@ -6633,6 +6633,7 @@ The result is the average of all the measurements.</string>
 
     <string name="devicetype_soundpeats_q3_pro" translatable="false">SOUNDPEATS Q3 Pro</string>
     <string name="devicetype_baseus_bowie_mc1" translatable="false">Baseus Bowie MC1</string>
+    <string name="devicetype_crane_sb1332hs" translatable="false">Crane SB1332HS</string>
     <string name="baseus_eq_classic" translatable="false">Baseus Classic</string>
     <string name="baseus_eq_hifi_live">Hi-Fi Live</string>
     <string name="baseus_eq_rock_classic">Rock Classic</string>
@@ -6933,4 +6934,5 @@ The result is the average of all the measurements.</string>
     <string name="magic_touch_head_init_title">Massage head init</string>
     <string name="magic_touch_unplug_charger">Unplug the charger to control the massager</string>
     <string name="magic_touch_turn_on_first">Turn the massager on first</string>
+    <string name="oplayer_bound_to_other_app">The watch is still paired with another app. Remove it there first, or reset the watch, then connect again.</string>
 </resources>

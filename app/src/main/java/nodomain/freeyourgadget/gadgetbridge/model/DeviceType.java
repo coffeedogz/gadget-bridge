@@ -536,6 +536,7 @@ import nodomain.freeyourgadget.gadgetbridge.devices.ollee.OlleeDeviceCoordinator
 import nodomain.freeyourgadget.gadgetbridge.devices.onemoresonoflow.OneMoreSonoFlowCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.onemoresonoflow.OneMoreSonoFlowSECoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.onetouch.OneTouchCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.oplayer.OPlayerDeviceCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.oppo.OppoEncoAir2Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.oppo.OppoEncoAirCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.oppo.OppoEncoBuds2Coordinator;
@@ -1407,6 +1408,7 @@ public enum DeviceType {
     INNOVO_IP900BP_B(InnovoPulseOximeterCoordinator::new),
     ANKO_43721177(Anko43721177Coordinator::new),
     ANKO_43725717(Anko43725717Coordinator::new),
+    CRANE_SB1332HS(OPlayerDeviceCoordinator::new),
     TEST(TestDeviceCoordinator::new);
 
     private final CoordinatorBuilder coordinatorBuilder;
