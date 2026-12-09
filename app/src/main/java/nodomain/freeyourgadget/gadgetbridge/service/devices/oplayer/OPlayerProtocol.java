@@ -22,6 +22,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Calendar;
 
+import nodomain.freeyourgadget.gadgetbridge.model.NotificationType;
+
 /**
  * Frame format of the OPlayer watches (BAA1 write / BAA2 notify).
  *
@@ -68,8 +70,18 @@ public final class OPlayerProtocol {
 
     public static final int BIND_ID_LENGTH = 6;
 
-    /** Type byte the vendor app uses for incoming calls (and for the "missed calls" notification). */
+    // Type byte of 0x06/0x60, selects the icon on the watch (own test, see docs/oplayer-protocol.md)
+    /** Red phone; the vendor app uses it for incoming calls (and for the "missed calls" notification). */
     public static final int NOTIFICATION_TYPE_CALL = 0x00;
+    /** Generic speech bubble; also shown for the unknown types 0x0a-0x0e. */
+    public static final int NOTIFICATION_TYPE_GENERIC = 0x01;
+    public static final int NOTIFICATION_TYPE_SMS = 0x03;
+    public static final int NOTIFICATION_TYPE_FACEBOOK = 0x04;
+    public static final int NOTIFICATION_TYPE_MESSENGER = 0x05;
+    public static final int NOTIFICATION_TYPE_TWITTER = 0x06;
+    public static final int NOTIFICATION_TYPE_WHATSAPP = 0x07;
+    public static final int NOTIFICATION_TYPE_INSTAGRAM = 0x08;
+    public static final int NOTIFICATION_TYPE_LINKEDIN = 0x09;
 
     /**
      * Longest text we send. Keeps the frame (13 + 1 + 2 * 80 = 174 bytes) below the
@@ -258,6 +270,32 @@ public final class OPlayerProtocol {
         payload[0] = (byte) type;
         System.arraycopy(utf16, 0, payload, 1, utf16.length);
         return buildFrame(GROUP_NOTIFICATION, CMD_NOTIFICATION, payload, sequence);
+    }
+
+    /** Icon type for a Gadgetbridge notification type; everything without its own icon gets the generic one. */
+    public static int notificationTypeFor(final NotificationType type) {
+        if (type == null) {
+            return NOTIFICATION_TYPE_GENERIC;
+        }
+        switch (type) {
+            case GENERIC_SMS:
+            case GOOGLE_MESSENGER: // Google Messages, the SMS app on many phones
+                return NOTIFICATION_TYPE_SMS;
+            case FACEBOOK:
+                return NOTIFICATION_TYPE_FACEBOOK;
+            case FACEBOOK_MESSENGER:
+                return NOTIFICATION_TYPE_MESSENGER;
+            case TWITTER:
+                return NOTIFICATION_TYPE_TWITTER;
+            case WHATSAPP:
+                return NOTIFICATION_TYPE_WHATSAPP;
+            case INSTAGRAM:
+                return NOTIFICATION_TYPE_INSTAGRAM;
+            case LINKEDIN:
+                return NOTIFICATION_TYPE_LINKEDIN;
+            default:
+                return NOTIFICATION_TYPE_GENERIC;
+        }
     }
 
     /** "CE:66:3C:70:4C:00" -> ce 66 3c 70 4c 00 */

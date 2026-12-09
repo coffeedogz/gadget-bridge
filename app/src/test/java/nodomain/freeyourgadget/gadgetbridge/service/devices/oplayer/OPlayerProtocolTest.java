@@ -28,6 +28,7 @@ import org.junit.Test;
 import java.util.Calendar;
 import java.util.GregorianCalendar;
 
+import nodomain.freeyourgadget.gadgetbridge.model.NotificationType;
 import nodomain.freeyourgadget.gadgetbridge.util.GB;
 
 /**
@@ -93,6 +94,18 @@ public class OPlayerProtocolTest {
         final byte[] frame = OPlayerProtocol.buildNotification(0, longText, 1);
         assertEquals(13 + 1 + 2 * OPlayerProtocol.NOTIFICATION_MAX_CHARS, frame.length);
         assertNotNull(OPlayerProtocol.parse(frame));
+    }
+
+    @Test
+    public void notificationTypes() {
+        assertEquals(0x07, OPlayerProtocol.notificationTypeFor(NotificationType.WHATSAPP));
+        assertEquals(0x03, OPlayerProtocol.notificationTypeFor(NotificationType.GENERIC_SMS));
+        assertEquals(0x03, OPlayerProtocol.notificationTypeFor(NotificationType.GOOGLE_MESSENGER));
+        assertEquals(0x01, OPlayerProtocol.notificationTypeFor(NotificationType.GENERIC_EMAIL));
+        assertEquals(0x01, OPlayerProtocol.notificationTypeFor(null));
+        // type 0x07 frame as sent in own test N2 (text "Typ 07")
+        assertArrayEquals(hex("ba200012007e0007060060000d07540079007000200030003700"),
+                OPlayerProtocol.buildNotification(0x07, "Typ 07", 0x0007));
     }
 
     @Test

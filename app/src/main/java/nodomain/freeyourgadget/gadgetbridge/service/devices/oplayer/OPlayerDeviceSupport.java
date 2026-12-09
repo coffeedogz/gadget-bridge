@@ -128,14 +128,14 @@ public class OPlayerDeviceSupport extends AbstractBTLESingleDeviceSupport {
 
     @Override
     public void onNotification(@NonNull final NotificationSpec notificationSpec) {
-        // TODO the type byte probably selects the icon on the watch; only 0x00 (call) is known so far
         final String text = joinNonEmpty(": ",
                 notificationSpec.getSender() != null ? notificationSpec.getSender() : notificationSpec.getTitle(),
                 notificationSpec.getBody());
         if (text.isEmpty()) {
             return;
         }
-        enqueue(OPlayerProtocol.buildNotification(OPlayerProtocol.NOTIFICATION_TYPE_CALL, text, nextSequence()));
+        final int type = OPlayerProtocol.notificationTypeFor(notificationSpec.getType());
+        enqueue(OPlayerProtocol.buildNotification(type, text, nextSequence()));
     }
 
     @Override
