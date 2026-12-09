@@ -60,6 +60,7 @@ public final class OPlayerProtocol {
     public static final int CMD_BIND_RESPONSE = 0x02;     // group 0x83
     public static final int CMD_BIND_CONFIRM = 0x44;      // group 0x04
     public static final int CMD_BIND_CONFIRM_RESPONSE = 0x45; // group 0x04
+    public static final int CMD_UNBIND = 0x42;            // group 0x04, answered with 0x43
 
     public static final int BIND_ID_LENGTH = 6;
 
@@ -221,6 +222,14 @@ public final class OPlayerProtocol {
         System.arraycopy(watchMac, 0, payload, 6, 6);
         payload[12] = last;
         return payload;
+    }
+
+    /**
+     * Release the binding (group 0x04, command 0x42), sent by the vendor app when the watch is removed.
+     * Afterwards the watch reports no stored id and accepts a new one.
+     */
+    public static byte[] buildUnbind(final int sequence) {
+        return buildFrame(GROUP_DEVICE, CMD_UNBIND, new byte[0], sequence);
     }
 
     /** "CE:66:3C:70:4C:00" -> ce 66 3c 70 4c 00 */

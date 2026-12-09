@@ -21,6 +21,9 @@ import java.util.UUID;
 public final class OPlayerConstants {
     private OPlayerConstants() {}
 
+    /** Sent via onSendConfiguration() before the device is deleted in Gadgetbridge. */
+    public static final String ACTION_UNBIND = "oplayer_unbind";
+
     private static UUID uuid16(final int short16) {
         return UUID.fromString(String.format("0000%04x-0000-1000-8000-00805f9b34fb", short16));
     }

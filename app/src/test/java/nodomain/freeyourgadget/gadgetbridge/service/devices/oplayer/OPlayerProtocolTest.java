@@ -80,6 +80,12 @@ public class OPlayerProtocolTest {
     }
 
     @Test
+    public void unbind() {
+        // vendor app, "remove watch"
+        assertArrayEquals(hex("ba20000500b2006a0400420000"), OPlayerProtocol.buildUnbind(0x006a));
+    }
+
+    @Test
     public void parseBindResponse() {
         // reconnect: the watch reports the stored id + mac
         final OPlayerProtocol.Frame frame = OPlayerProtocol.parse(hex("ba30001100da0000830002000c533652cb314ace663c704c00"));

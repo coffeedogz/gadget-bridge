@@ -31,6 +31,7 @@ import androidx.annotation.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.IOException;
 import java.security.SecureRandom;
 import java.util.ArrayDeque;
 import java.util.Calendar;
@@ -40,6 +41,7 @@ import java.util.UUID;
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.R;
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventBatteryInfo;
+import nodomain.freeyourgadget.gadgetbridge.devices.oplayer.OPlayerConstants;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.service.btle.AbstractBTLESingleDeviceSupport;
 import nodomain.freeyourgadget.gadgetbridge.service.btle.TransactionBuilder;
@@ -120,6 +122,34 @@ public class OPlayerDeviceSupport extends AbstractBTLESingleDeviceSupport {
     @Override
     public void onSetTime() {
         enqueue(OPlayerProtocol.buildSetTime(Calendar.getInstance(), use12h(), nextSequence()));
+    }
+
+    @Override
+    public void onSendConfiguration(final String config) {
+        if (OPlayerConstants.ACTION_UNBIND.equals(config)) {
+            unbind();
+            return;
+        }
+        super.onSendConfiguration(config);
+    }
+
+    /**
+     * Sends 0x04/0x42 right away, bypassing the command queue, because Gadgetbridge disconnects
+     * right after {@code prepareDeviceForDeletion()}. The watch answers within ~80 ms.
+     */
+    private void unbind() {
+        LOG.info("Releasing binding on the watch");
+        resetCommandQueue();
+        try {
+            final TransactionBuilder builder = createTransactionBuilder("unbind");
+            builder.write(UUID_CHAR_BAA1_WRITE, OPlayerProtocol.buildUnbind(nextSequence()));
+            builder.queueImmediately();
+            Thread.sleep(500);
+        } catch (final IOException e) {
+            LOG.warn("Could not release binding", e);
+        } catch (final InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     @Override

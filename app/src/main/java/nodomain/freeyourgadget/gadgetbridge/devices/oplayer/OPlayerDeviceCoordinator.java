@@ -20,6 +20,7 @@ import androidx.annotation.NonNull;
 
 import java.util.regex.Pattern;
 
+import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.R;
 import nodomain.freeyourgadget.gadgetbridge.devices.AbstractBLEDeviceCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
@@ -63,6 +64,14 @@ public class OPlayerDeviceCoordinator extends AbstractBLEDeviceCoordinator {
     @Override
     public DeviceSupport createDeviceSupport(@NonNull final GBDevice device) {
         return new OPlayerDeviceSupport();
+    }
+
+    @Override
+    protected void prepareDeviceForDeletion(@NonNull final GBDevice gbDevice) {
+        // Release the binding, otherwise the watch keeps rejecting other apps (and a new Gadgetbridge id)
+        if (gbDevice.isConnected()) {
+            GBApplication.deviceService(gbDevice).onSendConfiguration(OPlayerConstants.ACTION_UNBIND);
+        }
     }
 
     @Override
