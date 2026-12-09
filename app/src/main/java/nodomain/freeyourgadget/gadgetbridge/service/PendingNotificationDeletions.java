@@ -16,6 +16,7 @@
     along with this program.  If not, see <https://www.gnu.org/licenses/>. */
 package nodomain.freeyourgadget.gadgetbridge.service;
 
+import androidx.annotation.GuardedBy;
 import androidx.annotation.NonNull;
 
 import org.slf4j.Logger;
@@ -38,6 +39,8 @@ import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
  * The device may still show such a notification once it is initialized, e.g. one from an earlier
  * connection, so its deletion is delivered then. Each id is held once, in the order of arrival, and
  * at most {@link #MAX_PER_DEVICE} per device.
+ * <p>
+ * Thread-safe: {@link #add(String, int)} and {@link #take(String)} may be called from any thread.
  */
 public class PendingNotificationDeletions {
     private static final Logger LOG = LoggerFactory.getLogger(PendingNotificationDeletions.class);
@@ -48,6 +51,8 @@ public class PendingNotificationDeletions {
      */
     static final int MAX_PER_DEVICE = 64;
 
+    /** Guarded by itself, as adding an id and dropping the oldest one must happen at once. */
+    @GuardedBy("pending")
     private final Map<String, LinkedHashSet<Integer>> pending = new HashMap<>();
 
     /**
@@ -65,20 +70,21 @@ public class PendingNotificationDeletions {
      */
     public void add(@NonNull final String deviceAddress, final int notificationId) {
         final String key = key(deviceAddress);
-        LinkedHashSet<Integer> ids = pending.get(key);
-        if (ids == null) {
-            ids = new LinkedHashSet<>();
-            pending.put(key, ids);
-        }
-        if (!ids.add(notificationId)) {
-            return;
-        }
-        if (ids.size() > MAX_PER_DEVICE) {
+        final Integer oldest;
+        synchronized (pending) {
+            LinkedHashSet<Integer> ids = pending.get(key);
+            if (ids == null) {
+                ids = new LinkedHashSet<>();
+                pending.put(key, ids);
+            }
+            if (!ids.add(notificationId) || ids.size() <= MAX_PER_DEVICE) {
+                return;
+            }
             final Iterator<Integer> it = ids.iterator();
-            final Integer oldest = it.next();
+            oldest = it.next();
             it.remove();
-            LOG.warn("Too many pending notification deletions for {}, dropping the oldest one ({})", deviceAddress, oldest);
         }
+        LOG.warn("Too many pending notification deletions for {}, dropping the oldest one ({})", deviceAddress, oldest);
     }
 
     /**
@@ -87,7 +93,11 @@ public class PendingNotificationDeletions {
      */
     @NonNull
     public List<Integer> take(@NonNull final String deviceAddress) {
-        final LinkedHashSet<Integer> ids = pending.remove(key(deviceAddress));
+        final String key = key(deviceAddress);
+        final LinkedHashSet<Integer> ids;
+        synchronized (pending) {
+            ids = pending.remove(key);
+        }
         if (ids == null) {
             return new ArrayList<>();
         }

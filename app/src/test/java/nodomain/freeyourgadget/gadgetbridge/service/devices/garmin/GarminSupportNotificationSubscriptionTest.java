@@ -89,7 +89,7 @@ public class GarminSupportNotificationSubscriptionTest extends TestBase {
                     thread.setUncaughtExceptionHandler((t, e) -> removalFailure.set(e));
                     removal.set(thread);
                     thread.start();
-                    awaitBlockedInOnDeleteNotificationOrTerminated(thread);
+                    awaitBlockedInOrTerminated(thread, "onDeleteNotification");
                 }
                 sent.add(bytes);
             }
@@ -387,6 +387,100 @@ public class GarminSupportNotificationSubscriptionTest extends TestBase {
     }
 
     /**
+     * Like a disconnection, disposing drops the held back notifications right away, so that a
+     * subscription without a new connection being established does not release them.
+     */
+    @Test
+    public void disposeDropsHeldBackNotifications() {
+        final List<byte[]> sent = new ArrayList<>();
+        final GarminSupport support = recordingNotificationUpdates(sent);
+
+        support.evaluateGBDeviceEvent(subscription(true));
+        support.startAwaitingNotificationSubscription();
+        support.onNotification(notification(1));
+
+        support.dispose();
+        supports.remove(support);
+
+        support.onNotificationConnectionInitialized();
+        support.evaluateGBDeviceEvent(subscription(true));
+        idleQuietPhase();
+        idleSeconds(30);
+        assertTrue(sent.isEmpty());
+    }
+
+    /**
+     * An initialization that completes while the instance is being disposed must not start the
+     * timeout again, which could release held back deletions into a disposed connection.
+     */
+    @Test
+    public void initializationAfterDisposeDoesNotStartTheTimeout() {
+        final List<byte[]> sent = new ArrayList<>();
+        final GarminSupport support = recordingNotificationUpdates(sent);
+
+        support.startAwaitingNotificationSubscription();
+        support.onDeleteNotification(1);
+        support.dispose();
+        supports.remove(support);
+
+        support.onNotificationConnectionInitialized();
+        assertNoTaskPending();
+        support.evaluateGBDeviceEvent(subscription(true));
+        idleQuietPhase();
+        idleSeconds(30);
+        assertTrue(sent.isEmpty());
+    }
+
+    /**
+     * Disposing waits for a notification update that is being sent, here the release of a held
+     * back notification at the end of the quiet phase, before it resets the notification state.
+     * Detects the wait by the dispose thread being blocked in resetNotificationConnection(), the
+     * method that takes the lock.
+     */
+    @Test
+    public void disposeWaitsForNotificationUpdateBeingSent() throws Exception {
+        final List<byte[]> sent = Collections.synchronizedList(new ArrayList<>());
+        final AtomicReference<Thread> dispose = new AtomicReference<>();
+        final AtomicReference<Throwable> disposeFailure = new AtomicReference<>();
+        final AtomicBoolean disposeWaited = new AtomicBoolean();
+
+        final GarminSupport support = register(new GarminSupport() {
+            @Override
+            void sendOutgoingMessage(final String taskName, final GFDIMessage message) {
+                if (!(message instanceof NotificationUpdateMessage)) {
+                    return;
+                }
+                if (dispose.get() == null) {
+                    final Thread thread = new Thread(this::dispose);
+                    thread.setUncaughtExceptionHandler((t, e) -> disposeFailure.set(e));
+                    dispose.set(thread);
+                    thread.start();
+                    disposeWaited.set(awaitBlockedInOrTerminated(thread, "resetNotificationConnection"));
+                }
+                sent.add(message.getOutgoingMessage());
+            }
+        });
+
+        support.startAwaitingNotificationSubscription();
+        support.onNotification(notification(1));
+        support.onNotificationConnectionInitialized();
+        support.evaluateGBDeviceEvent(subscription(true));
+        idleQuietPhase();
+
+        assertNotNull("held back notification was not released", dispose.get());
+        dispose.get().join(5000);
+        assertFalse("dispose did not finish", dispose.get().isAlive());
+        supports.remove(support);
+        if (disposeFailure.get() != null) {
+            throw new AssertionError("dispose failed", disposeFailure.get());
+        }
+        assertTrue("dispose did not wait for the notification update being sent", disposeWaited.get());
+        assertEquals(1, sent.size());
+        assertUpdate(sent.get(0), UPDATE_TYPE_ADD, 1);
+        assertNoTaskPending();
+    }
+
+    /**
      * Toggling the "send app notifications" preference is not a subscription by the watch and must
      * not release held back notifications.
      */
@@ -541,28 +635,30 @@ public class GarminSupportNotificationSubscriptionTest extends TestBase {
     }
 
     /**
-     * Waits until the removal thread is blocked on entering the lock in
-     * {@link GarminSupport#onDeleteNotification(int)}, which the current thread holds while sending,
-     * or has terminated.
+     * Waits until the thread is blocked on entering the lock in the given method of
+     * {@link GarminSupport}, which the current thread holds while sending, or has terminated.
+     *
+     * @return whether the thread is blocked in the given method
      */
-    private static void awaitBlockedInOnDeleteNotificationOrTerminated(final Thread thread) {
+    private static boolean awaitBlockedInOrTerminated(final Thread thread, final String methodName) {
         final long deadline = System.currentTimeMillis() + 5000;
         while (System.currentTimeMillis() < deadline) {
             final Thread.State state = thread.getState();
             if (state == Thread.State.TERMINATED) {
-                return;
+                return false;
             }
             if (state == Thread.State.BLOCKED) {
                 final StackTraceElement[] stackTrace = thread.getStackTrace();
                 if (stackTrace.length > 0
                         && GarminSupport.class.getName().equals(stackTrace[0].getClassName())
-                        && "onDeleteNotification".equals(stackTrace[0].getMethodName())) {
-                    return;
+                        && methodName.equals(stackTrace[0].getMethodName())) {
+                    return true;
                 }
             }
             Thread.yield();
         }
-        fail("removal thread neither blocked in onDeleteNotification nor finished");
+        fail("thread neither blocked in " + methodName + " nor finished");
+        return false;
     }
 
     private static void idleSeconds(final long seconds) {

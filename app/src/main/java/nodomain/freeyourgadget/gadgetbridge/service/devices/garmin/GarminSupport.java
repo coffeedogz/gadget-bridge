@@ -36,6 +36,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.widget.Toast;
 
+import androidx.annotation.GuardedBy;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
@@ -235,13 +236,19 @@ public class GarminSupport extends AbstractBTLESingleDeviceSupport implements IC
     private final Object notificationUpdateLock = new Object();
     /**
      * Whether the BLE connection is initialized, so that the fallback timeout may send held back
-     * notifications. Except in {@link #dispose()}, it is only changed under
-     * {@link #notificationUpdateLock} together with the state of the {@link NotificationsHandler},
-     * so that a timeout that is already running cannot release them while a disconnection is being
-     * handled. Per instance, unlike the state of the shared {@link GBDevice}, so that a timeout of a
-     * disposed instance never sends anything.
+     * notifications. It is only accessed under {@link #notificationUpdateLock} together with the
+     * state of the {@link NotificationsHandler}, so that a timeout that is already running cannot
+     * release them while a disconnection is being handled. Per instance, unlike the state of the
+     * shared {@link GBDevice}, so that a timeout of a disposed instance never sends anything.
      */
-    private volatile boolean notificationConnectionInitialized = false;
+    @GuardedBy("notificationUpdateLock")
+    private boolean notificationConnectionInitialized = false;
+    /**
+     * Whether this instance has been disposed, so that an initialization that completes on the
+     * Bluetooth thread while it is being disposed does not start the timeout again.
+     */
+    @GuardedBy("notificationUpdateLock")
+    private boolean notificationsDisposed = false;
     final ProtocolBufferHandler protocolBufferHandler;
     private final NotificationsHandler notificationsHandler;
     private final FileTransferHandler fileTransferHandler;
@@ -334,9 +341,11 @@ public class GarminSupport extends AbstractBTLESingleDeviceSupport implements IC
     public void dispose() {
         synchronized (ConnectionMonitor) {
             LOG.info("Garmin dispose()");
-            // not under notificationUpdateLock, the communicator is disposed below anyway
-            notificationConnectionInitialized = false;
-            mainHandler.removeCallbacks(notificationSubscriptionTimeout);
+            // Before the communicator is disposed, after any notification update in flight. Taking
+            // notificationUpdateLock under ConnectionMonitor cannot deadlock: nothing done under
+            // notificationUpdateLock takes ConnectionMonitor or blocks, as updates are only queued
+            // for BLE, never written to the RFCOMM socket.
+            resetNotificationConnection(true);
             resetFileSyncState();
             if (sleepAsAndroidSender != null) {
                 sleepAsAndroidSender.stopTracking();
@@ -497,11 +506,7 @@ public class GarminSupport extends AbstractBTLESingleDeviceSupport implements IC
         if (newState == BluetoothProfile.STATE_DISCONNECTED) {
             // Held back notifications are dropped, held back deletions are kept. The next
             // initialization starts holding back notifications again until the watch re-subscribes.
-            synchronized (notificationUpdateLock) {
-                notificationConnectionInitialized = false;
-                mainHandler.removeCallbacks(notificationSubscriptionTimeout);
-                notificationsHandler.onDisconnected();
-            }
+            resetNotificationConnection(false);
         }
         if (communicator != null) {
             communicator.onConnectionStateChange(gatt, status, newState);
@@ -876,6 +881,25 @@ public class GarminSupport extends AbstractBTLESingleDeviceSupport implements IC
     }
 
     /**
+     * To be called when the connection is lost or this instance is disposed. Stops the timeout and
+     * drops the held back notifications, see {@link NotificationsHandler#onDisconnected()}. Waits
+     * for a notification update that is being built or sent, and a timeout that is already
+     * running cannot release held back notifications afterwards.
+     *
+     * @param dispose whether this instance is disposed, so that it never starts the timeout again
+     */
+    private void resetNotificationConnection(final boolean dispose) {
+        synchronized (notificationUpdateLock) {
+            if (dispose) {
+                notificationsDisposed = true;
+            }
+            notificationConnectionInitialized = false;
+            mainHandler.removeCallbacks(notificationSubscriptionTimeout);
+            notificationsHandler.onDisconnected();
+        }
+    }
+
+    /**
      * To be called when the BLE connection has been initialized. Starts the fallback timeout for the
      * watch to (re-)subscribe to notifications, or, if it has already subscribed, the timer for the
      * end of its quiet phase.
@@ -883,6 +907,10 @@ public class GarminSupport extends AbstractBTLESingleDeviceSupport implements IC
     @VisibleForTesting
     void onNotificationConnectionInitialized() {
         synchronized (notificationUpdateLock) {
+            if (notificationsDisposed) {
+                LOG.debug("Not starting the notification subscription timeout, disposed");
+                return;
+            }
             notificationConnectionInitialized = true;
             scheduleNotificationSubscriptionTimeout();
         }

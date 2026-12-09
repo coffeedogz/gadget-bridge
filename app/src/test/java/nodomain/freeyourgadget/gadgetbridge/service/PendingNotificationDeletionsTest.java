@@ -17,6 +17,7 @@
 package nodomain.freeyourgadget.gadgetbridge.service;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -24,7 +25,10 @@ import org.junit.Test;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.test.TestBase;
@@ -106,6 +110,95 @@ public class PendingNotificationDeletionsTest extends TestBase {
         }
         assertEquals(expected, pending.take(ADDRESS));
         assertEquals(Collections.singletonList(42), pending.take(OTHER_ADDRESS));
+    }
+
+    @Test
+    public void concurrentDeletionsWithinTheBoundAreAllKept() throws Exception {
+        final int threads = 4;
+        final int idsPerThread = PendingNotificationDeletions.MAX_PER_DEVICE / threads;
+        // Few ids per round, so repeat to give the threads more chances to interleave
+        for (int round = 0; round < 50; round++) {
+            pending = new PendingNotificationDeletions();
+            addConcurrently(threads, idsPerThread);
+
+            final List<Integer> taken = pending.take(ADDRESS);
+            assertEquals(threads * idsPerThread, taken.size());
+            for (int thread = 0; thread < threads; thread++) {
+                assertEquals(idsOf(thread, idsPerThread, 0), keptIdsOf(taken, thread, idsPerThread));
+            }
+        }
+    }
+
+    @Test
+    public void concurrentDeletionsBeyondTheBoundKeepTheBound() throws Exception {
+        final int threads = 4;
+        final int idsPerThread = 250;
+        addConcurrently(threads, idsPerThread);
+
+        final List<Integer> taken = pending.take(ADDRESS);
+        assertEquals(PendingNotificationDeletions.MAX_PER_DEVICE, taken.size());
+        assertEquals(taken.size(), new HashSet<>(taken).size());
+        // Only the oldest are dropped, so each thread keeps its latest ids, in order
+        int kept = 0;
+        for (int thread = 0; thread < threads; thread++) {
+            final List<Integer> keptOfThread = keptIdsOf(taken, thread, idsPerThread);
+            assertEquals(idsOf(thread, idsPerThread, idsPerThread - keptOfThread.size()), keptOfThread);
+            kept += keptOfThread.size();
+        }
+        assertEquals(taken.size(), kept);
+    }
+
+    /**
+     * Each of the {@code threads} threads adds {@code idsPerThread} ids of its own for {@link #ADDRESS},
+     * in ascending order, all threads starting at once.
+     */
+    private void addConcurrently(final int threads, final int idsPerThread) throws InterruptedException {
+        final CountDownLatch start = new CountDownLatch(1);
+        final List<Throwable> failures = Collections.synchronizedList(new ArrayList<>());
+        final List<Thread> workers = new ArrayList<>();
+        for (int thread = 0; thread < threads; thread++) {
+            final List<Integer> ids = idsOf(thread, idsPerThread, 0);
+            final Thread worker = new Thread(() -> {
+                try {
+                    start.await();
+                    for (final int id : ids) {
+                        pending.add(ADDRESS, id);
+                    }
+                } catch (final Throwable t) {
+                    failures.add(t);
+                }
+            });
+            worker.start();
+            workers.add(worker);
+        }
+        start.countDown();
+        for (final Thread worker : workers) {
+            worker.join(TimeUnit.SECONDS.toMillis(30));
+            assertFalse("worker did not finish", worker.isAlive());
+        }
+        assertEquals(Collections.emptyList(), failures);
+    }
+
+    /**
+     * @return the ids thread {@code thread} adds in {@link #addConcurrently(int, int)}, from the
+     * {@code from}th one on
+     */
+    private static List<Integer> idsOf(final int thread, final int idsPerThread, final int from) {
+        final List<Integer> ids = new ArrayList<>();
+        for (int i = from; i < idsPerThread; i++) {
+            ids.add(thread * idsPerThread + i);
+        }
+        return ids;
+    }
+
+    private static List<Integer> keptIdsOf(final List<Integer> taken, final int thread, final int idsPerThread) {
+        final List<Integer> ids = new ArrayList<>();
+        for (final int id : taken) {
+            if (id / idsPerThread == thread) {
+                ids.add(id);
+            }
+        }
+        return ids;
     }
 
     /**
