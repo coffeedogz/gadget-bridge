@@ -653,6 +653,10 @@ public class RealmeWatchSProSupport extends AbstractBTLESingleDeviceSupport {
                     healthYear, healthMonth, healthDay, healthEndHour, healthEndMinute,
                     healthTotalMinutes, healthItemCount, healthPacketCount);
         } else if (isHeartRateState()) {
+            if (payload.length < 11) {
+                LOG.warn("Heart rate header too short: {}", GB.hexdump(payload));
+                return;
+            }
             healthMinuteOffset = u16(payload, 6);
             healthSilentHr = payload[8] & 0xFF;
             healthItemCount = u16(payload, 9);
@@ -1782,14 +1786,15 @@ public class RealmeWatchSProSupport extends AbstractBTLESingleDeviceSupport {
         // whole number of hours for this watch (captured traffic: 01 00 in
         // winter, 02 00 in summer).  Protocol 3.x devices instead use minutes,
         // as does the public TouchGUI SDK.
+        final int rawOffsetMs = calendar.getTimeZone().getOffset(calendar.getTimeInMillis());
         int timezoneOffset;
         if (supportsTimezone()) {
-            timezoneOffset = calendar.getTimeZone().getRawOffset() / 60000;
+            timezoneOffset = rawOffsetMs / 60000;
             if (timezoneOffset <= 0) {
                 timezoneOffset += 1440;
             }
         } else {
-            timezoneOffset = calendar.getTimeZone().getRawOffset() / 3600000;
+            timezoneOffset = rawOffsetMs / 3600000;
             if (timezoneOffset <= 0) {
                 timezoneOffset += 24;
             }

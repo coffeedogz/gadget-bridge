@@ -23,6 +23,9 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 /**
  * Codec for the TouchGUI protocol.
  *
@@ -36,6 +39,8 @@ import java.util.List;
  * notification and the chunks are concatenated again.</p>
  */
 public final class TouchGuiPacket {
+    private static final Logger LOG = LoggerFactory.getLogger(TouchGuiPacket.class);
+
     /** Maximum size of a single BLE write, matching the TouchGUI SDK. */
     public static final int DEFAULT_WRITE_SIZE = 20;
 
@@ -60,12 +65,15 @@ public final class TouchGuiPacket {
                                              final byte[] payload, final int writeSize) {
         final int chunkSize = Math.max(1, writeSize - 4);
         final int chunkCount = Math.max(1, (payload.length + chunkSize - 1) / chunkSize);
+        if (chunkCount > 1) {
+            LOG.warn("chunkedShortCommand: payload ({} bytes) exceeds single-chunk capacity ({} bytes), truncating to first chunk", payload.length, chunkSize);
+        }
         final int dataLength = Math.min(chunkSize, payload.length);
         final byte[] out = new byte[4 + dataLength];
         out[0] = command;
         out[1] = key;
-        out[2] = (byte) chunkCount;
-        out[3] = 1; // first (and, for short payloads, only) chunk
+        out[2] = 1; // only one chunk is emitted by this method
+        out[3] = 1; // first (and only) chunk
         System.arraycopy(payload, 0, out, 4, dataLength);
         return out;
     }
