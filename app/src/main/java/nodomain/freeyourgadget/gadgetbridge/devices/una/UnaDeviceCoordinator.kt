@@ -24,7 +24,6 @@ import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSett
 import nodomain.freeyourgadget.gadgetbridge.devices.AbstractBLEDeviceCoordinator
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator
 import nodomain.freeyourgadget.gadgetbridge.devices.SampleProvider
-import nodomain.freeyourgadget.gadgetbridge.devices.garmin.GarminWorkoutParser
 import nodomain.freeyourgadget.gadgetbridge.entities.AbstractActivitySample
 import nodomain.freeyourgadget.gadgetbridge.entities.DaoSession
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
@@ -77,7 +76,7 @@ class UnaDeviceCoordinator : AbstractBLEDeviceCoordinator() {
         FitActivityTrackProvider()
 
     override fun getActivitySummaryParser(device: GBDevice, context: Context): ActivitySummaryParser =
-        GarminWorkoutParser(context, device)
+        UnaWorkoutParser(context, device)
 
     // One aggregate sample per day for steps and floors, which have no per-minute source on this
     // firmware, plus a real per-minute heart rate timeline.

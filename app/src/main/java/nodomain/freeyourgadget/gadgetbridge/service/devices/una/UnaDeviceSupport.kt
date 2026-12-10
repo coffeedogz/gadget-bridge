@@ -24,14 +24,13 @@ import nodomain.freeyourgadget.gadgetbridge.R
 import nodomain.freeyourgadget.gadgetbridge.database.DBHelper
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventBatteryInfo
 import nodomain.freeyourgadget.gadgetbridge.devices.BaseActivitySummaryProvider
-import nodomain.freeyourgadget.gadgetbridge.devices.garmin.GarminWorkoutParser
 import nodomain.freeyourgadget.gadgetbridge.devices.una.UnaConstants
 import nodomain.freeyourgadget.gadgetbridge.devices.una.UnaDailySampleProvider
+import nodomain.freeyourgadget.gadgetbridge.devices.una.UnaWorkoutParser
 import nodomain.freeyourgadget.gadgetbridge.entities.UnaDailySample
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import nodomain.freeyourgadget.gadgetbridge.model.ActivityKind
 import nodomain.freeyourgadget.gadgetbridge.model.ActivitySample
-import nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryParser
 import nodomain.freeyourgadget.gadgetbridge.model.NotificationSpec
 import nodomain.freeyourgadget.gadgetbridge.model.RecordedDataTypes
 import nodomain.freeyourgadget.gadgetbridge.service.btle.AbstractBTLESingleDeviceSupport
@@ -644,8 +643,8 @@ class UnaDeviceSupport : AbstractBTLESingleDeviceSupport(LOG) {
             val directory = device.deviceCoordinator.getWritableExportDirectory(device, true)
             GBApplication.acquireDB().use { dbHandler ->
                 val session = dbHandler.daoSession
-                val summary = ActivitySummaryParser.findOrCreateBaseActivitySummary(session, device, workout.startTimestamp)
-                workout.saveToSummary(summary, kind, directory, GarminWorkoutParser(context, device))
+                val summary = workout.findOrCreateSummary(session, device)
+                workout.saveToSummary(summary, kind, directory, UnaWorkoutParser(context, device))
                 BaseActivitySummaryProvider(device, session).persistSamples(listOf(summary), context)
             }
         } catch (e: Exception) {

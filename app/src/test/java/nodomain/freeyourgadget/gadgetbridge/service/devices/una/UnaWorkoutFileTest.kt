@@ -19,6 +19,7 @@ package nodomain.freeyourgadget.gadgetbridge.service.devices.una
 import android.content.Context
 import nodomain.freeyourgadget.gadgetbridge.devices.MockCoordinatorDependencies
 import nodomain.freeyourgadget.gadgetbridge.devices.una.UnaDeviceCoordinator
+import nodomain.freeyourgadget.gadgetbridge.devices.una.UnaWorkoutParser
 import nodomain.freeyourgadget.gadgetbridge.entities.BaseActivitySummary
 import nodomain.freeyourgadget.gadgetbridge.export.FitExporter
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
@@ -49,6 +50,8 @@ class UnaWorkoutFileTest {
     val temporaryFolder = TemporaryFolder()
 
     private val start = 1793000000L
+
+    private fun parser() = UnaWorkoutParser(mock(Context::class.java), mock(GBDevice::class.java))
 
     @Test
     fun gpsWorkoutRetainsOriginalFitAndLoadsTrackThroughCoordinator() {
@@ -89,9 +92,9 @@ class UnaWorkoutFileTest {
     }
 
     @Test
-    fun zeroCoordinatesAreValid() {
+    fun nullIslandCoordinatesDoNotAdvertiseGps() {
         val summary = save(fit(record(start, 0.0, 0.0)), ActivityKind.RUNNING)
-        assertTrue(ActivitySummaryData.fromJson(summary.summaryData).hasGps())
+        assertFalse(ActivitySummaryData.fromJson(summary.summaryData).hasGps())
     }
 
     @Test
@@ -100,12 +103,12 @@ class UnaWorkoutFileTest {
         val summary = BaseActivitySummary()
         val notADirectory = temporaryFolder.newFile()
         assertThrows(IOException::class.java) {
-            workout.saveToSummary(summary, ActivityKind.RUNNING, notADirectory)
+            workout.saveToSummary(summary, ActivityKind.RUNNING, notADirectory, parser())
         }
         assertNull(summary.rawDetailsPath)
         assertNull(summary.summaryData)
         // The same payload can be retried after the storage problem is resolved.
-        workout.saveToSummary(summary, ActivityKind.RUNNING, temporaryFolder.root)
+        workout.saveToSummary(summary, ActivityKind.RUNNING, temporaryFolder.root, parser())
         assertTrue(File(requireNotNull(summary.rawDetailsPath)).isFile)
     }
 
@@ -116,7 +119,7 @@ class UnaWorkoutFileTest {
         val path = summary.rawDetailsPath
         summary.name = "Morning run"
         val updated = fit(record(start, 45.0, -75.0), record(start + 10, 45.001, -75.001))
-        UnaWorkoutFile.parse(updated)!!.saveToSummary(summary, ActivityKind.RUNNING, temporaryFolder.root)
+        UnaWorkoutFile.parse(updated)!!.saveToSummary(summary, ActivityKind.RUNNING, temporaryFolder.root, parser())
         assertEquals(path, summary.rawDetailsPath)
         assertEquals("Morning run", summary.name)
         assertArrayEquals(updated, File(requireNotNull(path)).readBytes())
@@ -130,7 +133,7 @@ class UnaWorkoutFileTest {
         val destination = temporaryFolder.newFolder("una-workout-$start.fit")
         val existing = File(destination, "keep").apply { writeText("existing") }
         assertThrows(IOException::class.java) {
-            UnaWorkoutFile.parse(bytes)!!.saveToSummary(summary, ActivityKind.RUNNING, temporaryFolder.root)
+            UnaWorkoutFile.parse(bytes)!!.saveToSummary(summary, ActivityKind.RUNNING, temporaryFolder.root, parser())
         }
         assertNull(summary.rawDetailsPath)
         assertNull(summary.summaryData)
@@ -145,7 +148,7 @@ class UnaWorkoutFileTest {
 
     private fun save(bytes: ByteArray, kind: ActivityKind): BaseActivitySummary =
         BaseActivitySummary().also {
-            UnaWorkoutFile.parse(bytes)!!.saveToSummary(it, kind, temporaryFolder.root)
+            UnaWorkoutFile.parse(bytes)!!.saveToSummary(it, kind, temporaryFolder.root, parser())
         }
 
     private fun fit(vararg records: RecordData): ByteArray = FitFile(records.toList()).outgoingMessage

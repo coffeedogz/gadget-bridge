@@ -17,6 +17,7 @@
 package nodomain.freeyourgadget.gadgetbridge.service.devices.una
 
 import nodomain.freeyourgadget.gadgetbridge.devices.una.UnaDeviceCoordinator
+import nodomain.freeyourgadget.gadgetbridge.devices.una.UnaWorkoutParser
 import nodomain.freeyourgadget.gadgetbridge.entities.BaseActivitySummary
 import nodomain.freeyourgadget.gadgetbridge.model.ActivityKind
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.FitFile
@@ -49,8 +50,8 @@ class UnaWorkoutGpxTest : TestBase() {
         }
         val bytes = FitFile(records).outgoingMessage
         val summary = BaseActivitySummary()
-        UnaWorkoutFile.parse(bytes)!!.saveToSummary(summary, ActivityKind.RUNNING, temporaryFolder.root)
         val device = createDummyGDevice("00:11:22:33:44:55")
+        UnaWorkoutFile.parse(bytes)!!.saveToSummary(summary, ActivityKind.RUNNING, temporaryFolder.root, UnaWorkoutParser(context, device))
         val provider = UnaDeviceCoordinator().getActivityTrackProvider(device, context)
 
         val gpx = requireNotNull(ActivitySummaryUtils.getShareableGpxFile(provider, device, summary))

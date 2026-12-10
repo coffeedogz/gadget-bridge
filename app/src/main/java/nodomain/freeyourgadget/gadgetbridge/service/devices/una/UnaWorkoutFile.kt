@@ -16,11 +16,13 @@
     along with this program.  If not, see <https://www.gnu.org/licenses/>. */
 package nodomain.freeyourgadget.gadgetbridge.service.devices.una
 
-import nodomain.freeyourgadget.gadgetbridge.devices.garmin.GarminWorkoutParser
+import nodomain.freeyourgadget.gadgetbridge.devices.una.UnaWorkoutParser
+import nodomain.freeyourgadget.gadgetbridge.devices.una.UnaWorkoutSummaryResolver
 import nodomain.freeyourgadget.gadgetbridge.entities.BaseActivitySummary
+import nodomain.freeyourgadget.gadgetbridge.entities.DaoSession
+import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import nodomain.freeyourgadget.gadgetbridge.model.ActivityKind
-import nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryData
-import nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries
+import nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryParser
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.FitFile
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.RecordData
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitRecord
@@ -36,28 +38,32 @@ internal class UnaWorkoutFile private constructor(
     private val messages: List<RecordData>,
     val startTimestamp: Long,
     private val endTimestamp: Long,
+    private val summaryStartTimestamp: Long,
 ) {
-    private val records = messages.filterIsInstance<FitRecord>()
+    fun findOrCreateSummary(session: DaoSession, device: GBDevice): BaseActivitySummary =
+        ActivitySummaryParser.findBaseActivitySummary(session, device, summaryStartTimestamp)
+            // Older imports used the first record, which can be later than the session start.
+            ?: ActivitySummaryParser.findBaseActivitySummary(session, device, startTimestamp)
+            ?: ActivitySummaryParser.findOrCreateBaseActivitySummary(session, device, summaryStartTimestamp)
 
     fun saveToSummary(
         summary: BaseActivitySummary,
         kind: ActivityKind,
         directory: File,
-        parser: GarminWorkoutParser? = null,
+        parser: UnaWorkoutParser,
     ) {
-        // The directory is device-specific. Use the same timestamp as the summary identity,
-        // rather than trusting a path supplied by the watch or colliding across watch apps.
+        // Keep the legacy filename when correcting the summary's start time. The directory is
+        // device-specific, and neither the directory nor filename trusts a watch-supplied path.
         val file = File(directory, "una-workout-$startTimestamp.fit")
-        val data = ActivitySummaryData()
-        val heartRates = records.mapNotNull { it.heartRate }.filter { it > 0 }
-        if (heartRates.isNotEmpty()) {
-            data.add(ActivitySummaryEntries.HR_AVG, heartRates.average(), ActivitySummaryEntries.UNIT_BPM)
+        val candidate = BaseActivitySummary().apply {
+            startTime = Date(startTimestamp * 1000L)
+            endTime = Date(endTimestamp * 1000L)
+            activityKind = kind.code
+            name = summary.name
         }
-        records.mapNotNull { it.distance }.maxOrNull()?.let {
-            data.add(ActivitySummaryEntries.DISTANCE_METERS, it, ActivitySummaryEntries.UNIT_METERS)
-        }
-        data.setHasGps(records.any { it.positionLat != null && it.positionLong != null })
-        val summaryJson = data.toJson()
+        parser.reset()
+        messages.forEach { parser.handleRecord(it) }
+        parser.updateSummary(candidate)
 
         // Publish only a complete file. In particular, a failed retry must not truncate a
         // previous download that the database already references.
@@ -74,25 +80,23 @@ internal class UnaWorkoutFile private constructor(
             temporary.delete()
         }
 
-        summary.startTime = Date(startTimestamp * 1000L)
-        summary.endTime = Date(endTimestamp * 1000L)
-        summary.activityKind = kind.code
+        summary.startTime = candidate.startTime
+        summary.endTime = candidate.endTime
+        summary.activityKind = candidate.activityKind
+        summary.name = candidate.name
         summary.rawDetailsPath = file.absolutePath
-        summary.summaryData = summaryJson
-
-        if (parser != null && messages.any { it is FitSession }) {
-            parser.reset()
-            messages.forEach { parser.handleRecord(it) }
-            parser.updateSummary(summary)
-        }
+        summary.summaryData = candidate.summaryData
     }
 
     companion object {
         fun parse(bytes: ByteArray): UnaWorkoutFile? {
             val messages = FitFile.parseIncoming(bytes).records
             val timestamps = messages.filterIsInstance<FitRecord>().mapNotNull { it.computedTimestamp }
-            val start = timestamps.minOrNull() ?: return null
-            return UnaWorkoutFile(bytes, messages, start, timestamps.maxOrNull()!!)
+            val session = messages.filterIsInstance<FitSession>().firstOrNull()
+            val start = timestamps.minOrNull() ?: session?.startTime ?: return null
+            val end = timestamps.maxOrNull() ?: session?.timestamp ?: start
+            val resolved = UnaWorkoutSummaryResolver.resolve(messages, ActivityKind.ACTIVITY, start * 1000, end * 1000)!!
+            return UnaWorkoutFile(bytes, messages, start, end, resolved.startTimeMillis() / 1000)
         }
     }
 }
