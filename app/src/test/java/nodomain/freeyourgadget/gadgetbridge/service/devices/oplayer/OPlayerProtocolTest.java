@@ -174,4 +174,79 @@ public class OPlayerProtocolTest {
         // wrong magic
         assertNull(OPlayerProtocol.parse(hex("bb300007002700f704004100025e00")));
     }
+
+    @Test
+    public void dayDataRequest() {
+        final Calendar now = new GregorianCalendar(2026, Calendar.DECEMBER, 9, 11, 26, 18);
+        // vendor app, steps of today (M1 11:26:24.852)
+        assertArrayEquals(hex("ba20000d00e300150a00a00008031a0c090b1a1201"),
+                OPlayerProtocol.buildDayDataRequest(OPlayerProtocol.DATA_TYPE_STEPS, now, now, 0x0015));
+        // vendor app, steps of 2026-12-03 with the current time (M1 11:26:35.521)
+        final Calendar day = new GregorianCalendar(2026, Calendar.DECEMBER, 3);
+        assertArrayEquals(hex("ba20000d006d001e0a00a00008031a0c030b1a1201"),
+                OPlayerProtocol.buildDayDataRequest(OPlayerProtocol.DATA_TYPE_STEPS, day, now, 0x001e));
+    }
+
+    @Test
+    public void liveRequest() {
+        // vendor app (M1 11:26:24.676)
+        assertArrayEquals(hex("ba200006003d00130a00a6000103"), OPlayerProtocol.buildLiveRequest(0x0013));
+    }
+
+    @Test
+    public void parseHourlySteps() {
+        // M15 12:36:31.208: 56 steps until the end of hour 11, 81 until now (hour 12)
+        final OPlayerProtocol.Frame frame = OPlayerProtocol.parse(hex(
+                "ba300069008401010a00a300641a0c09000000000000000000000000000000000000000000000000"
+                        + "00000000000000000000000000000000000000000000000038000000510000000000000000000000"
+                        + "000000000000000000000000000000000000000000000000000000000000000000"));
+        assertNotNull(frame);
+        final OPlayerProtocol.HourlySteps steps = OPlayerProtocol.parseHourlySteps(frame);
+        assertNotNull(steps);
+        assertEquals(2026, steps.year);
+        assertEquals(12, steps.month);
+        assertEquals(9, steps.day);
+        assertEquals(0, steps.cumulative[10]);
+        assertEquals(56, steps.cumulative[11]);
+        assertEquals(81, steps.cumulative[12]);
+        assertEquals(0, steps.cumulative[13]);
+
+        final int[] perHour = steps.stepsPerHour(12);
+        assertEquals(13, perHour.length);
+        assertEquals(56, perHour[11]);
+        assertEquals(25, perHour[12]);
+    }
+
+    @Test
+    public void parseHourlyStepsWithoutData() {
+        // M1 11:26:35.602: no data for 2026-12-03
+        final OPlayerProtocol.Frame frame = OPlayerProtocol.parse(hex("ba30000500ed001e0a00a30000"));
+        assertNotNull(frame);
+        assertNull(OPlayerProtocol.parseHourlySteps(frame));
+    }
+
+    @Test
+    public void stepsPerHourIgnoresDecreasingTotal() {
+        final int[] cumulative = new int[24];
+        cumulative[11] = 272;
+        cumulative[12] = 137; // stale value, seen after changing the clock
+        cumulative[13] = 300;
+        final OPlayerProtocol.HourlySteps steps = new OPlayerProtocol.HourlySteps(2026, 12, 9, cumulative);
+        final int[] perHour = steps.stepsPerHour(13);
+        assertEquals(272, perHour[11]);
+        assertEquals(0, perHour[12]);
+        assertEquals(28, perHour[13]);
+    }
+
+    @Test
+    public void parseLiveData() {
+        // M15 12:36:26.799, sent by the watch without a request
+        final OPlayerProtocol.Frame frame = OPlayerProtocol.parse(hex("ba300011001e00fc0a00ac000c00000051404039043d70f3cb"));
+        assertNotNull(frame);
+        final OPlayerProtocol.LiveData live = OPlayerProtocol.parseLiveData(frame);
+        assertNotNull(live);
+        assertEquals(81, live.steps);
+        assertEquals(3.003, live.kcal, 0.001);
+        assertEquals(0.0588, live.distanceKm, 0.0001);
+    }
 }

@@ -54,6 +54,7 @@ public final class OPlayerProtocol {
     public static final int GROUP_DEVICE = 0x04;
     public static final int GROUP_FIND = 0x05;
     public static final int GROUP_NOTIFICATION = 0x06;
+    public static final int GROUP_DATA = 0x0a;
     public static final int GROUP_BIND = 0x83;
 
     public static final int CMD_SET_TIME = 0x20;          // group 0x02
@@ -67,6 +68,14 @@ public final class OPlayerProtocol {
     public static final int CMD_UNBIND = 0x42;            // group 0x04, answered with 0x43
 
     public static final int CMD_NOTIFICATION = 0x60;      // group 0x06
+
+    public static final int CMD_DAY_DATA_REQUEST = 0xa0;  // group 0x0a, answer depends on the type
+    public static final int CMD_HOURLY_STEPS = 0xa3;      // group 0x0a, answer to type 0x03
+    public static final int CMD_LIVE_REQUEST = 0xa6;      // group 0x0a, answered with 0xac
+    public static final int CMD_LIVE_DATA = 0xac;         // group 0x0a, also sent unrequested
+
+    /** Type byte of 0x0a/0xa0: steps of one day, per hour (answer 0x0a/0xa3). */
+    public static final int DATA_TYPE_STEPS = 0x03;
 
     public static final int BIND_ID_LENGTH = 6;
 
@@ -314,5 +323,111 @@ public final class OPlayerProtocol {
     /** Find device: the watch shows a green screen and vibrates (group 0x05, command 0x50). */
     public static byte[] buildFindDevice(final int sequence) {
         return buildFrame(GROUP_FIND, CMD_FIND_DEVICE, new byte[0], sequence);
+    }
+
+    /**
+     * Request the data of one day (group 0x0a, command 0xa0).
+     * Payload: type, date of the wanted day (year-2000, month, day), current time (hour, minute, second), 0x01.
+     * The vendor app sends the current time for every day and always 0x01 as last byte.
+     */
+    public static byte[] buildDayDataRequest(final int type, final Calendar day, final Calendar now, final int sequence) {
+        final byte[] payload = new byte[]{
+                (byte) type,
+                (byte) (day.get(Calendar.YEAR) - 2000),
+                (byte) (day.get(Calendar.MONTH) + 1),
+                (byte) day.get(Calendar.DAY_OF_MONTH),
+                (byte) now.get(Calendar.HOUR_OF_DAY),
+                (byte) now.get(Calendar.MINUTE),
+                (byte) now.get(Calendar.SECOND),
+                0x01,
+        };
+        return buildFrame(GROUP_DATA, CMD_DAY_DATA_REQUEST, payload, sequence);
+    }
+
+    /** Steps of one day as reported by the watch in 0x0a/0xa3. */
+    public static final class HourlySteps {
+        public final int year;
+        /** 1-12 */
+        public final int month;
+        public final int day;
+        /** Steps since midnight up to the end of each hour (index = hour 0-23). */
+        public final int[] cumulative;
+
+        HourlySteps(final int year, final int month, final int day, final int[] cumulative) {
+            this.year = year;
+            this.month = month;
+            this.day = day;
+            this.cumulative = cumulative;
+        }
+
+        /**
+         * Steps within each hour, for the hours 0 to {@code lastHour}.
+         * The watch keeps old values in the hours after the current one (seen after changing the clock),
+         * so for today only the hours up to now are valid. A decreasing total counts as 0.
+         */
+        public int[] stepsPerHour(final int lastHour) {
+            final int[] steps = new int[lastHour + 1];
+            int previous = 0;
+            for (int hour = 0; hour <= lastHour; hour++) {
+                steps[hour] = Math.max(0, cumulative[hour] - previous);
+                previous = Math.max(previous, cumulative[hour]);
+            }
+            return steps;
+        }
+    }
+
+    /**
+     * Parses 0x0a/0xa3. Payload: year-2000, month, day, one byte (always 0 so far),
+     * then 24 times u32 big endian: steps since midnight up to the end of that hour.
+     *
+     * @return null if the frame is not 0x0a/0xa3 or the watch has no data for that day (empty payload)
+     */
+    @Nullable
+    public static HourlySteps parseHourlySteps(final Frame frame) {
+        if (!frame.is(GROUP_DATA, CMD_HOURLY_STEPS) || frame.payload.length < 4 + 24 * 4) {
+            return null;
+        }
+        final byte[] p = frame.payload;
+        final int[] cumulative = new int[24];
+        for (int hour = 0; hour < 24; hour++) {
+            cumulative[hour] = u32be(p, 4 + 4 * hour);
+        }
+        return new HourlySteps(2000 + (p[0] & 0xFF), p[1] & 0xFF, p[2] & 0xFF, cumulative);
+    }
+
+    /** Request the current totals of today (group 0x0a, command 0xa6, payload 0x03); answered with 0x0a/0xac. */
+    public static byte[] buildLiveRequest(final int sequence) {
+        return buildFrame(GROUP_DATA, CMD_LIVE_REQUEST, new byte[]{DATA_TYPE_STEPS}, sequence);
+    }
+
+    /** Totals of today from 0x0a/0xac. Distance and calories are computed by the watch from the steps. */
+    public static final class LiveData {
+        public final int steps;
+        public final float kcal;
+        public final float distanceKm;
+
+        LiveData(final int steps, final float kcal, final float distanceKm) {
+            this.steps = steps;
+            this.kcal = kcal;
+            this.distanceKm = distanceKm;
+        }
+    }
+
+    /**
+     * Parses 0x0a/0xac: u32 big endian steps, float32 big endian kcal, float32 big endian distance in km.
+     *
+     * @return null if the frame is not 0x0a/0xac
+     */
+    @Nullable
+    public static LiveData parseLiveData(final Frame frame) {
+        if (!frame.is(GROUP_DATA, CMD_LIVE_DATA) || frame.payload.length < 12) {
+            return null;
+        }
+        final byte[] p = frame.payload;
+        return new LiveData(u32be(p, 0), Float.intBitsToFloat(u32be(p, 4)), Float.intBitsToFloat(u32be(p, 8)));
+    }
+
+    private static int u32be(final byte[] b, final int off) {
+        return (b[off] & 0xFF) << 24 | (b[off + 1] & 0xFF) << 16 | (b[off + 2] & 0xFF) << 8 | (b[off + 3] & 0xFF);
     }
 }

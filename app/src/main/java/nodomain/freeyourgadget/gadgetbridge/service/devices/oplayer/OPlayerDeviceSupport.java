@@ -34,17 +34,29 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.security.SecureRandom;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Deque;
+import java.util.List;
 import java.util.UUID;
 
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.R;
+import nodomain.freeyourgadget.gadgetbridge.database.DBHandler;
+import nodomain.freeyourgadget.gadgetbridge.database.DBHelper;
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventBatteryInfo;
 import nodomain.freeyourgadget.gadgetbridge.devices.oplayer.OPlayerConstants;
+import nodomain.freeyourgadget.gadgetbridge.devices.oplayer.OPlayerSampleProvider;
+import nodomain.freeyourgadget.gadgetbridge.entities.DaoSession;
+import nodomain.freeyourgadget.gadgetbridge.entities.Device;
+import nodomain.freeyourgadget.gadgetbridge.entities.OPlayerActivitySample;
+import nodomain.freeyourgadget.gadgetbridge.entities.User;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
+import nodomain.freeyourgadget.gadgetbridge.model.ActivityKind;
+import nodomain.freeyourgadget.gadgetbridge.model.ActivitySample;
 import nodomain.freeyourgadget.gadgetbridge.model.CallSpec;
 import nodomain.freeyourgadget.gadgetbridge.model.NotificationSpec;
+import nodomain.freeyourgadget.gadgetbridge.model.RecordedDataTypes;
 import nodomain.freeyourgadget.gadgetbridge.service.btle.AbstractBTLESingleDeviceSupport;
 import nodomain.freeyourgadget.gadgetbridge.service.btle.TransactionBuilder;
 import nodomain.freeyourgadget.gadgetbridge.util.GB;
@@ -60,12 +72,16 @@ public class OPlayerDeviceSupport extends AbstractBTLESingleDeviceSupport {
     private static final int MTU = 512;
 
     /**
-     * Normally the watch answers within ~100 ms, binding a new id takes ~600 ms.
+     * Normally the watch answers within ~100 ms, binding a new id takes ~600 ms, a day of
+     * activity data up to 2 s. The vendor app waits 5 s for unanswered data requests.
      * A command sent while the watch is still busy gets lost, so only one command is in flight.
      */
-    private static final int ANSWER_TIMEOUT_MS = 2000;
+    private static final int ANSWER_TIMEOUT_MS = 5000;
 
     private static final String PREF_BIND_ID = "oplayer_bind_id";
+
+    /** The vendor app fetches today and the 6 days before. */
+    private static final int FETCH_DAYS = 7;
 
     private int sequence = 0;
 
@@ -75,6 +91,8 @@ public class OPlayerDeviceSupport extends AbstractBTLESingleDeviceSupport {
     private int awaitedSequence = -1;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable answerTimeout = this::onAnswerTimeout;
+    /** Sequence of the last request of a running activity fetch, or -1. Guarded by {@code this}. */
+    private int fetchLastSequence = -1;
 
     public OPlayerDeviceSupport() {
         super(LOG);
@@ -194,6 +212,100 @@ public class OPlayerDeviceSupport extends AbstractBTLESingleDeviceSupport {
         }
     }
 
+    /**
+     * Requests the hourly steps of the last {@link #FETCH_DAYS} days, one 0x0a/0xa0 per day.
+     * The answers (0x0a/0xa3) are stored as they come in, see {@link #saveHourlySteps}.
+     */
+    @Override
+    public void onFetchRecordedData(final int dataTypes) {
+        if ((dataTypes & RecordedDataTypes.TYPE_ACTIVITY) == 0) {
+            return;
+        }
+        final Calendar now = Calendar.getInstance();
+        final List<byte[]> requests = new ArrayList<>(FETCH_DAYS);
+        for (int daysAgo = FETCH_DAYS - 1; daysAgo >= 0; daysAgo--) {
+            final Calendar day = (Calendar) now.clone();
+            day.add(Calendar.DAY_OF_MONTH, -daysAgo);
+            requests.add(OPlayerProtocol.buildDayDataRequest(OPlayerProtocol.DATA_TYPE_STEPS, day, now, nextSequence()));
+        }
+        synchronized (this) {
+            if (fetchLastSequence >= 0) {
+                LOG.info("Activity fetch already running");
+                return;
+            }
+            // set before the first request goes out, so an early answer cannot end the fetch
+            fetchLastSequence = OPlayerProtocol.sequenceOf(requests.get(requests.size() - 1));
+        }
+        getDevice().setBusyTask(R.string.busy_task_fetch_activity_data, getContext());
+        getDevice().sendDeviceUpdateIntent(getContext());
+        for (final byte[] request : requests) {
+            enqueue(request);
+        }
+    }
+
+    /** Called when the last request of a fetch was answered or timed out, or the connection is reset. */
+    private void finishFetch() {
+        synchronized (this) {
+            if (fetchLastSequence < 0) {
+                return;
+            }
+            fetchLastSequence = -1;
+        }
+        LOG.info("Activity fetch finished");
+        if (getDevice().isBusy()) {
+            getDevice().unsetBusyTask();
+            getDevice().sendDeviceUpdateIntent(getContext());
+        }
+        GB.signalActivityDataFinish(getDevice());
+    }
+
+    private synchronized boolean isLastFetchRequest(final int sequence) {
+        return fetchLastSequence >= 0 && sequence == fetchLastSequence;
+    }
+
+    /**
+     * Stores one sample per hour with the steps within that hour, overwriting the samples
+     * of an earlier fetch. For today only the hours up to now are stored.
+     */
+    private void saveHourlySteps(final OPlayerProtocol.HourlySteps data) {
+        final Calendar now = Calendar.getInstance();
+        final Calendar hour = Calendar.getInstance();
+        hour.clear();
+        hour.set(data.year, data.month - 1, data.day);
+        if (hour.after(now)) {
+            LOG.warn("Ignoring steps for a day in the future: {}-{}-{}", data.year, data.month, data.day);
+            return;
+        }
+        final boolean today = hour.get(Calendar.YEAR) == now.get(Calendar.YEAR)
+                && hour.get(Calendar.DAY_OF_YEAR) == now.get(Calendar.DAY_OF_YEAR);
+        final int[] steps = data.stepsPerHour(today ? now.get(Calendar.HOUR_OF_DAY) : 23);
+
+        try (DBHandler db = GBApplication.acquireDB()) {
+            final DaoSession session = db.getDaoSession();
+            final OPlayerSampleProvider provider = new OPlayerSampleProvider(getDevice(), session);
+            final Device device = DBHelper.getDevice(getDevice(), session);
+            final User user = DBHelper.getUser(session);
+            final List<OPlayerActivitySample> samples = new ArrayList<>(steps.length);
+            for (int h = 0; h < steps.length; h++) {
+                hour.set(Calendar.HOUR_OF_DAY, h);
+                final OPlayerActivitySample sample = new OPlayerActivitySample();
+                sample.setTimestamp((int) (hour.getTimeInMillis() / 1000));
+                sample.setDeviceId(device.getId());
+                sample.setUserId(user.getId());
+                sample.setProvider(provider);
+                sample.setSteps(steps[h]);
+                sample.setRawKind(steps[h] > 0 ? ActivityKind.ACTIVITY.getCode() : ActivityKind.UNKNOWN.getCode());
+                sample.setRawIntensity(ActivitySample.NOT_MEASURED);
+                samples.add(sample);
+            }
+            provider.addGBActivitySamples(samples);
+            LOG.info("Stored {} hourly samples for {}-{}-{}, {} steps",
+                    samples.size(), data.year, data.month, data.day, data.cumulative[steps.length - 1]);
+        } catch (final Exception e) {
+            LOG.error("Could not store steps", e);
+        }
+    }
+
     @Override
     public void onFindDevice(final boolean start) {
         // The watch stops by itself, there is no "stop" command known
@@ -256,6 +368,26 @@ public class OPlayerDeviceSupport extends AbstractBTLESingleDeviceSupport {
 
         if (frame.is(OPlayerProtocol.GROUP_BIND, OPlayerProtocol.CMD_BIND_RESPONSE)) {
             LOG.info("Bind answer, stored on watch: {}", GB.hexdump(frame.payload));
+            return;
+        }
+
+        if (frame.is(OPlayerProtocol.GROUP_DATA, OPlayerProtocol.CMD_HOURLY_STEPS)) {
+            final OPlayerProtocol.HourlySteps steps = OPlayerProtocol.parseHourlySteps(frame);
+            if (steps != null) {
+                saveHourlySteps(steps);
+            } else {
+                LOG.debug("No steps for the requested day");
+            }
+            if (isLastFetchRequest(frame.sequence)) {
+                finishFetch();
+            }
+            return;
+        }
+
+        final OPlayerProtocol.LiveData live = OPlayerProtocol.parseLiveData(frame);
+        if (live != null) {
+            // also sent unrequested while connected; only logged for now
+            LOG.info("Today: {} steps, {} kcal, {} km", live.steps, live.kcal, live.distanceKm);
             return;
         }
 
@@ -350,14 +482,24 @@ public class OPlayerDeviceSupport extends AbstractBTLESingleDeviceSupport {
         sendNextCommand();
     }
 
-    private synchronized void onAnswerTimeout() {
-        LOG.warn("No answer for command {}, sending next", String.format("%04x", awaitedSequence));
-        sendNextCommand();
+    private void onAnswerTimeout() {
+        final int timedOut;
+        synchronized (this) {
+            timedOut = awaitedSequence;
+            LOG.warn("No answer for command {}, sending next", String.format("%04x", timedOut));
+            sendNextCommand();
+        }
+        if (isLastFetchRequest(timedOut)) {
+            finishFetch();
+        }
     }
 
-    private synchronized void resetCommandQueue() {
-        handler.removeCallbacks(answerTimeout);
-        pendingCommands.clear();
-        awaitedSequence = -1;
+    private void resetCommandQueue() {
+        synchronized (this) {
+            handler.removeCallbacks(answerTimeout);
+            pendingCommands.clear();
+            awaitedSequence = -1;
+        }
+        finishFetch();
     }
 }
