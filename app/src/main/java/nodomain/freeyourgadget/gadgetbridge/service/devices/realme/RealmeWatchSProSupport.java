@@ -18,9 +18,12 @@ package nodomain.freeyourgadget.gadgetbridge.service.devices.realme;
 
 import android.bluetooth.BluetoothGatt;
 import android.bluetooth.BluetoothGattCharacteristic;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.Looper;
+
+import androidx.localbroadcastmanager.content.LocalBroadcastManager;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -61,12 +64,15 @@ import nodomain.freeyourgadget.gadgetbridge.model.BatteryState;
 import nodomain.freeyourgadget.gadgetbridge.model.WeatherSpec;
 import nodomain.freeyourgadget.gadgetbridge.model.weather.Weather;
 import nodomain.freeyourgadget.gadgetbridge.model.CallSpec;
+import nodomain.freeyourgadget.gadgetbridge.model.DeviceService;
 import nodomain.freeyourgadget.gadgetbridge.model.NotificationSpec;
 import nodomain.freeyourgadget.gadgetbridge.model.NotificationType;
 import nodomain.freeyourgadget.gadgetbridge.service.btle.AbstractBTLESingleDeviceSupport;
 import nodomain.freeyourgadget.gadgetbridge.service.btle.TransactionBuilder;
 import nodomain.freeyourgadget.gadgetbridge.service.btle.actions.SetDeviceStateAction;
 import nodomain.freeyourgadget.gadgetbridge.util.GB;
+
+import java.io.Serializable;
 
 /**
  * Support for the realme Watch S Pro, which speaks the TouchGUI protocol.
@@ -173,6 +179,15 @@ public class RealmeWatchSProSupport extends AbstractBTLESingleDeviceSupport {
     private int workoutExtremeMinutes;
     private final ByteArrayOutputStream workoutRaw = new ByteArrayOutputStream();
 
+    // Realtime activity polling (steps + HR totals). The watch exposes the same
+    // 0x02 0xA0 payload we already read during sync; we poll it on demand so the
+    // "Realtime activity" view can show live values.
+    private static final long REALTIME_POLL_INTERVAL_MS = 5000;
+    private final Handler realtimeHandler = new Handler(Looper.getMainLooper());
+    private boolean realtimeStepsEnabled;
+    private boolean realtimeHrEnabled;
+    private int realtimeLastSteps = -1;
+
     public RealmeWatchSProSupport() {
         super(LOG);
         addSupportedService(TouchGuiConstants.UUID_SERVICE_TOUCHGUI);
@@ -261,6 +276,14 @@ public class RealmeWatchSProSupport extends AbstractBTLESingleDeviceSupport {
     @Override
     public boolean useAutoConnect() {
         return true;
+    }
+
+    @Override
+    public void dispose() {
+        realtimeHandler.removeCallbacksAndMessages(null);
+        realtimeStepsEnabled = false;
+        realtimeHrEnabled = false;
+        super.dispose();
     }
 
     @Override
@@ -426,6 +449,53 @@ public class RealmeWatchSProSupport extends AbstractBTLESingleDeviceSupport {
         }
         LOG.info("Starting TouchGUI health sync, dataTypes={}", dataTypes);
         startHealthSync();
+    }
+
+    @Override
+    public void onEnableRealtimeSteps(final boolean enable) {
+        realtimeStepsEnabled = enable;
+        realtimeLastSteps = -1;
+        LOG.info("Realtime steps {}", enable ? "enabled" : "disabled");
+        updateRealtimePolling();
+    }
+
+    @Override
+    public void onEnableRealtimeHeartRateMeasurement(final boolean enable) {
+        realtimeHrEnabled = enable;
+        LOG.info("Realtime heart rate {}", enable ? "enabled" : "disabled");
+        updateRealtimePolling();
+    }
+
+    private void updateRealtimePolling() {
+        realtimeHandler.removeCallbacksAndMessages(null);
+        if (!realtimeStepsEnabled && !realtimeHrEnabled) {
+            return;
+        }
+        final Runnable poll = new Runnable() {
+            @Override
+            public void run() {
+                if (!realtimeStepsEnabled && !realtimeHrEnabled) {
+                    return;
+                }
+                requestRealtimeData();
+                realtimeHandler.postDelayed(this, REALTIME_POLL_INTERVAL_MS);
+            }
+        };
+        realtimeHandler.post(poll);
+    }
+
+    private void requestRealtimeData() {
+        if (writeCharacteristic == null) {
+            LOG.debug("Cannot request realtime data: not connected");
+            return;
+        }
+        // Avoid interleaving with an ongoing health sync.
+        if (healthState != HEALTH_STATE_IDLE) {
+            LOG.debug("Skipping realtime poll during health sync");
+            return;
+        }
+        sendCommand("realtime data poll",
+                TouchGuiPacket.shortCommand(TouchGuiConstants.CMD_DEVICE, TouchGuiConstants.KEY_REALTIME_DATA));
     }
 
     private void startHealthSync() {
@@ -1375,6 +1445,38 @@ public class RealmeWatchSProSupport extends AbstractBTLESingleDeviceSupport {
         final int heartRate = payload[16] & 0xFF;
         LOG.info("Realtime data: steps={}, calories={}, distance={}, activeTime={}, heartRate={}",
                 totalSteps, totalCalories, totalDistance, totalActiveTime, heartRate);
+
+        // When the realtime view is active, broadcast the live sample so the
+        // "Realtime activity" UI updates. The watch reports totals (not deltas),
+        // so steps are converted to a delta between polls.
+        if (!realtimeStepsEnabled && !realtimeHrEnabled) {
+            return;
+        }
+        int stepsDelta = ActivitySample.NOT_MEASURED;
+        if (realtimeStepsEnabled) {
+            if (realtimeLastSteps >= 0 && totalSteps >= realtimeLastSteps) {
+                stepsDelta = totalSteps - realtimeLastSteps;
+            } else {
+                stepsDelta = 0;
+            }
+            realtimeLastSteps = totalSteps;
+        }
+
+        final RealmeActivitySample sample = new RealmeActivitySample();
+        sample.setTimestamp((int) (System.currentTimeMillis() / 1000L));
+        sample.setRawKind(ActivityKind.ACTIVITY.getCode());
+        sample.setRawIntensity(ActivitySample.NOT_MEASURED);
+        sample.setSteps(realtimeStepsEnabled ? stepsDelta : ActivitySample.NOT_MEASURED);
+        sample.setHeartRate(realtimeHrEnabled ? heartRate : 0);
+        sample.setDistanceMeters(totalDistance);
+        sample.setCaloriesBurnt(totalCalories);
+        sample.setActiveTimeMinutes(totalActiveTime);
+
+        final Intent intent = new Intent(DeviceService.ACTION_REALTIME_SAMPLES)
+                .putExtra(GBDevice.EXTRA_DEVICE, getDevice())
+                .putExtra(DeviceService.EXTRA_REALTIME_SAMPLE, (Serializable) sample)
+                .putExtra(DeviceService.EXTRA_TIMESTAMP, sample.getTimestamp());
+        LocalBroadcastManager.getInstance(getContext()).sendBroadcast(intent);
     }
 
     private void handleBattery(final byte[] payload) {
