@@ -1081,19 +1081,22 @@ public class NotificationListener extends NotificationListenerService {
             return;
         }
 
-        // Send the removal to every device, not only to the initialized (selected) ones: a device
-        // that is connecting or waiting to reconnect may still show the notification once it is
-        // initialized, so the service defers the removal for it. For devices that are not
-        // connected, it only removes the notification from their notification cache.
+        // Send the removal to every device, not only to the initialized (selected) ones. A device
+        // with a live link gets it right away. One without, e.g. one that is connecting, waiting
+        // to reconnect or out of range, still shows the notification if the service handed it
+        // over before the link was lost; the service then defers the removal until the device is
+        // connected again, and drops it otherwise. Either way, the service removes the
+        // notification from the notification cache, so it is not sent later.
         List<GBDevice> devices = GBApplication.app().getDeviceManager().getDevices();
         for (GBDevice device : devices) {
             Prefs devicePrefs = new Prefs(GBApplication.getDeviceSpecificSharedPrefs(device.getAddress()));
             if (devicePrefs.getBoolean("autoremove_notifications", true)) {
                 for (int id : notificationsToRemove) {
-                    if (device.isInitialized()) {
+                    // Not isInitialized(), which also accepts SCANNED, with no link to delete it over
+                    if (device.getState().equalsOrHigherThan(GBDevice.State.INITIALIZED)) {
                         LOG.info("Notification {} removed, deleting from {}", id, device.getAliasOrName());
                     } else {
-                        LOG.debug("Notification {} removed, deleting from {} (not initialized)", id, device.getAliasOrName());
+                        LOG.debug("Notification {} removed, deleting from {} ({})", id, device.getAliasOrName(), device.getState());
                     }
                     GBApplication.deviceService(device).onDeleteNotification(id);
                 }

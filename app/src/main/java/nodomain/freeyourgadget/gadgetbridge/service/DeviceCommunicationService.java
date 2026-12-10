@@ -287,8 +287,9 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
                             .putLong(GBPrefs.LAST_CONNECTED_TS, System.currentTimeMillis())
                             .apply();
                     sendDeviceConnectedBroadcast(device.getAddress());
-                    // Deferred deletions go first. A deletion already dropped its notification
-                    // from the cache, so none of them is about a notification still to be sent.
+                    // Deletions deferred while the device had no live link go first. A deletion
+                    // already dropped its notification from the cache, so none of them is about a
+                    // notification still to be sent.
                     sendPendingNotificationDeletions(device);
                     sendCachedNotifications(device);
                     sendPendingSleepAsAndroidAction(device);
@@ -759,8 +760,8 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
                             targetDevice != null ? targetDevice.getAddress() : null);
                 }
                 ArrayList<GBDevice> targetedDevices = new ArrayList<>();
-                if (targetDevice != null && ACTION_DELETE_NOTIFICATION.equals(action) && !isDeviceInitialized(targetDevice)) {
-                    // There is no support yet to delete it with, but the deletion must not get lost
+                if (targetDevice != null && ACTION_DELETE_NOTIFICATION.equals(action) && !hasLiveLink(targetDevice)) {
+                    // Nothing to delete it over now, but the device may still show it once it is back
                     deferNotificationDeletion(intent, targetDevice);
                 } else if (targetDevice != null) {
                     targetedDevices.add(targetDevice);
@@ -775,7 +776,16 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
                     }
                 } else {
                     for (GBDevice device : getGBDevices()) {
-                        if (isDeviceInitialized(device)) {
+                        if (ACTION_DELETE_NOTIFICATION.equals(action)) {
+                            // Not isDeviceInitialized(), which also accepts SCANNED, with no link
+                            // to delete it over (in practice, only devices that are only scanned
+                            // for are ever SCANNED)
+                            if (hasLiveLink(device)) {
+                                targetedDevices.add(device);
+                            } else {
+                                deferNotificationDeletion(intent, device);
+                            }
+                        } else if (isDeviceInitialized(device)) {
                             targetedDevices.add(device);
                         } else if (isDeviceReconnecting(device) && action.equals(ACTION_NOTIFICATION) && GBApplication.getPrefs().getBoolean("notification_cache_while_disconnected", false)) {
                             if (!cachedNotifications.containsKey(device.getAddress())) {
@@ -787,8 +797,6 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
                                 // remove the oldest notification if the maximum is reached
                                 notifCache.remove(0);
                             }
-                        } else if (action.equals(ACTION_DELETE_NOTIFICATION)) {
-                            deferNotificationDeletion(intent, device);
                         } else if (action.equals(ACTION_DISCONNECT) && device.getState() != GBDevice.State.NOT_CONNECTED) {
                             targetedDevices.add(device);
                         }
@@ -821,13 +829,36 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
             return;
         }
 
+        final DeviceSupport deviceSupport = getDeviceSupport(device);
+        // Every ACTION_NOTIFICATION and ACTION_DELETE_NOTIFICATION that reaches a device support
+        // passes here, whether sent right away, from the notification cache or deferred
+        trackNotification(pendingNotificationDeletions, intent, action, device.getAddress(), hasLiveLink(device));
         DeviceActionHandler.handle(
                 device,
-                getDeviceSupport(device),
+                deviceSupport,
                 this,
                 intent,
                 action
         );
+    }
+
+    /**
+     * Keeps track of the notifications handed to a device over a live link, and of those deleted
+     * on it, so that only the deletions of notifications it may still show are deferred while it
+     * has no live link, see {@link #deferNotificationDeletion(Intent, GBDevice)}.
+     */
+    @VisibleForTesting
+    static void trackNotification(final PendingNotificationDeletions deletions, final Intent intent,
+                                  final String action, final String deviceAddress, final boolean liveLink) {
+        if (ACTION_NOTIFICATION.equals(action)) {
+            final NotificationSpec notificationSpec = intent.getParcelableExtra(EXTRA_NOTIFICATION_SPEC);
+            // Without a live link, e.g. while SCANNED, it does not reach the device
+            if (notificationSpec != null && liveLink) {
+                deletions.onDelivered(deviceAddress, notificationSpec.getId());
+            }
+        } else if (ACTION_DELETE_NOTIFICATION.equals(action)) {
+            deletions.onDeletedDirectly(deviceAddress, intent.getIntExtra(EXTRA_NOTIFICATION_ID, -1));
+        }
     }
 
     private void removeDeviceSupport(GBDevice device) throws DeviceNotFoundException {
@@ -940,18 +971,30 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
     /**
      * Whether commands sent to a device would actually reach it.
      * <p>
-     * {@link GBDevice#isInitialized()} also accepts {@link GBDevice.State#SCANNED}, which a device
-     * sits in for seconds at a time while it is being scanned for, with no link to send anything
-     * over. That is close enough for actions the user retries by hand, but not for one Sleep as
-     * Android sends once and expects the wearable to act on.
+     * {@link GBDevice#isInitialized()} also accepts {@link GBDevice.State#SCANNED}, which this
+     * service only sets for a device that cannot be connected to at all, e.g. a beacon, for a while
+     * after a scan found it. There is no link to send anything over then. That is close enough for
+     * actions the user retries by hand, but not for one Sleep as Android sends once and expects the
+     * wearable to act on, nor for notifications, whose deletions are only deferred for the ones
+     * handed to a device over a live link.
+     *
+     * @return false for a device this service does not hold
      */
     private boolean hasLiveLink(GBDevice device) {
         for (DeviceStruct struct : deviceStructs) {
             if (struct.getDevice().getAddress().compareToIgnoreCase(device.getAddress()) == 0) {
-                return struct.getDevice().getState().equalsOrHigherThan(GBDevice.State.INITIALIZED);
+                return hasLiveLink(struct.getDevice().getState());
             }
         }
         return false;
+    }
+
+    /**
+     * @return whether a device in the given state has a live link, see {@link #hasLiveLink(GBDevice)}
+     */
+    @VisibleForTesting
+    static boolean hasLiveLink(@NonNull final GBDevice.State state) {
+        return state.equalsOrHigherThan(GBDevice.State.INITIALIZED);
     }
 
     private boolean isDeviceReconnecting(GBDevice device) {
@@ -966,6 +1009,10 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
      * the given address, or from the cache of every device if the address is null, so that it is not
      * sent once they are connected. The cached intents carry the notification in their
      * {@link NotificationSpec}.
+     * <p>
+     * This only keeps the notification from being sent later. A device that already shows it needs
+     * the deletion itself, which is deferred while the device has no live link, see
+     * {@link #deferNotificationDeletion(Intent, GBDevice)}.
      */
     @VisibleForTesting
     static void removeCachedNotification(final Map<String, ArrayList<Intent>> cache, final int notifId, @Nullable final String deviceAddress) {
@@ -983,42 +1030,31 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
     }
 
     /**
-     * Defers the deletion of a notification for a device that is connecting or waiting to reconnect
-     * until it is initialized.
+     * Defers the deletion of a notification for a device without a live link (see
+     * {@link #hasLiveLink(GBDevice)}) until it has one, e.g. while it is connecting, waiting to
+     * reconnect, or not connected because it is out of range, if the notification was handed to it
+     * over a live link before (see {@link #trackNotification}).
      * <p>
-     * A notification the device already shows from an earlier connection stays on it, so its
-     * deletion must not get lost while there is no initialized device support to send it with. The
-     * deferred deletions are sent once the device is initialized, see
-     * {@link #sendPendingNotificationDeletions(GBDevice)}. If the connection attempt fails, they are
-     * kept for the next connection, as the device still shows the notifications then.
+     * Such a notification stays on the device, so its deletion must not get lost while there is
+     * nothing to send it over. The deferred deletions are sent once the device is initialized, see
+     * {@link #sendPendingNotificationDeletions(GBDevice)}. If a connection attempt fails, they are
+     * kept for the next one, as the device still shows the notifications then. At most
+     * {@link PendingNotificationDeletions#MAX_PENDING_PER_DEVICE} are kept per device, so one that
+     * stays away for long does not make them grow without bounds.
      * <p>
-     * Deletions for a device that is not connected are not deferred (see
-     * {@link PendingNotificationDeletions#isDeferredIn(GBDevice.State)}); its cached notifications
-     * are cleaned up regardless (see {@link #removeCachedNotification(Map, int, String)}).
+     * The deletion of a notification the device never got, e.g. one posted after it lost its link,
+     * is not deferred, as there is nothing to delete on it. Either way, its cached notifications are
+     * cleaned up (see {@link #removeCachedNotification(Map, int, String)}).
      */
     private void deferNotificationDeletion(final Intent intent, final GBDevice device) {
-        // The state of the parcelled device of a targeted intent may be stale, look up our own.
-        // Not through getDeviceByAddressOrNull(), which warns about every device we never connected.
-        GBDevice registeredDevice = null;
-        for (DeviceStruct struct : deviceStructs) {
-            if (struct.getDevice().getAddress().compareToIgnoreCase(device.getAddress()) == 0) {
-                registeredDevice = struct.getDevice();
-                break;
-            }
-        }
-        if (registeredDevice == null) {
-            return;
-        }
-
-        if (PendingNotificationDeletions.isDeferredIn(registeredDevice.getState())) {
-            final int notifId = intent.getIntExtra(EXTRA_NOTIFICATION_ID, -1);
-            LOG.info("Device {} is not initialized yet, deferring the deletion of notification {}", registeredDevice.getAliasOrName(), notifId);
-            pendingNotificationDeletions.add(registeredDevice.getAddress(), notifId);
+        final int notifId = intent.getIntExtra(EXTRA_NOTIFICATION_ID, -1);
+        if (pendingNotificationDeletions.deferIfDelivered(device.getAddress(), notifId)) {
+            LOG.info("Device {} has no live link, deferring the deletion of notification {}", device.getAliasOrName(), notifId);
         }
     }
 
     private void sendPendingNotificationDeletions(final GBDevice device) {
-        // isInitialized() also accepts SCANNED, which has no link to delete anything over yet
+        // isInitialized() also accepts SCANNED, which has no link to delete anything over
         if (!hasLiveLink(device)) {
             return;
         }

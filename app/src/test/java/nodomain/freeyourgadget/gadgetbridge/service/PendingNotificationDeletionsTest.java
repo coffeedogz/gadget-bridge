@@ -18,6 +18,7 @@ package nodomain.freeyourgadget.gadgetbridge.service;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -30,7 +31,6 @@ import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
-import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.test.TestBase;
 
 public class PendingNotificationDeletionsTest extends TestBase {
@@ -53,56 +53,156 @@ public class PendingNotificationDeletionsTest extends TestBase {
     }
 
     @Test
-    public void deletionsAreTakenInOrder() {
-        pending.add(ADDRESS, 3);
-        pending.add(ADDRESS, 1);
-        pending.add(ADDRESS, 2);
+    public void deletionOfADeliveredNotificationIsDeferredAndTaken() {
+        pending.onDelivered(ADDRESS, 1);
+
+        assertTrue(pending.deferIfDelivered(ADDRESS, 1));
+        assertEquals(Collections.singletonList(1), pending.take(ADDRESS));
+    }
+
+    /**
+     * E.g. one posted after the device lost its link: there is nothing to delete on the device.
+     */
+    @Test
+    public void deletionOfANotificationNeverDeliveredIsNotDeferred() {
+        pending.onDelivered(ADDRESS, 1);
+
+        assertFalse(pending.deferIfDelivered(ADDRESS, 2));
+        assertFalse(pending.deferIfDelivered(OTHER_ADDRESS, 1));
+        assertEquals(Collections.emptyList(), pending.take(ADDRESS));
+        assertEquals(Collections.emptyList(), pending.take(OTHER_ADDRESS));
+    }
+
+    @Test
+    public void notificationDeletedDirectlyIsForgotten() {
+        pending.onDelivered(ADDRESS, 1);
+        pending.onDeletedDirectly(ADDRESS, 1);
+
+        assertFalse(pending.deferIfDelivered(ADDRESS, 1));
+        assertEquals(Collections.emptyList(), pending.take(ADDRESS));
+    }
+
+    @Test
+    public void notificationDeletedDirectlyIsNoLongerPending() {
+        pending.onDelivered(ADDRESS, 1);
+        pending.onDelivered(ADDRESS, 2);
+        pending.deferIfDelivered(ADDRESS, 1);
+        pending.deferIfDelivered(ADDRESS, 2);
+        pending.onDeletedDirectly(ADDRESS, 1);
+
+        assertEquals(Collections.singletonList(2), pending.take(ADDRESS));
+    }
+
+    @Test
+    public void deletionIsDeferredOnce() {
+        pending.onDelivered(ADDRESS, 1);
+
+        assertTrue(pending.deferIfDelivered(ADDRESS, 1));
+        assertFalse(pending.deferIfDelivered(ADDRESS, 1));
+        assertEquals(Collections.singletonList(1), pending.take(ADDRESS));
+    }
+
+    @Test
+    public void deletionsAreTakenInTheOrderTheyArrived() {
+        deliver(ADDRESS, 1, 2, 3);
+        pending.deferIfDelivered(ADDRESS, 3);
+        pending.deferIfDelivered(ADDRESS, 1);
+        pending.deferIfDelivered(ADDRESS, 2);
 
         assertEquals(Arrays.asList(3, 1, 2), pending.take(ADDRESS));
     }
 
     @Test
     public void takeForgetsTheDeletions() {
-        pending.add(ADDRESS, 1);
+        pending.onDelivered(ADDRESS, 1);
+        pending.deferIfDelivered(ADDRESS, 1);
 
         assertEquals(Collections.singletonList(1), pending.take(ADDRESS));
         assertEquals(Collections.emptyList(), pending.take(ADDRESS));
-    }
-
-    @Test
-    public void repeatedDeletionIsKeptOnceInItsFirstPlace() {
-        pending.add(ADDRESS, 1);
-        pending.add(ADDRESS, 2);
-        pending.add(ADDRESS, 1);
-
-        assertEquals(Arrays.asList(1, 2), pending.take(ADDRESS));
+        assertFalse(pending.deferIfDelivered(ADDRESS, 1));
     }
 
     @Test
     public void devicesAreKeptApart() {
-        pending.add(ADDRESS, 1);
-        pending.add(OTHER_ADDRESS, 2);
+        pending.onDelivered(ADDRESS, 1);
+        pending.onDelivered(OTHER_ADDRESS, 2);
+        pending.onDelivered(OTHER_ADDRESS, 1);
 
-        assertEquals(Collections.singletonList(1), pending.take(ADDRESS));
+        assertTrue(pending.deferIfDelivered(ADDRESS, 1));
+        assertFalse(pending.deferIfDelivered(ADDRESS, 2));
+        assertTrue(pending.deferIfDelivered(OTHER_ADDRESS, 2));
+        pending.onDeletedDirectly(ADDRESS, 1);
+
+        assertEquals(Collections.emptyList(), pending.take(ADDRESS));
         assertEquals(Collections.singletonList(2), pending.take(OTHER_ADDRESS));
+        assertTrue(pending.deferIfDelivered(OTHER_ADDRESS, 1));
     }
 
     @Test
     public void addressCaseDoesNotMatter() {
-        pending.add(ADDRESS.toLowerCase(), 1);
-        pending.add(ADDRESS, 2);
+        pending.onDelivered(ADDRESS.toLowerCase(), 1);
+        pending.onDelivered(ADDRESS, 2);
+        pending.onDelivered(ADDRESS.toLowerCase(), 3);
+
+        assertTrue(pending.deferIfDelivered(ADDRESS, 1));
+        assertTrue(pending.deferIfDelivered(ADDRESS.toLowerCase(), 2));
+        pending.onDeletedDirectly(ADDRESS, 3);
+        assertFalse(pending.deferIfDelivered(ADDRESS.toLowerCase(), 3));
 
         assertEquals(Arrays.asList(1, 2), pending.take(ADDRESS.toLowerCase()));
         assertEquals(Collections.emptyList(), pending.take(ADDRESS));
     }
 
     @Test
-    public void oldestDeletionsAreDroppedBeyondTheBound() {
-        final int max = PendingNotificationDeletions.MAX_PER_DEVICE;
+    public void oldestDeliveredNotificationsAreForgottenBeyondTheBound() {
+        final int max = PendingNotificationDeletions.MAX_DELIVERED_PER_DEVICE;
         for (int id = 0; id < max + 2; id++) {
-            pending.add(ADDRESS, id);
+            pending.onDelivered(ADDRESS, id);
         }
-        pending.add(OTHER_ADDRESS, 42);
+        pending.onDelivered(OTHER_ADDRESS, 0);
+
+        assertFalse(pending.deferIfDelivered(ADDRESS, 0));
+        assertFalse(pending.deferIfDelivered(ADDRESS, 1));
+        for (int id = 2; id < max + 2; id++) {
+            assertTrue(String.valueOf(id), pending.deferIfDelivered(ADDRESS, id));
+        }
+        assertTrue(pending.deferIfDelivered(OTHER_ADDRESS, 0));
+    }
+
+    @Test
+    public void notificationDeliveredAgainIsKeptAsTheLatest() {
+        final int max = PendingNotificationDeletions.MAX_DELIVERED_PER_DEVICE;
+        for (int id = 0; id < max; id++) {
+            pending.onDelivered(ADDRESS, id);
+        }
+        pending.onDelivered(ADDRESS, 0);
+        pending.onDelivered(ADDRESS, max);
+
+        assertTrue(pending.deferIfDelivered(ADDRESS, 0));
+        assertFalse(pending.deferIfDelivered(ADDRESS, 1));
+    }
+
+    @Test
+    public void deferredDeletionIsDroppedWhenTheNotificationIsDeliveredAgain() {
+        pending.onDelivered(ADDRESS, 1);
+        assertTrue(pending.deferIfDelivered(ADDRESS, 1));
+
+        pending.onDelivered(ADDRESS, 1);
+
+        // the deletion must not remove the notification delivered again once the device is back
+        assertEquals(Collections.emptyList(), pending.take(ADDRESS));
+        assertTrue(pending.deferIfDelivered(ADDRESS, 1));
+    }
+
+    @Test
+    public void oldestDeletionsAreDroppedBeyondTheBound() {
+        final int max = PendingNotificationDeletions.MAX_PENDING_PER_DEVICE;
+        for (int id = 0; id < max + 2; id++) {
+            pending.onDelivered(ADDRESS, id);
+            assertTrue(pending.deferIfDelivered(ADDRESS, id));
+        }
+        pending.onDelivered(OTHER_ADDRESS, 42);
+        pending.deferIfDelivered(OTHER_ADDRESS, 42);
 
         final List<Integer> expected = new ArrayList<>();
         for (int id = 2; id < max + 2; id++) {
@@ -115,11 +215,11 @@ public class PendingNotificationDeletionsTest extends TestBase {
     @Test
     public void concurrentDeletionsWithinTheBoundAreAllKept() throws Exception {
         final int threads = 4;
-        final int idsPerThread = PendingNotificationDeletions.MAX_PER_DEVICE / threads;
+        final int idsPerThread = PendingNotificationDeletions.MAX_PENDING_PER_DEVICE / threads;
         // Few ids per round, so repeat to give the threads more chances to interleave
         for (int round = 0; round < 50; round++) {
             pending = new PendingNotificationDeletions();
-            addConcurrently(threads, idsPerThread);
+            deliverAndDeferConcurrently(threads, idsPerThread);
 
             final List<Integer> taken = pending.take(ADDRESS);
             assertEquals(threads * idsPerThread, taken.size());
@@ -133,10 +233,10 @@ public class PendingNotificationDeletionsTest extends TestBase {
     public void concurrentDeletionsBeyondTheBoundKeepTheBound() throws Exception {
         final int threads = 4;
         final int idsPerThread = 250;
-        addConcurrently(threads, idsPerThread);
+        deliverAndDeferConcurrently(threads, idsPerThread);
 
         final List<Integer> taken = pending.take(ADDRESS);
-        assertEquals(PendingNotificationDeletions.MAX_PER_DEVICE, taken.size());
+        assertEquals(PendingNotificationDeletions.MAX_PENDING_PER_DEVICE, taken.size());
         assertEquals(taken.size(), new HashSet<>(taken).size());
         // Only the oldest are dropped, so each thread keeps its latest ids, in order
         int kept = 0;
@@ -148,11 +248,18 @@ public class PendingNotificationDeletionsTest extends TestBase {
         assertEquals(taken.size(), kept);
     }
 
+    private void deliver(final String deviceAddress, final int... ids) {
+        for (final int id : ids) {
+            pending.onDelivered(deviceAddress, id);
+        }
+    }
+
     /**
-     * Each of the {@code threads} threads adds {@code idsPerThread} ids of its own for {@link #ADDRESS},
-     * in ascending order, all threads starting at once.
+     * Each of the {@code threads} threads delivers {@code idsPerThread} notifications of its own to
+     * {@link #ADDRESS} and defers their deletion right away, in ascending order of their ids, all
+     * threads starting at once.
      */
-    private void addConcurrently(final int threads, final int idsPerThread) throws InterruptedException {
+    private void deliverAndDeferConcurrently(final int threads, final int idsPerThread) throws InterruptedException {
         final CountDownLatch start = new CountDownLatch(1);
         final List<Throwable> failures = Collections.synchronizedList(new ArrayList<>());
         final List<Thread> workers = new ArrayList<>();
@@ -162,7 +269,10 @@ public class PendingNotificationDeletionsTest extends TestBase {
                 try {
                     start.await();
                     for (final int id : ids) {
-                        pending.add(ADDRESS, id);
+                        pending.onDelivered(ADDRESS, id);
+                        if (!pending.deferIfDelivered(ADDRESS, id)) {
+                            throw new AssertionError("deletion of delivered notification " + id + " not deferred");
+                        }
                     }
                 } catch (final Throwable t) {
                     failures.add(t);
@@ -180,8 +290,8 @@ public class PendingNotificationDeletionsTest extends TestBase {
     }
 
     /**
-     * @return the ids thread {@code thread} adds in {@link #addConcurrently(int, int)}, from the
-     * {@code from}th one on
+     * @return the ids thread {@code thread} uses in {@link #deliverAndDeferConcurrently(int, int)},
+     * from the {@code from}th one on
      */
     private static List<Integer> idsOf(final int thread, final int idsPerThread, final int from) {
         final List<Integer> ids = new ArrayList<>();
@@ -199,17 +309,5 @@ public class PendingNotificationDeletionsTest extends TestBase {
             }
         }
         return ids;
-    }
-
-    /**
-     * Deferred while the device is about to be initialized, e.g. connecting or waiting to
-     * reconnect. Not for a device that was disconnected on purpose, nor for an initialized one.
-     */
-    @Test
-    public void deletionsAreDeferredInEveryStateExceptNotConnectedAndInitialized() {
-        for (final GBDevice.State state : GBDevice.State.values()) {
-            final boolean expected = state != GBDevice.State.NOT_CONNECTED && state != GBDevice.State.INITIALIZED;
-            assertEquals(state.name(), expected, PendingNotificationDeletions.isDeferredIn(state));
-        }
     }
 }
