@@ -819,6 +819,9 @@
     <string name="about_title">O aplikaci</string>
     <string name="menuitem_worldclock">Světový Čas</string>
     <string name="pref_title_weather_summary">Použito pro poskytovatele počasí v systému LineageOS. Ostatní verze Androidu vyžadují aplikaci jako například „Breezy Weather“. Více informací naleznete na webu Gadgetbridge.</string>
+    <string name="pref_title_weather_up_register">Počasí push: registrovat odběr (v Ntfy)</string>
+    <string name="pref_title_weather_up_unregister">Počasí push: zrušit odběr</string>
+    <string name="pref_title_weather_up_topic">Odebíraný topic (stisknutím zkopíruj)</string>
     <string name="error_version_check_extreme_caution">POZOR: Chyba při kontrole verze! Nedoporučujeme pokračovat! Verze má název „%s“</string>
     <string name="activity_detail_show_gps_label">Zobrazit trasu GPS</string>
     <string name="activity_detail_duration_label">Doba trvání</string>

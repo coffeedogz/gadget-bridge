@@ -451,18 +451,18 @@
                 app:useSimpleSummaryProvider="true" />
             <Preference
                 android:key="pref_weather_push_register"
-                android:title="Weather push: register in ntfy"
+                android:title="@string/pref_title_weather_up_register"
                 app:iconSpaceReserved="false" />
 
             <Preference
                 android:key="pref_weather_push_endpoint"
-                android:title="Weather push endpoint (tap to copy)"
+                android:title="@string/pref_title_weather_up_topic"
                 android:summary="Not registered"
                 app:iconSpaceReserved="false" />
 
             <Preference
                 android:key="pref_weather_push_unregister"
-                android:title="Weather push: unregister"
+                android:title="@string/pref_title_weather_up_unregister"
                 app:iconSpaceReserved="false" />
         </PreferenceScreen>
 

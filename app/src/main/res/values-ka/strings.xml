@@ -168,6 +168,9 @@
     <string name="whitelist_all_for_notifications">ყველა გაფრთხილების თეთრ სიაში ჩასმა</string>
     <string name="pref_header_sensors_calibration">სენსორის კალიბრაცია</string>
     <string name="fw_upgrade_notice_amazfitbip">აპირებთ, დააყენოთ %s მიკროკოდი თქვენს Amazflit Bip-ზე.\n\nდარწმუნდით, რომ დააყენოთ .fw ფაილი, შემდეგ .res ფაილი და ბოლოს .gps ფაილი. თქვენი საათი გადაიტვირთება .fw ფაილის დაყენების შემდეგ.\n\nშენიშვნა: .res და .gps ფაილების დაყენება აიცო;ებელი არაა, თუ ეს ფაილები ზუსტად იგივეა, რაც ადრე იყო დაყენებული.\n\nგააგრძელეთ საკუთარი რისკების აღქმით!</string>
+    <string name="pref_title_weather_up_register">ამინდი: დარეგისტრირდით გამოწერაზე (Ntfy-ში)</string>
+    <string name="pref_title_weather_up_unregister">ამინდი: გაუქმება გამოწერა</string>
+    <string name="pref_title_weather_up_topic">გამოწერილი თემა Ntfy-ში (დააჭირეთ კოპირებისთვის)</string>
     <plurals name="widget_alarm_target_hours">
         <item quantity="one">%1$d:%2$02d საათი</item>
         <item quantity="other">%1$d:%2$02d საათი</item>
