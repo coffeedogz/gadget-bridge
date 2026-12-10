@@ -36,6 +36,7 @@ import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.Locale;
 import java.util.regex.Pattern;
 import java.util.zip.ZipFile;
@@ -95,6 +96,7 @@ public class XiaomiFWHelper {
     private boolean valid;
     private boolean typeFirmware;
     private boolean typeWatchface;
+    private boolean typeWatchfaceM69;
     private boolean typeRpk;
 
     private String id;
@@ -192,6 +194,7 @@ public class XiaomiFWHelper {
             assert id != null;
             valid = true;
             typeWatchface = true;
+            typeWatchfaceM69 = true;
         } else if (parseAsFirmware()) {
             assert version != null;
             valid = true;
@@ -307,6 +310,10 @@ public class XiaomiFWHelper {
             return null;
         }
 
+        if (typeWatchfaceM69) {
+            return getWatchfacePreviewM69();
+        }
+
         final int previewOffset = findPreviewOffset();
         if (previewOffset == -1) {
             return null;
@@ -348,6 +355,25 @@ public class XiaomiFWHelper {
             bitmapData,
             bitmapType,
             compressionType == 8,
+            width,
+            height
+        );
+    }
+
+    // The preview has no header: RGB565 big-endian, uncompressed
+    private Bitmap getWatchfacePreviewM69() {
+        final int width = WATCHFACE_M69_PREVIEW_SIZE.getWidth();
+        final int height = WATCHFACE_M69_PREVIEW_SIZE.getHeight();
+        final int previewEnd = WATCHFACE_M69_PREVIEW_OFFSET + width * height * 2;
+        if (previewEnd > fw.length) {
+            LOG.debug("No preview available (out-of-bounds)");
+            return null;
+        }
+
+        return XiaomiBitmapUtils.decodeWatchfaceImage(
+            Arrays.copyOfRange(fw, WATCHFACE_M69_PREVIEW_OFFSET, previewEnd),
+            7,
+            false,
             width,
             height
         );

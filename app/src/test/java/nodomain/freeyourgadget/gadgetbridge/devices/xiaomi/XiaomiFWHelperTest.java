@@ -1,8 +1,11 @@
 package nodomain.freeyourgadget.gadgetbridge.devices.xiaomi;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import android.graphics.Bitmap;
 import android.net.Uri;
 import android.util.Size;
 
@@ -16,6 +19,7 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.Arrays;
 
 import nodomain.freeyourgadget.gadgetbridge.devices.xiaomi.watches.MiBand10Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.xiaomi.watches.MiBand7ProCoordinator;
@@ -139,17 +143,36 @@ public class XiaomiFWHelperTest extends TestBase {
 
     @Test
     public void testRedmiSmartBand2() throws IOException {
-        assertWatchface(
-            new RedmiSmartBand2Coordinator(),
+        final String headerHex =
             "30303135303230313133303233303030303230300f7265646d69736d61727462616e6432000000000000000000000000" +
                 "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000" +
-                "0000000001",
+                "0000000001";
+        assertWatchface(
+            new RedmiSmartBand2Coordinator(),
+            headerHex,
             0x470,
             "",
             "269210023",
             "redmismartband2",
             new Size(122, 224)
         );
+
+        // The preview has no header: 122x224 pixels, RGB565 big-endian, uncompressed
+        final byte[] header = GB.hexStringToByteArray(headerHex);
+        final byte[] bytes = new byte[0x470 + 122 * 224 * 2];
+        System.arraycopy(header, 0, bytes, 0, header.length);
+        bytes[0x470] = (byte) 0xf8; // first pixel red
+        bytes[bytes.length - 1] = 0x1f; // last pixel blue
+
+        final Bitmap preview = parse(bytes).getWatchfacePreview();
+        assertNotNull(preview);
+        assertEquals(122, preview.getWidth());
+        assertEquals(224, preview.getHeight());
+        assertEquals(0xfff80000, preview.getPixel(0, 0));
+        assertEquals(0xff0000f8, preview.getPixel(121, 223));
+
+        // No preview if the file ends before the end of the preview
+        assertNull(parse(Arrays.copyOf(bytes, bytes.length - 1)).getWatchfacePreview());
     }
 
     @Test
@@ -319,6 +342,22 @@ public class XiaomiFWHelperTest extends TestBase {
 
         assertTrue(coordinator.getWatchfacePreviewSizes().contains(previewSize) ||
             previewSize.equals(coordinator.getScreenSize()));
+    }
+
+    @Test
+    public void testWatchfaceV2Preview() throws IOException {
+        // 2x1 pixels, RGB565 little-endian, uncompressed: red, blue
+        final XiaomiFWHelper helper = parse(buildWatchfaceV2(4, 0, 2, 1, new byte[]{0x00, (byte) 0xf8, 0x1f, 0x00}));
+
+        assertTrue(helper.isWatchface());
+        assertEquals(new Size(2, 1), helper.getPreviewSize());
+
+        final Bitmap preview = helper.getWatchfacePreview();
+        assertNotNull(preview);
+        assertEquals(2, preview.getWidth());
+        assertEquals(1, preview.getHeight());
+        assertEquals(0xfff80000, preview.getPixel(0, 0));
+        assertEquals(0xff0000f8, preview.getPixel(1, 0));
     }
 
     static byte[] buildWatchfaceV2(final int format,
