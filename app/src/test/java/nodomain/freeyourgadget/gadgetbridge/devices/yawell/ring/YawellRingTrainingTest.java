@@ -66,6 +66,23 @@ public class YawellRingTrainingTest {
     }
 
     @Test
+    public void stopWhilePausedCountsThePauseOnce() {
+        final YawellRingTraining t = new YawellRingTraining();
+        final long t0 = 1_000_000L;
+        t.start(t0, ActivityKind.STRENGTH_TRAINING.getCode());
+        t.pause(t0 + 600_000L);
+
+        // The running pause is excluded from the active time while paused...
+        assertEquals(600, t.snapshot(t0 + 720_000L).activeSeconds);
+
+        // ...and only once when the session is stopped while paused
+        final YawellRingTraining.Summary s = t.stop(t0 + 900_000L);
+        assertEquals(600, s.activeSeconds);
+        assertEquals(t0 + 900_000L, s.endMillis);
+        assertEquals(YawellRingTraining.State.IDLE, t.getState());
+    }
+
+    @Test
     public void lowHeartRateNeverBelowResting() {
         final YawellRingTraining.UserData u = new YawellRingTraining.UserData(false, 60, 165, 40);
         final YawellRingTraining t = new YawellRingTraining();

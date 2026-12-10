@@ -121,9 +121,7 @@ public final class YawellRingTraining {
     /** Ends the session and returns a snapshot of it. */
     @NonNull
     public synchronized Summary stop(final long now) {
-        if (state == State.PAUSED) {
-            pausedMillis += now - pauseStartedMillis;
-        }
+        // snapshot() already accounts for a pause that is still running
         final Summary s = snapshot(now);
         state = State.IDLE;
         return s;
