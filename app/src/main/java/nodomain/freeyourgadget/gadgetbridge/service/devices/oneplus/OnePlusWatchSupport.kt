@@ -116,12 +116,13 @@ class OnePlusWatchSupport : AbstractBTBRDeviceSupport(LOG, BUFFER_SIZE) {
             OnePlusProtocol.SERVICE_WEATHER -> handleWeather(msg)
             OnePlusProtocol.SERVICE_WORKOUT -> when (msg.command) {
                 OnePlusWeather.CMD_AIR_PRESSURE -> onAirPressureRequest(msg)
-                OnePlusWorkout.CMD_RECORD_LIST -> onWorkoutList(msg.body)
+                // the workout sync state lives on the main thread, like the file transfer that brings the records
+                OnePlusWorkout.CMD_RECORD_LIST -> handler.post { onWorkoutList(msg.body) }
                 OnePlusWorkout.CMD_DATA_CHANGED -> {
                     LOG.info("Watch reports new workout data: {}", hex(msg.body))
                     // a workout also changes steps, heart rate and calories: pull those with it
                     requestHistory()
-                    requestWorkouts()
+                    handler.post { requestWorkouts() }
                 }
             }
             OnePlusFileTransfer.SERVICE -> if (Looper.myLooper() == Looper.getMainLooper()) fileTransfer.handle(msg.command, msg.body)
@@ -778,7 +779,7 @@ class OnePlusWatchSupport : AbstractBTBRDeviceSupport(LOG, BUFFER_SIZE) {
         sendCallState(CALL_STATUS_ENDED, "", null)
         sendSimState()
         requestHistory()
-        requestWorkouts()
+        handler.post { requestWorkouts() }
         applyHeartRateMonitoring()
         handler.post { applyMediaApps() } // media sessions are followed on the main thread
     }
@@ -1351,8 +1352,15 @@ class OnePlusWatchSupport : AbstractBTBRDeviceSupport(LOG, BUFFER_SIZE) {
         nextWorkout()
     }
 
+    /** The watch did not answer a workout list request (4.1): give up, so a later sync can ask again. */
+    private val workoutListTimeout = Runnable {
+        LOG.warn("Workout list request not answered")
+        workoutListPending = false
+    }
+
     private fun resetWorkoutSync() {
         handler.removeCallbacks(workoutTimeout)
+        handler.removeCallbacks(workoutListTimeout)
         workoutQueue.clear()
         workoutCurrent = null
         workoutListPending = false
@@ -1361,7 +1369,10 @@ class OnePlusWatchSupport : AbstractBTBRDeviceSupport(LOG, BUFFER_SIZE) {
 
     /** 4.1: list the workout records since the last one stored (first sync: everything the watch keeps). */
     private fun requestWorkouts(from: Long? = null) {
-        if (workoutCurrent != null || workoutListPending) return
+        if (workoutCurrent != null || workoutListPending) {
+            LOG.info("Workout sync already running (record {}, list pending {})", workoutCurrent, workoutListPending)
+            return
+        }
         if (dataChannel?.isConnected != true) {
             LOG.info("Workout sync waits for the data channel")
             workoutsWanted = true
@@ -1381,9 +1392,12 @@ class OnePlusWatchSupport : AbstractBTBRDeviceSupport(LOG, BUFFER_SIZE) {
         }
         LOG.info("Requesting workouts from {}", start)
         send("workout list", OnePlusProtocol.SERVICE_WORKOUT, OnePlusWorkout.CMD_RECORD_LIST, OnePlusWorkout.timeRangeRequest(start, now))
+        handler.removeCallbacks(workoutListTimeout)
+        handler.postDelayed(workoutListTimeout, WORKOUT_LIST_TIMEOUT_MS)
     }
 
     private fun onWorkoutList(body: ByteArray) {
+        handler.removeCallbacks(workoutListTimeout)
         workoutListPending = false
         val list = OnePlusWorkout.parseFileList(body)
         LOG.info("Workout list: {} more={} body={}", list.files, list.moreData, hex(body))
@@ -1497,6 +1511,8 @@ class OnePlusWatchSupport : AbstractBTBRDeviceSupport(LOG, BUFFER_SIZE) {
         private const val WATCHFACE_INSTALL_TIMEOUT_MS = 30_000L
         private const val WATCHFACE_CHUNK_TIMEOUT_MS = 5_000L
         private const val WATCHFACE_CHUNK_RETRIES = 3
+        /** How long the watch may take to answer a workout list request (4.1). */
+        private const val WORKOUT_LIST_TIMEOUT_MS = 15_000L
 
         private const val DAY = 86400L
         /** The watch hands over heart rate in batches 4-5 minutes late: later syncs re-ask the last 15 minutes. */
