@@ -95,7 +95,7 @@ internal class UnaWorkoutFile private constructor(
             val session = messages.filterIsInstance<FitSession>().firstOrNull()
             val start = timestamps.minOrNull() ?: session?.startTime ?: return null
             val end = timestamps.maxOrNull() ?: session?.timestamp ?: start
-            val resolved = UnaWorkoutSummaryResolver.resolve(messages, ActivityKind.ACTIVITY, start * 1000, end * 1000)!!
+            val resolved = UnaWorkoutSummaryResolver.resolve(messages, session, ActivityKind.ACTIVITY, start * 1000, end * 1000)!!
             return UnaWorkoutFile(bytes, messages, start, end, resolved.startTimeMillis() / 1000)
         }
     }

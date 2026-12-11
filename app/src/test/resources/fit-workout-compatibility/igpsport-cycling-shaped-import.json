@@ -1,0 +1,247 @@
+{
+  "start": 1777758344000,
+  "end": 1777758404000,
+  "kind": 128,
+  "name": "Fixture igpsport-cycling-shaped",
+  "data": {
+    "activeSeconds": {
+      "value": 55.0,
+      "unit": "seconds"
+    },
+    "distanceMeters": {
+      "value": 300.0,
+      "unit": "meters"
+    },
+    "caloriesBurnt": {
+      "value": 123,
+      "unit": "calories_unit"
+    },
+    "averageHR": {
+      "value": 140,
+      "unit": "bpm"
+    },
+    "maxHR": {
+      "value": 170,
+      "unit": "bpm"
+    },
+    "averageCadence": {
+      "value": 84,
+      "unit": "unit_revolutions_per_minute"
+    },
+    "maxCadence": {
+      "value": 100,
+      "unit": "unit_revolutions_per_minute"
+    },
+    "activityTotalAscent": {
+      "value": 9,
+      "unit": "meters"
+    },
+    "activityTotalDescent": {
+      "value": 2,
+      "unit": "meters"
+    },
+    "averageSpeed": {
+      "value": 18.0,
+      "unit": "km_h"
+    },
+    "maxSpeed": {
+      "value": 21.6,
+      "unit": "km_h"
+    },
+    "average_power": {
+      "value": 200,
+      "unit": "unit_watt"
+    },
+    "max_power": {
+      "value": 300,
+      "unit": "unit_watt"
+    },
+    "normalized_power": {
+      "value": 220,
+      "unit": "unit_watt"
+    },
+    "hrZoneNa": {
+      "type": "progress",
+      "progress": 0,
+      "color": 0,
+      "value": 0.0,
+      "unit": "seconds"
+    },
+    "hrZoneWarmUp": {
+      "type": "progress",
+      "progress": 18,
+      "color": -7166803,
+      "value": 10.0,
+      "unit": "seconds"
+    },
+    "hrZoneEasy": {
+      "type": "progress",
+      "progress": 36,
+      "color": -8333057,
+      "value": 20.0,
+      "unit": "seconds"
+    },
+    "hrZoneAerobic": {
+      "type": "progress",
+      "progress": 36,
+      "color": -10044566,
+      "value": 20.0,
+      "unit": "seconds"
+    },
+    "hrZoneThreshold": {
+      "type": "progress",
+      "progress": 9,
+      "color": -36797,
+      "value": 5.0,
+      "unit": "seconds"
+    },
+    "hrZoneMaximum": {
+      "type": "progress",
+      "progress": 0,
+      "color": -769226,
+      "value": 0.0,
+      "unit": "seconds"
+    },
+    "hrZoneBound1": {
+      "value": 100,
+      "unit": "bpm"
+    },
+    "hrZoneBound2": {
+      "value": 120,
+      "unit": "bpm"
+    },
+    "hrZoneBound3": {
+      "value": 140,
+      "unit": "bpm"
+    },
+    "hrZoneBound4": {
+      "value": 160,
+      "unit": "bpm"
+    },
+    "hrZoneBound5": {
+      "value": 180,
+      "unit": "bpm"
+    },
+    "gear_info_header": {
+      "type": "tableRow",
+      "columns": [
+        {
+          "value": "device",
+          "unit": "string"
+        },
+        {
+          "value": "battery_level",
+          "unit": "string"
+        }
+      ],
+      "isHeader": true,
+      "boldFirstColumn": true,
+      "group": "Gear"
+    },
+    "device_info_0": {
+      "type": "tableRow",
+      "columns": [
+        {
+          "value": "0",
+          "unit": "raw_string"
+        },
+        {
+          "value": 90,
+          "unit": "unit_percentage"
+        }
+      ],
+      "isHeader": false,
+      "boldFirstColumn": true,
+      "group": "Gear"
+    },
+    "intervals_header": {
+      "type": "tableRow",
+      "columns": [
+        {
+          "value": "#",
+          "unit": "string"
+        },
+        {
+          "value": "Distance",
+          "unit": "string"
+        },
+        {
+          "value": "Speed",
+          "unit": "string"
+        },
+        {
+          "value": "heart_rate",
+          "unit": "string"
+        },
+        {
+          "value": "pref_header_time",
+          "unit": "string"
+        }
+      ],
+      "isHeader": true,
+      "boldFirstColumn": true,
+      "group": "workout_intervals"
+    },
+    "interval_1": {
+      "type": "tableRow",
+      "columns": [
+        {
+          "value": 1,
+          "unit": ""
+        },
+        {
+          "value": 150.0,
+          "unit": "meters"
+        },
+        {
+          "value": 18.0,
+          "unit": "km_h"
+        },
+        {
+          "value": 140,
+          "unit": "bpm"
+        },
+        {
+          "value": 27.5,
+          "unit": "seconds"
+        }
+      ],
+      "isHeader": false,
+      "boldFirstColumn": true,
+      "group": "workout_intervals"
+    },
+    "interval_2": {
+      "type": "tableRow",
+      "columns": [
+        {
+          "value": 2,
+          "unit": ""
+        },
+        {
+          "value": 150.0,
+          "unit": "meters"
+        },
+        {
+          "value": 18.0,
+          "unit": "km_h"
+        },
+        {
+          "value": 145,
+          "unit": "bpm"
+        },
+        {
+          "value": 27.5,
+          "unit": "seconds"
+        }
+      ],
+      "isHeader": false,
+      "boldFirstColumn": true,
+      "group": "workout_intervals"
+    },
+    "internal_hasGps": {
+      "value": "true",
+      "unit": "string"
+    }
+  },
+  "charts": []
+}

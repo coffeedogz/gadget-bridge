@@ -1,0 +1,211 @@
+{
+  "start": 1777754744000,
+  "end": 1777754804000,
+  "kind": 2097152,
+  "name": "Fixture strength",
+  "data": {
+    "activeSeconds": {
+      "value": 55.0,
+      "unit": "seconds"
+    },
+    "caloriesBurnt": {
+      "value": 123,
+      "unit": "calories_unit"
+    },
+    "averageHR": {
+      "value": 140,
+      "unit": "bpm"
+    },
+    "maxHR": {
+      "value": 170,
+      "unit": "bpm"
+    },
+    "averageCadence": {
+      "value": 84,
+      "unit": "unit_repetitions_per_minute"
+    },
+    "maxCadence": {
+      "value": 100,
+      "unit": "unit_repetitions_per_minute"
+    },
+    "activityTotalAscent": {
+      "value": 9,
+      "unit": "meters"
+    },
+    "activityTotalDescent": {
+      "value": 2,
+      "unit": "meters"
+    },
+    "hrZoneNa": {
+      "type": "progress",
+      "progress": 0,
+      "color": 0,
+      "value": 0.0,
+      "unit": "seconds"
+    },
+    "hrZoneWarmUp": {
+      "type": "progress",
+      "progress": 18,
+      "color": -7166803,
+      "value": 10.0,
+      "unit": "seconds"
+    },
+    "hrZoneEasy": {
+      "type": "progress",
+      "progress": 36,
+      "color": -8333057,
+      "value": 20.0,
+      "unit": "seconds"
+    },
+    "hrZoneAerobic": {
+      "type": "progress",
+      "progress": 36,
+      "color": -10044566,
+      "value": 20.0,
+      "unit": "seconds"
+    },
+    "hrZoneThreshold": {
+      "type": "progress",
+      "progress": 9,
+      "color": -36797,
+      "value": 5.0,
+      "unit": "seconds"
+    },
+    "hrZoneMaximum": {
+      "type": "progress",
+      "progress": 0,
+      "color": -769226,
+      "value": 0.0,
+      "unit": "seconds"
+    },
+    "hrZoneBound1": {
+      "value": 100,
+      "unit": "bpm"
+    },
+    "hrZoneBound2": {
+      "value": 120,
+      "unit": "bpm"
+    },
+    "hrZoneBound3": {
+      "value": 140,
+      "unit": "bpm"
+    },
+    "hrZoneBound4": {
+      "value": 160,
+      "unit": "bpm"
+    },
+    "hrZoneBound5": {
+      "value": 180,
+      "unit": "bpm"
+    },
+    "gear_info_header": {
+      "type": "tableRow",
+      "columns": [
+        {
+          "value": "device",
+          "unit": "string"
+        },
+        {
+          "value": "battery_level",
+          "unit": "string"
+        }
+      ],
+      "isHeader": true,
+      "boldFirstColumn": true,
+      "group": "Gear"
+    },
+    "device_info_0": {
+      "type": "tableRow",
+      "columns": [
+        {
+          "value": "0",
+          "unit": "raw_string"
+        },
+        {
+          "value": 90,
+          "unit": "unit_percentage"
+        }
+      ],
+      "isHeader": false,
+      "boldFirstColumn": true,
+      "group": "Gear"
+    },
+    "sets_header": {
+      "type": "tableRow",
+      "columns": [
+        {
+          "value": "set",
+          "unit": "string"
+        },
+        {
+          "value": "workout_set_reps",
+          "unit": "string"
+        },
+        {
+          "value": "menuitem_weight",
+          "unit": "string"
+        },
+        {
+          "value": "activity_detail_duration_label",
+          "unit": "string"
+        }
+      ],
+      "isHeader": true,
+      "boldFirstColumn": true,
+      "group": "workoutSets"
+    },
+    "set_1": {
+      "type": "tableRow",
+      "columns": [
+        {
+          "value": 1,
+          "unit": ""
+        },
+        {
+          "value": "8",
+          "unit": "string"
+        },
+        {
+          "value": 20.0,
+          "unit": "unit_kg"
+        },
+        {
+          "value": 10,
+          "unit": "seconds"
+        }
+      ],
+      "isHeader": false,
+      "boldFirstColumn": true,
+      "group": "workoutSets"
+    },
+    "set_2": {
+      "type": "tableRow",
+      "columns": [
+        {
+          "value": 2,
+          "unit": ""
+        },
+        {
+          "value": "6",
+          "unit": "string"
+        },
+        {
+          "value": 25.0,
+          "unit": "unit_kg"
+        },
+        {
+          "value": 15,
+          "unit": "seconds"
+        }
+      ],
+      "isHeader": false,
+      "boldFirstColumn": true,
+      "group": "workoutSets"
+    },
+    "internal_hasGps": {
+      "value": "false",
+      "unit": "string"
+    }
+  },
+  "charts": []
+}

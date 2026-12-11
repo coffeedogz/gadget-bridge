@@ -56,7 +56,7 @@ import nodomain.freeyourgadget.gadgetbridge.model.workout.Workout;
 import nodomain.freeyourgadget.gadgetbridge.model.workout.WorkoutChart;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.AntGadget;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.FitFile;
-import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.FitWorkoutSummary;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.FitWorkoutSummaryInputs;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.RecordData;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.enums.BatteryStatus;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.enums.DisplayMeasure;
@@ -97,7 +97,7 @@ public class GarminWorkoutParser implements ActivitySummaryParser {
     @Nullable
     private final GBDevice gbDevice;
     @Nullable
-    private final FitWorkoutSummary.Resolver summaryResolver;
+    private final FitWorkoutSummaryInputs.Resolver summaryResolver;
     private final List<RecordData> summaryRecords = new ArrayList<>();
 
     private final List<FitTimeInZone> timesInZone = new ArrayList<>();
@@ -157,7 +157,7 @@ public class GarminWorkoutParser implements ActivitySummaryParser {
 
     public GarminWorkoutParser(final Context context,
                                @Nullable final GBDevice gbDevice,
-                               @Nullable final FitWorkoutSummary.Resolver summaryResolver) {
+                               @Nullable final FitWorkoutSummaryInputs.Resolver summaryResolver) {
         this.context = context;
         this.gbDevice = gbDevice;
         this.summaryResolver = summaryResolver;
@@ -242,6 +242,10 @@ public class GarminWorkoutParser implements ActivitySummaryParser {
 
     public void reset() {
         summaryRecords.clear();
+        resetParsedRecords();
+    }
+
+    private void resetParsedRecords() {
         timesInZone.clear();
         activityPoints.clear();
         sessionActivityPoints.clear();
@@ -273,9 +277,20 @@ public class GarminWorkoutParser implements ActivitySummaryParser {
     public boolean handleRecord(final RecordData record) {
         if (summaryResolver != null) {
             summaryRecords.add(record);
+            if (record instanceof FitSession fitSession) {
+                if (session == null) {
+                    session = fitSession;
+                }
+                allSessions.add(fitSession);
+            }
+            return true;
         }
+        return handleParsedRecord(record);
+    }
+
+    private boolean handleParsedRecord(final RecordData record) {
         if (record instanceof FitRecord fitRecord) {
-            if (summaryResolver == null) {
+            if (summaryResolver == null || fitRecord.getComputedTimestamp() != null) {
                 activityPoints.add(fitRecord.toActivityPoint());
             }
             final Integer ebikeBattery = fitRecord.getEbikeBatteryLevel();
@@ -436,8 +451,9 @@ public class GarminWorkoutParser implements ActivitySummaryParser {
 
     /** Resolve source values before formatting, and publish the complete JSON once. */
     public final ActivitySummaryData updateSummary(final BaseActivitySummary summary) {
-        final FitWorkoutSummary resolved = summaryResolver != null ? summaryResolver.resolve(
+        final FitWorkoutSummaryInputs resolved = summaryResolver != null ? summaryResolver.resolve(
                 List.copyOf(summaryRecords),
+                session,
                 ActivityKind.fromCode(summary.getActivityKind()),
                 summary.getStartTime().getTime(),
                 summary.getEndTime() != null ? summary.getEndTime().getTime() : summary.getStartTime().getTime()
@@ -453,18 +469,20 @@ public class GarminWorkoutParser implements ActivitySummaryParser {
         }
 
         if (resolved != null) {
+            if (resolved.primarySession() != session) {
+                throw new IllegalArgumentException("Resolver cannot change the parser's primary session");
+            }
+            final List<FitSession> fileSessions = List.copyOf(allSessions);
+            resetParsedRecords();
+            genericMetricSamples.clear();
+            // Resolve the scope before accumulating any session-specific parser state.
+            // Untimed measurements remain available to the resolver, but form no chart points.
+            resolved.messages().forEach(this::handleParsedRecord);
+            allSessions.clear();
+            allSessions.addAll(fileSessions);
             summary.setStartTime(new Date(resolved.startTimeMillis()));
             summary.setEndTime(new Date(resolved.endTimeMillis()));
             summary.setActivityKind(resolved.activityKind().getCode());
-            activityPoints.clear();
-            // Untimed measurements can contribute to the summary, but cannot form chart points.
-            for (final FitRecord record : resolved.records()) {
-                if (record.getComputedTimestamp() != null) {
-                    activityPoints.add(record.toActivityPoint());
-                }
-            }
-            laps.clear();
-            laps.addAll(resolved.laps());
         }
 
         final ActivitySummaryData summaryData;
@@ -484,7 +502,7 @@ public class GarminWorkoutParser implements ActivitySummaryParser {
     }
 
     private ActivitySummaryData buildSessionSummary(final BaseActivitySummary summary,
-                                                   @Nullable final FitWorkoutSummary resolved) {
+                                                   @Nullable final FitWorkoutSummaryInputs resolved) {
         final ActivitySummaryData summaryData = new ActivitySummaryData();
         final ActivityKind activityKind;
 

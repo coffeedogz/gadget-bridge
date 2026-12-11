@@ -24,13 +24,19 @@ import nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryData
 import nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries
 import nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryParser
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.FitFile
+import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.FitWorkoutSummaryInputs
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.RecordData
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.AbstractFitRecord
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.AbstractFitSession
+import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitSession
+import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitSet
+import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitTimeInZone
 import nodomain.freeyourgadget.gadgetbridge.test.TestBase
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -216,6 +222,77 @@ class UnaWorkoutResolutionTest : TestBase() {
         assertFalse(data.has(ActivitySummaryEntries.HR_AVG))
         assertFalse(data.has(ActivitySummaryEntries.DISTANCE_METERS))
     }
+
+    @Test
+    fun sessionScopeAppliesToSetsAndHeartRateZonesBeforeFormatting() {
+        val summary = save(listOf(
+            AbstractFitRecord.Builder().setTimestamp(start + 5).setHeartRate(100).build(),
+            FitSet.Builder().setStartTime(start + 2).setTimestamp(start + 4)
+                .setDuration(2.0).setSetType(1).setRepetitions(8).build(),
+            FitSet.Builder().setStartTime(start + 22).setTimestamp(start + 24)
+                .setDuration(2.0).setSetType(1).setRepetitions(99).build(),
+            zones(1, 99.0), zones(0, 2.0),
+            session(start, 10).setMessageIndex(0x8000).setSport(10).setSubSport(20).build(),
+            AbstractFitRecord.Builder().setTimestamp(start + 25).setHeartRate(180).build(),
+            session(start + 20, 10).setMessageIndex(1).build(),
+        ))
+        val parser = parser()
+        repeat(2) {
+            val workout = parser.parseWorkout(summary, true, true)
+            assertEquals(2.0, workout.data.getNumber(ActivitySummaryEntries.HR_ZONE_WARM_UP, -1).toDouble(), 0.01)
+            assertEquals(100.0, workout.data.getNumber(ActivitySummaryEntries.HR_AVG, -1).toDouble(), 0.01)
+            assertTrue(workout.data.has("set_1"))
+            assertFalse(workout.data.has("set_2"))
+            assertEquals(2, parser.allSessions.size)
+        }
+    }
+
+    @Test
+    fun unidentifiedSessionZonesAreOmittedFromMultisessionFiles() {
+        val summary = save(listOf(
+            AbstractFitRecord.Builder().setTimestamp(start + 5).setHeartRate(100).build(),
+            zones(0, 99.0), session(start, 10).build(), session(start + 20, 10).build(),
+        ))
+        assertFalse(ActivitySummaryData.fromJson(summary.summaryData).has(ActivitySummaryEntries.HR_ZONE_WARM_UP))
+    }
+
+    @Test
+    fun duplicateSessionIndicesCannotAttributeHeartRateZones() {
+        val summary = save(listOf(
+            AbstractFitRecord.Builder().setTimestamp(start + 5).setHeartRate(100).build(),
+            zones(0, 99.0),
+            session(start, 10).setMessageIndex(0).build(),
+            session(start + 20, 10).setMessageIndex(0x8000).build(),
+        ))
+        assertFalse(ActivitySummaryData.fromJson(summary.summaryData).has(ActivitySummaryEntries.HR_ZONE_WARM_UP))
+    }
+
+    @Test
+    fun resolverCannotSwitchTheParsersPrimarySession() {
+        val messages = FitFile.parseIncoming(FitFile(listOf(
+            session(start, 10).build(), session(start + 20, 10).build(),
+        )).outgoingMessage).records
+        val parser = GarminWorkoutParser(context, device) { records, _, kind, from, to ->
+            val otherSession = records.filterIsInstance<FitSession>().last()
+            FitWorkoutSummaryInputs(otherSession, kind, from, to, null, null, listOf(otherSession))
+        }
+        messages.forEach { parser.handleRecord(it) }
+        val summary = BaseActivitySummary().apply {
+            startTime = Date(start * 1000)
+            endTime = Date((start + 10) * 1000)
+            activityKind = ActivityKind.RUNNING.code
+            summaryData = "{}"
+        }
+
+        assertThrows(IllegalArgumentException::class.java) { parser.updateSummary(summary) }
+        assertEquals(Date(start * 1000), summary.startTime)
+        assertEquals(ActivityKind.RUNNING.code, summary.activityKind)
+        assertEquals("{}", summary.summaryData)
+    }
+
+    private fun zones(sessionIndex: Int, warmUpSeconds: Double): RecordData = FitTimeInZone.Builder()
+        .setTimestamp(start + 30).setReferenceMesg(18).setReferenceIndex(sessionIndex)
+        .setTimeInHrZone(arrayOf(0.0, warmUpSeconds, 1.0, 0.0, 0.0, 0.0)).build()
 
     private fun parser() = UnaWorkoutParser(context, device)
 

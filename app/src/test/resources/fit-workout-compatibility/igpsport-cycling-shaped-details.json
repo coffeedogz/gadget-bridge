@@ -1,0 +1,621 @@
+{
+  "start": 1777758344000,
+  "end": 1777758404000,
+  "kind": 128,
+  "name": "Fixture igpsport-cycling-shaped",
+  "data": {
+    "activeSeconds": {
+      "value": 55.0,
+      "unit": "seconds"
+    },
+    "distanceMeters": {
+      "value": 300.0,
+      "unit": "meters"
+    },
+    "caloriesBurnt": {
+      "value": 123,
+      "unit": "calories_unit"
+    },
+    "averageHR": {
+      "value": 140,
+      "unit": "bpm"
+    },
+    "maxHR": {
+      "value": 170,
+      "unit": "bpm"
+    },
+    "averageCadence": {
+      "value": 84,
+      "unit": "unit_revolutions_per_minute"
+    },
+    "maxCadence": {
+      "value": 100,
+      "unit": "unit_revolutions_per_minute"
+    },
+    "activityTotalAscent": {
+      "value": 9,
+      "unit": "meters"
+    },
+    "activityTotalDescent": {
+      "value": 2,
+      "unit": "meters"
+    },
+    "averageSpeed": {
+      "value": 18.0,
+      "unit": "km_h"
+    },
+    "maxSpeed": {
+      "value": 21.6,
+      "unit": "km_h"
+    },
+    "average_power": {
+      "value": 200,
+      "unit": "unit_watt"
+    },
+    "max_power": {
+      "value": 300,
+      "unit": "unit_watt"
+    },
+    "normalized_power": {
+      "value": 220,
+      "unit": "unit_watt"
+    },
+    "hrZoneNa": {
+      "type": "progress",
+      "progress": 0,
+      "color": 0,
+      "value": 0.0,
+      "unit": "seconds"
+    },
+    "hrZoneWarmUp": {
+      "type": "progress",
+      "progress": 18,
+      "color": -7166803,
+      "value": 10.0,
+      "unit": "seconds"
+    },
+    "hrZoneEasy": {
+      "type": "progress",
+      "progress": 36,
+      "color": -8333057,
+      "value": 20.0,
+      "unit": "seconds"
+    },
+    "hrZoneAerobic": {
+      "type": "progress",
+      "progress": 36,
+      "color": -10044566,
+      "value": 20.0,
+      "unit": "seconds"
+    },
+    "hrZoneThreshold": {
+      "type": "progress",
+      "progress": 9,
+      "color": -36797,
+      "value": 5.0,
+      "unit": "seconds"
+    },
+    "hrZoneMaximum": {
+      "type": "progress",
+      "progress": 0,
+      "color": -769226,
+      "value": 0.0,
+      "unit": "seconds"
+    },
+    "hrZoneBound1": {
+      "value": 100,
+      "unit": "bpm"
+    },
+    "hrZoneBound2": {
+      "value": 120,
+      "unit": "bpm"
+    },
+    "hrZoneBound3": {
+      "value": 140,
+      "unit": "bpm"
+    },
+    "hrZoneBound4": {
+      "value": 160,
+      "unit": "bpm"
+    },
+    "hrZoneBound5": {
+      "value": 180,
+      "unit": "bpm"
+    },
+    "gear_info_header": {
+      "type": "tableRow",
+      "columns": [
+        {
+          "value": "device",
+          "unit": "string"
+        },
+        {
+          "value": "battery_level",
+          "unit": "string"
+        }
+      ],
+      "isHeader": true,
+      "boldFirstColumn": true,
+      "group": "Gear"
+    },
+    "device_info_0": {
+      "type": "tableRow",
+      "columns": [
+        {
+          "value": "0",
+          "unit": "raw_string"
+        },
+        {
+          "value": 90,
+          "unit": "unit_percentage"
+        }
+      ],
+      "isHeader": false,
+      "boldFirstColumn": true,
+      "group": "Gear"
+    },
+    "intervals_header": {
+      "type": "tableRow",
+      "columns": [
+        {
+          "value": "#",
+          "unit": "string"
+        },
+        {
+          "value": "Distance",
+          "unit": "string"
+        },
+        {
+          "value": "Speed",
+          "unit": "string"
+        },
+        {
+          "value": "heart_rate",
+          "unit": "string"
+        },
+        {
+          "value": "pref_header_time",
+          "unit": "string"
+        }
+      ],
+      "isHeader": true,
+      "boldFirstColumn": true,
+      "group": "workout_intervals"
+    },
+    "interval_1": {
+      "type": "tableRow",
+      "columns": [
+        {
+          "value": 1,
+          "unit": ""
+        },
+        {
+          "value": 150.0,
+          "unit": "meters"
+        },
+        {
+          "value": 18.0,
+          "unit": "km_h"
+        },
+        {
+          "value": 140,
+          "unit": "bpm"
+        },
+        {
+          "value": 27.5,
+          "unit": "seconds"
+        }
+      ],
+      "isHeader": false,
+      "boldFirstColumn": true,
+      "group": "workout_intervals"
+    },
+    "interval_2": {
+      "type": "tableRow",
+      "columns": [
+        {
+          "value": 2,
+          "unit": ""
+        },
+        {
+          "value": 150.0,
+          "unit": "meters"
+        },
+        {
+          "value": 18.0,
+          "unit": "km_h"
+        },
+        {
+          "value": 145,
+          "unit": "bpm"
+        },
+        {
+          "value": 27.5,
+          "unit": "seconds"
+        }
+      ],
+      "isHeader": false,
+      "boldFirstColumn": true,
+      "group": "workout_intervals"
+    },
+    "internal_hasGps": {
+      "value": "true",
+      "unit": "string"
+    }
+  },
+  "charts": [
+    {
+      "id": "heart_rate",
+      "title": "Heart rate",
+      "group": "heart_rate",
+      "unit": "bpm",
+      "series": {
+        "points": [
+          {
+            "x": 0.0,
+            "y": 130.0
+          },
+          {
+            "x": 6.0,
+            "y": 132.0
+          },
+          {
+            "x": 12.0,
+            "y": 134.0
+          },
+          {
+            "x": 18.0,
+            "y": 136.0
+          },
+          {
+            "x": 24.0,
+            "y": 138.0
+          },
+          {
+            "x": 30.0,
+            "y": 140.0
+          },
+          {
+            "x": 36.0,
+            "y": 142.0
+          },
+          {
+            "x": 42.0,
+            "y": 144.0
+          },
+          {
+            "x": 48.0,
+            "y": 146.0
+          },
+          {
+            "x": 54.0,
+            "y": 148.0
+          }
+        ],
+        "color": -1096636,
+        "maxGap": 30.0,
+        "dots": false
+      },
+      "secondsInZone": [
+        0,
+        0,
+        30,
+        24,
+        0,
+        0
+      ],
+      "zoneThresholds": {
+        "reportedByDevice": true,
+        "method": "MHR",
+        "HRThreshold": 180,
+        "HRResting": 60,
+        "zone5": 180,
+        "zone4": 160,
+        "zone3": 140,
+        "zone2": 120,
+        "zone1": 100
+      },
+      "labels": [
+        "0",
+        "1",
+        "12",
+        "400"
+      ]
+    },
+    {
+      "id": "speed",
+      "title": "Speed",
+      "group": "Speed",
+      "unit": "km/h",
+      "series": {
+        "points": [
+          {
+            "x": 0.0,
+            "y": 18.0
+          },
+          {
+            "x": 6.0,
+            "y": 18.360000610351562
+          },
+          {
+            "x": 12.0,
+            "y": 18.719999313354492
+          },
+          {
+            "x": 18.0,
+            "y": 19.079999923706055
+          },
+          {
+            "x": 24.0,
+            "y": 19.440000534057617
+          },
+          {
+            "x": 30.0,
+            "y": 19.799999237060547
+          },
+          {
+            "x": 36.0,
+            "y": 20.15999984741211
+          },
+          {
+            "x": 42.0,
+            "y": 20.51999855041504
+          },
+          {
+            "x": 48.0,
+            "y": 20.880001068115234
+          },
+          {
+            "x": 54.0,
+            "y": 21.239999771118164
+          }
+        ],
+        "color": -8333057,
+        "maxGap": 30.0,
+        "dots": false
+      },
+      "labels": [
+        "0.00",
+        "1.00",
+        "12.34",
+        "400.00"
+      ]
+    },
+    {
+      "id": "cadence",
+      "title": "Cadence",
+      "group": "workout_cadence",
+      "unit": "revs/min",
+      "minimum": 0.0,
+      "maximum": 169.0,
+      "series": {
+        "points": [
+          {
+            "x": 0.0,
+            "y": 80.0
+          },
+          {
+            "x": 6.0,
+            "y": 81.0
+          },
+          {
+            "x": 12.0,
+            "y": 82.0
+          },
+          {
+            "x": 18.0,
+            "y": 83.0
+          },
+          {
+            "x": 24.0,
+            "y": 84.0
+          },
+          {
+            "x": 30.0,
+            "y": 85.0
+          },
+          {
+            "x": 36.0,
+            "y": 86.0
+          },
+          {
+            "x": 42.0,
+            "y": 87.0
+          },
+          {
+            "x": 48.0,
+            "y": 88.0
+          },
+          {
+            "x": 54.0,
+            "y": 89.0
+          }
+        ],
+        "color": -36797,
+        "dots": true
+      },
+      "labels": [
+        "0",
+        "1",
+        "12",
+        "400"
+      ]
+    },
+    {
+      "id": "elevation",
+      "title": "Elevation",
+      "group": "Elevation",
+      "unit": "m",
+      "series": {
+        "points": [
+          {
+            "x": 0.0,
+            "y": 100.0
+          },
+          {
+            "x": 6.0,
+            "y": 101.0
+          },
+          {
+            "x": 12.0,
+            "y": 102.0
+          },
+          {
+            "x": 18.0,
+            "y": 103.0
+          },
+          {
+            "x": 24.0,
+            "y": 104.0
+          },
+          {
+            "x": 30.0,
+            "y": 105.0
+          },
+          {
+            "x": 36.0,
+            "y": 106.0
+          },
+          {
+            "x": 42.0,
+            "y": 107.0
+          },
+          {
+            "x": 48.0,
+            "y": 108.0
+          },
+          {
+            "x": 54.0,
+            "y": 109.0
+          }
+        ],
+        "color": -10044566,
+        "dots": false
+      },
+      "labels": [
+        "0",
+        "1",
+        "12",
+        "400"
+      ]
+    },
+    {
+      "id": "power",
+      "title": "Power",
+      "group": "workout_power",
+      "unit": "Watt",
+      "series": {
+        "points": [
+          {
+            "x": 0.0,
+            "y": 180.0
+          },
+          {
+            "x": 6.0,
+            "y": 185.0
+          },
+          {
+            "x": 12.0,
+            "y": 190.0
+          },
+          {
+            "x": 18.0,
+            "y": 195.0
+          },
+          {
+            "x": 24.0,
+            "y": 200.0
+          },
+          {
+            "x": 30.0,
+            "y": 205.0
+          },
+          {
+            "x": 36.0,
+            "y": 210.0
+          },
+          {
+            "x": 42.0,
+            "y": 215.0
+          },
+          {
+            "x": 48.0,
+            "y": 220.0
+          },
+          {
+            "x": 54.0,
+            "y": 225.0
+          }
+        ],
+        "color": -9826899,
+        "maxGap": 30.0,
+        "dots": false
+      },
+      "labels": [
+        "0",
+        "1",
+        "12",
+        "400"
+      ]
+    },
+    {
+      "id": "chart_distance",
+      "title": "Distance",
+      "group": "Distance",
+      "unit": "km",
+      "series": {
+        "points": [
+          {
+            "x": 0.0,
+            "y": 0.0
+          },
+          {
+            "x": 6.0,
+            "y": 0.029999999329447746
+          },
+          {
+            "x": 12.0,
+            "y": 0.05999999865889549
+          },
+          {
+            "x": 18.0,
+            "y": 0.09000000357627869
+          },
+          {
+            "x": 24.0,
+            "y": 0.11999999731779099
+          },
+          {
+            "x": 30.0,
+            "y": 0.15000000596046448
+          },
+          {
+            "x": 36.0,
+            "y": 0.18000000715255737
+          },
+          {
+            "x": 42.0,
+            "y": 0.20999999344348907
+          },
+          {
+            "x": 48.0,
+            "y": 0.23999999463558197
+          },
+          {
+            "x": 54.0,
+            "y": 0.27000001072883606
+          }
+        ],
+        "color": -7798904,
+        "maxGap": 30.0,
+        "dots": false
+      },
+      "labels": [
+        "0.00",
+        "1.00",
+        "12.34",
+        "400.00"
+      ]
+    }
+  ]
+}
