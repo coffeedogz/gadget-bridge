@@ -91,7 +91,7 @@ object GarminWorkoutCodes {
         WorkoutSwimStroke.MIXED -> SwimStroke.MIXED.num.toLong()
         WorkoutSwimStroke.INDIVIDUAL_MEDLEY -> SwimStroke.IM.num.toLong()
         WorkoutSwimStroke.IM_BY_ROUND -> SwimStroke.IM_BY_ROUND.num.toLong()
-        WorkoutSwimStroke.REVERSE_IM_ORDER -> SwimStroke.REVERSE_IM_ORDER.num.toLong()
+        WorkoutSwimStroke.REVERSE_IM_ORDER -> SwimStroke.RIMO.num.toLong()
         WorkoutSwimStroke.CHOICE, null -> SWIM_STROKE_CHOICE
     }
 
@@ -170,5 +170,5 @@ object GarminWorkoutCodes {
      * `workout.pool_length_unit`.
      */
     fun poolLengthUnitCode(unit: WorkoutPoolLengthUnit): DisplayMeasure =
-        if (unit.yards) DisplayMeasure.imperial else DisplayMeasure.metric
+        if (unit.yards) DisplayMeasure.STATUTE else DisplayMeasure.METRIC
 }

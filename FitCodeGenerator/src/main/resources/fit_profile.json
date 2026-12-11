@@ -4108,13 +4108,13 @@
     {
       "name": "BatteryStatus",
       "entries": [
-        {"num":1,"name":"New","label":"R.string.battery_status_new"},
-        {"num":2,"name":"Good","label":"R.string.battery_status_good"},
-        {"num":3,"name":"Ok","label":"R.string.battery_status_ok"},
-        {"num":4,"name":"Low","label":"R.string.battery_status_low"},
-        {"num":5,"name":"Critical","label":"R.string.battery_status_critical"},
-        {"num":6,"name":"Charging","label":"R.string.battery_status_charging"},
-        {"num":7,"name":"Unknown","label":"R.string.battery_status_unknown"}
+        {"num":1,"name":"NEW","label":"R.string.battery_status_new"},
+        {"num":2,"name":"GOOD","label":"R.string.battery_status_good"},
+        {"num":3,"name":"OK","label":"R.string.battery_status_ok"},
+        {"num":4,"name":"LOW","label":"R.string.battery_status_low"},
+        {"num":5,"name":"CRITICAL","label":"R.string.battery_status_critical"},
+        {"num":6,"name":"CHARGING","label":"R.string.battery_status_charging"},
+        {"num":7,"name":"UNKNOWN","label":"R.string.battery_status_unknown"}
       ]
     },
     {
@@ -4651,9 +4651,9 @@
     {
       "name": "DisplayMeasure",
       "entries": [
-        {"num":0,"name":"metric"},
-        {"num":1,"name":"imperial"},
-        {"num":2,"name":"nautical"}
+        {"num":0,"name":"METRIC"},
+        {"num":1,"name":"STATUTE"},
+        {"num":2,"name":"NAUTICAL"}
       ]
     },
     {
@@ -4847,16 +4847,16 @@
     {
       "name": "Goal",
       "entries": [
-        {"num":0,"name":"time"},
-        {"num":1,"name":"distance"},
-        {"num":2,"name":"calories"},
-        {"num":3,"name":"frequency"},
-        {"num":4,"name":"steps"},
-        {"num":5,"name":"ascent"},
-        {"num":6,"name":"active_minutes"},
-        {"num":7,"name":"hydration"},
-        {"num":8,"name":"weight"},
-        {"num":9,"name":"wheelchair_pushes"}
+        {"num":0,"name":"TIME"},
+        {"num":1,"name":"DISTANCE"},
+        {"num":2,"name":"CALORIES"},
+        {"num":3,"name":"FREQUENCY"},
+        {"num":4,"name":"STEPS"},
+        {"num":5,"name":"ASCENT"},
+        {"num":6,"name":"ACTIVE_MINUTES"},
+        {"num":7,"name":"HYDRATION"},
+        {"num":8,"name":"WEIGHT"},
+        {"num":9,"name":"WHEELCHAIR_PUSHES"}
       ]
     },
     {
@@ -6776,7 +6776,7 @@
         {"num":5,"name":"MIXED","label":"R.string.swim_style_mixed"},
         {"num":6,"name":"IM","label":"R.string.workout_swim_stroke_individual_medley"},
         {"num":7,"name":"IM_BY_ROUND","label":"R.string.workout_swim_stroke_im_by_round"},
-        {"num":8,"name":"REVERSE_IM_ORDER","label":"R.string.workout_swim_stroke_reverse_im_order"}
+        {"num":8,"name":"RIMO","label":"R.string.workout_swim_stroke_reverse_im_order"}
       ]
     },
     {
@@ -6789,9 +6789,9 @@
       "name": "Tone",
       "entries": [
         {"num":0,"name":"OFF"},
-        {"num":1,"name":"SOUND"},
-        {"num":2,"name":"VIBRATION"},
-        {"num":3,"name":"SOUND_AND_VIBRATION"}
+        {"num":1,"name":"TONE"},
+        {"num":2,"name":"VIBRATE"},
+        {"num":3,"name":"TONE_AND_VIBRATE"}
       ]
     },
     {
@@ -6968,10 +6968,10 @@
     {
       "name": "WaterType",
       "entries": [
-        {"num":0,"name":"Fresh","label":"R.string.water_type_fresh"},
-        {"num":1,"name":"Salt","label":"R.string.water_type_salt"},
-        {"num":2,"name":"En13319","label":"R.string.water_type_en13319"},
-        {"num":3,"name":"Custom","label":"R.string.water_type_custom"}
+        {"num":0,"name":"FRESH","label":"R.string.water_type_fresh"},
+        {"num":1,"name":"SALT","label":"R.string.water_type_salt"},
+        {"num":2,"name":"EN13319","label":"R.string.water_type_en13319"},
+        {"num":3,"name":"CUSTOM","label":"R.string.water_type_custom"}
       ]
     },
     {
@@ -6988,9 +6988,9 @@
     {
       "name": "WeatherReport",
       "entries": [
-        {"num":0,"name":"current"},
-        {"num":1,"name":"hourly_forecast"},
-        {"num":2,"name":"daily_forecast"}
+        {"num":0,"name":"CURRENT"},
+        {"num":1,"name":"HOURLY_FORECAST"},
+        {"num":2,"name":"DAILY_FORECAST"}
       ]
     },
     {

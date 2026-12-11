@@ -363,7 +363,7 @@ public class GarminWorkoutParser implements ActivitySummaryParser {
                     relevant = true;
                 } else {
                     BatteryStatus batteryStatus = deviceInfo.getBatteryStatus();
-                    if (batteryStatus != null && batteryStatus != BatteryStatus.Unknown) {
+                    if (batteryStatus != null && batteryStatus != BatteryStatus.UNKNOWN) {
                         relevant = true;
                     }
                 }
@@ -455,7 +455,7 @@ public class GarminWorkoutParser implements ActivitySummaryParser {
 
         final String weightUnit;
         if (userProfile != null && userProfile.getWeightSetting() != null) {
-            weightUnit = DisplayMeasure.metric.equals(userProfile.getWeightSetting()) ? UNIT_KG : UNIT_LB;
+            weightUnit = DisplayMeasure.METRIC.equals(userProfile.getWeightSetting()) ? UNIT_KG : UNIT_LB;
         } else {
             weightUnit = UNIT_KG;
         }

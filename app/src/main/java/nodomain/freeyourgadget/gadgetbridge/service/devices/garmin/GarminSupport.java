@@ -988,7 +988,7 @@ public class GarminSupport extends AbstractBTLESingleDeviceSupport implements IC
         final FitLocalMessageBuilder weatherLocalMessage = new FitLocalMessageBuilder();
 
         final FitWeatherConditions.Builder today = new FitWeatherConditions.Builder();
-        today.setWeatherReport(WeatherReport.current);
+        today.setWeatherReport(WeatherReport.CURRENT);
         today.setTimestamp((long) weather.getTimestamp());
         today.setObservedAtTime((long) weather.getTimestamp());
         today.weatherTemperature(weather.getCurrentTemp());
@@ -1012,7 +1012,7 @@ public class GarminSupport extends AbstractBTLESingleDeviceSupport implements IC
             if (hour < weather.getHourly().size()) {
                 WeatherSpec.Hourly hourly = weather.getHourly().get(hour);
                 final FitWeatherConditions.Builder weatherHourlyForecast = new FitWeatherConditions.Builder();
-                weatherHourlyForecast.setWeatherReport(WeatherReport.hourly_forecast);
+                weatherHourlyForecast.setWeatherReport(WeatherReport.HOURLY_FORECAST);
                 weatherHourlyForecast.setTimestamp((long) hourly.getTimestamp());
                 weatherHourlyForecast.weatherTemperature(hourly.getTemp());
                 weatherHourlyForecast.weatherCondition(hourly.getConditionCode());
@@ -1035,7 +1035,7 @@ public class GarminSupport extends AbstractBTLESingleDeviceSupport implements IC
         final int dailyMessageType = weatherLocalMessage.getNextAvailableLocalMessageType();
 
         final FitWeatherConditions.Builder todayDailyForecast = new FitWeatherConditions.Builder();
-        todayDailyForecast.setWeatherReport(WeatherReport.daily_forecast);
+        todayDailyForecast.setWeatherReport(WeatherReport.DAILY_FORECAST);
         todayDailyForecast.setTimestamp((long) weather.getTimestamp());
         todayDailyForecast.weatherLowTemperature(weather.getTodayMinTemp());
         todayDailyForecast.weatherHighTemperature(weather.getTodayMaxTemp());
@@ -1056,7 +1056,7 @@ public class GarminSupport extends AbstractBTLESingleDeviceSupport implements IC
                 WeatherSpec.Daily daily = weather.getForecasts().get(day);
                 int ts = weather.getTimestamp() + (day + 1) * 24 * 60 * 60;
                 final FitWeatherConditions.Builder weatherDailyForecast = new FitWeatherConditions.Builder();
-                weatherDailyForecast.setWeatherReport(WeatherReport.daily_forecast);
+                weatherDailyForecast.setWeatherReport(WeatherReport.DAILY_FORECAST);
                 weatherDailyForecast.setTimestamp((long) weather.getTimestamp());
                 weatherDailyForecast.weatherLowTemperature(daily.getMinTemp());
                 weatherDailyForecast.weatherHighTemperature(daily.getMaxTemp());
@@ -1554,9 +1554,9 @@ public class GarminSupport extends AbstractBTLESingleDeviceSupport implements IC
 
             final Tone soundCode = switch (Alarm.ALARM_SOUND.values()[alarm.getSoundCode()]) {
                 case OFF -> Tone.OFF;
-                case TONE -> Tone.SOUND;
-                case VIBRATION -> Tone.VIBRATION;
-                case UNSET, TONE_AND_VIBRATION -> Tone.SOUND_AND_VIBRATION;
+                case TONE -> Tone.TONE;
+                case VIBRATION -> Tone.VIBRATE;
+                case UNSET, TONE_AND_VIBRATION -> Tone.TONE_AND_VIBRATE;
             };
             final AlarmLabel label;
 
