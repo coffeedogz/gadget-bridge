@@ -125,7 +125,6 @@ public class AsteroidOSDeviceSupport extends AbstractBTLESingleDeviceSupport {
         builder.notify(AsteroidOSConstants.MEDIA_COMMANDS_CHAR, true);
         builder.notify(AsteroidOSConstants.SCREENSHOT_CONTENT_CHAR, true);
         builder.notify(AsteroidOSConstants.FINDPHONE_RING_CHAR, true);
-        builder.read(AsteroidOSConstants.FINDPHONE_RING_CHAR);
         builder.setDeviceState(GBDevice.State.INITIALIZED);
 
         batteryInfoProfile.requestBatteryInfo(builder);
@@ -297,23 +296,16 @@ public class AsteroidOSDeviceSupport extends AbstractBTLESingleDeviceSupport {
         }
         UUID characteristicUUID = characteristic.getUuid();
 
-        if (characteristicUUID.equals(AsteroidOSConstants.FINDPHONE_RING_CHAR)) {
-            if (status == BluetoothGatt.GATT_SUCCESS) {
-                handleFindPhone(value);
-            }
-            return true;
-        }
-
         LOG.info("Unhandled characteristic read: {}", characteristicUUID);
         return false;
     }
 
     /**
-     * Ring or silence the phone when the watch writes the find-phone characteristic.
+     * Ring or silence the phone when the watch sends a Find Phone notification.
      * @param value one byte, 1 to start and 0 to stop
      */
     private void handleFindPhone(byte[] value) {
-        if (value == null || value.length < 1) {
+        if (value == null || value.length != 1) {
             return;
         }
         final GBDeviceEventFindPhone findPhoneEvent = new GBDeviceEventFindPhone();
