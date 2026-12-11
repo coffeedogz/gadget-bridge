@@ -153,14 +153,14 @@ class MultipointPairingActivity : AbstractGBActivity() {
         }
 
         binding.buttonPairNewDevice.isEnabled = isPairingNewDeviceSupported &&
-            gbDevice.isInitialized && isMultipointEnabled && devices.count { it.isConnected } < 2
+            gbDevice.isInitialized && !gbDevice.isBusy && isMultipointEnabled && devices.count { it.isConnected } < 2
     }
 
     @SuppressLint("NotifyDataSetChanged")
     private fun updateUI() {
         binding.multipointEnabled.setOnCheckedChangeListener(null)
         binding.multipointEnabled.isChecked = isMultipointEnabled
-        binding.multipointEnabled.isEnabled = gbDevice.isInitialized &&
+        binding.multipointEnabled.isEnabled = gbDevice.isInitialized && !gbDevice.isBusy &&
             (!isMultipointEnabled || isMultipointDisableSupported)
         binding.multipointEnabled.setOnCheckedChangeListener { _, isChecked ->
             if (isChecked != isMultipointEnabled) {
@@ -169,14 +169,14 @@ class MultipointPairingActivity : AbstractGBActivity() {
         }
 
         binding.buttonPairNewDevice.isEnabled = isPairingNewDeviceSupported &&
-            gbDevice.isInitialized && isMultipointEnabled && devices.count { it.isConnected } < 2
+            gbDevice.isInitialized && !gbDevice.isBusy && isMultipointEnabled && devices.count { it.isConnected } < 2
         binding.buttonPairNewDevice.text = if (pairingNewDevice) {
             getString(R.string.bluetooth_multipoint_pair_stop)
         } else {
             getString(R.string.bluetooth_multipoint_pair_new)
         }
 
-        deviceAdapter.allowAction = gbDevice.isInitialized && isMultipointEnabled
+        deviceAdapter.allowAction = gbDevice.isInitialized && !gbDevice.isBusy && isMultipointEnabled
         deviceAdapter.notifyDataSetChanged()
     }
 

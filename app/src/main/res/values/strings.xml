@@ -6940,7 +6940,6 @@ The result is the average of all the measurements.</string>
     <string name="huawei_freebuds7_refresh">Read settings from earbuds</string>
     <string name="huawei_freebuds7_gestures">Gestures</string>
     <string name="huawei_freebuds7_head">Head controls</string>
-    <string name="huawei_freebuds7_multipoint">Connect to two devices</string>
     <string name="huawei_freebuds7_case_sound">Charging case sounds</string>
     <string name="huawei_freebuds7_adaptive_volume">Adaptive volume</string>
     <string name="huawei_freebuds7_single_ear_anc">Noise cancelling with one earbud</string>
@@ -7011,4 +7010,5 @@ The result is the average of all the measurements.</string>
     <string name="huawei_freebuds7_refresh_started">Reading settings…</string>
     <string name="huawei_freebuds7_refresh_complete">Settings synchronized</string>
     <string name="huawei_freebuds7_refresh_failed">Could not read all settings. Please try again.</string>
+    <string name="huawei_freebuds7_multipoint_summary">Up to 2 simultaneous connections and 10 stored pairings. Pairing mode is activated using the button on the charging case.</string>
 </resources>

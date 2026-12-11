@@ -71,7 +71,7 @@ public class HuaweiFreebuds7Coordinator extends HuaweiFreebudsCoordinator {
                 R.xml.devicesettings_huawei_freebuds7_controls);
         settings.addRootScreen(R.xml.devicesettings_huawei_freebuds7);
         settings.addRootScreen(DeviceSpecificSettingsScreen.CONNECTION,
-                R.xml.devicesettings_huawei_freebuds7_connection);
+                R.xml.devicesettings_multipoint);
         settings.addRootScreen(DeviceSpecificSettingsScreen.CALLS_AND_NOTIFICATIONS,
                 R.xml.devicesettings_headphones);
         return settings;

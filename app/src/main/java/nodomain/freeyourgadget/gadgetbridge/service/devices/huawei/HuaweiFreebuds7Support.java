@@ -41,6 +41,7 @@ import nodomain.freeyourgadget.gadgetbridge.R;
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventUpdatePreferences;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.HuaweiPacket;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.freebuds7.Freebuds7Setting;
+import nodomain.freeyourgadget.gadgetbridge.devices.huawei.freebuds7.Freebuds7Multipoint;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.freebuds7.Freebuds7Equalizer;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.freebuds7.Freebuds7Tone;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.requests.Request;
@@ -62,6 +63,7 @@ public class HuaweiFreebuds7Support extends HuaweiFreebudsSupport {
     private final Runnable refreshTimeout = () -> finishSettingsRefresh(false);
     private Integer pendingDeletedPreset;
     private SettingsListener settingsListener;
+    private HuaweiFreebuds7Multipoint multipoint;
     private volatile HuaweiFreebuds7ToneTransfer toneTransfer;
     private Object toneLoadToken;
     private volatile boolean disposed;
@@ -83,6 +85,10 @@ public class HuaweiFreebuds7Support extends HuaweiFreebudsSupport {
             confirmed.clear();
             confirmedPackets.clear();
             pendingDeletedPreset = null;
+            if (multipoint != null) {
+                multipoint.dispose();
+            }
+            multipoint = new HuaweiFreebuds7Multipoint(this, enabled -> writeSetting(Freebuds7Setting.MULTIPOINT, enabled));
             settingsListener = new SettingsListener();
             getSupportProvider().addInProgressRequest(settingsListener);
             refreshSettings(false);
@@ -431,6 +437,10 @@ public class HuaweiFreebuds7Support extends HuaweiFreebudsSupport {
         handler.post(() -> {
             finishSettingsRefresh(false);
             cancelToneTransfer();
+            if (multipoint != null) {
+                multipoint.dispose();
+                multipoint = null;
+            }
         });
         if (settingsListener != null) {
             getSupportProvider().removeInProgressRequests(settingsListener);
@@ -448,6 +458,10 @@ public class HuaweiFreebuds7Support extends HuaweiFreebudsSupport {
         public boolean handleResponse(final HuaweiPacket packet) {
             if (toneTransfer != null && (packet.serviceId == 9
                     || (packet.serviceId == 0x2b && packet.commandId == 0x25))) {
+                receivedPacket = packet;
+                return true;
+            }
+            if (Freebuds7Multipoint.matches(packet)) {
                 receivedPacket = packet;
                 return true;
             }
@@ -469,6 +483,9 @@ public class HuaweiFreebuds7Support extends HuaweiFreebudsSupport {
                     toneTransfer.receive(packet);
                 }
                 receiveSettings(packet);
+                if (multipoint != null) {
+                    multipoint.receive(packet);
+                }
             });
         }
 

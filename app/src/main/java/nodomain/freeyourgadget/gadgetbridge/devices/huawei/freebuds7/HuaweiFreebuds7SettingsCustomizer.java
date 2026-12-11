@@ -34,6 +34,7 @@ import java.util.Locale;
 
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.R;
+import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSettingsPreferenceConst;
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSpecificSettingsHandler;
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSpecificSettingsScreen;
 import nodomain.freeyourgadget.gadgetbridge.activities.install.FwAppInstallerActivity;
@@ -59,6 +60,10 @@ public class HuaweiFreebuds7SettingsCustomizer extends HuaweiFreebudsSettingsCus
         if (phoneFeatures != null) {
             phoneFeatures.setTitle(R.string.huawei_freebuds7_phone_features);
             phoneFeatures.setSummary(R.string.pref_header_calls_and_notifications);
+        }
+        final Preference multipoint = handler.findPreference(DeviceSettingsPreferenceConst.PREF_MULTIPOINT);
+        if (multipoint != null) {
+            multipoint.setSummary(R.string.huawei_freebuds7_multipoint_summary);
         }
         for (final Freebuds7Setting setting : Freebuds7Setting.values()) {
             if (handler.findPreference(setting.getAvailableKey()) == null
