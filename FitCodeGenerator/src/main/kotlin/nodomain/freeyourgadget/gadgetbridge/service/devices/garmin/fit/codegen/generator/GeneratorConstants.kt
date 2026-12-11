@@ -125,7 +125,6 @@ public enum NativeFITMessages {
         appendLine("public enum FieldDefinitions {")
         appendLine("    ALARM,")
         appendLine("    Bool,")
-        appendLine("    DayOfWeek,")
         appendLine("    FILE_TYPE,")
         appendLine("    TEMPERATURE,")
         appendLine("    DateTime,")
