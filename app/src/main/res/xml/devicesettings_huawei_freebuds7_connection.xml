@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.preference.PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <SwitchPreferenceCompat
+        android:icon="@drawable/ic_devices_other"
+        android:layout="@layout/preference_checkbox"
+        android:key="huawei_freebuds7_multipoint"
+        app:singleLineTitle="false"
+        android:title="@string/huawei_freebuds7_multipoint" />
+</androidx.preference.PreferenceScreen>

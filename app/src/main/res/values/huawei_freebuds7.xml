@@ -1,0 +1,157 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="huawei_freebuds7_head_actions_names">
+        <item>@string/none</item>
+        <item>@string/huawei_freebuds7_action_head_actions_1</item>
+        <item>@string/huawei_freebuds7_action_head_actions_2</item>
+    </string-array>
+    <string-array name="huawei_freebuds7_head_actions_values" translatable="false">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+    </string-array>
+    <string-array name="huawei_freebuds7_spatial_names">
+        <item>@string/off</item>
+        <item>@string/shokz_head_tracking</item>
+        <item>@string/huawei_freebuds7_action_spatial_2</item>
+    </string-array>
+    <string-array name="huawei_freebuds7_spatial_values" translatable="false">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+    </string-array>
+    <string-array name="huawei_freebuds7_double_tap_names">
+        <item>@string/moondrop_touch_action_play_pause</item>
+        <item>@string/none</item>
+    </string-array>
+    <string-array name="huawei_freebuds7_double_tap_values" translatable="false">
+        <item>1</item>
+        <item>255</item>
+    </string-array>
+    <string-array name="huawei_freebuds7_double_tap_call_names">
+        <item>@string/huawei_freebuds7_action_double_tap_call_0</item>
+        <item>@string/none</item>
+    </string-array>
+    <string-array name="huawei_freebuds7_double_tap_call_values" translatable="false">
+        <item>0</item>
+        <item>255</item>
+    </string-array>
+    <string-array name="huawei_freebuds7_triple_tap_names">
+        <item>@string/pref_media_next</item>
+        <item>@string/pref_media_previous</item>
+        <item>@string/none</item>
+    </string-array>
+    <string-array name="huawei_freebuds7_triple_tap_values" translatable="false">
+        <item>2</item>
+        <item>7</item>
+        <item>255</item>
+    </string-array>
+    <string-array name="huawei_freebuds7_swipe_names">
+        <item>@string/menuitem_volume</item>
+        <item>@string/none</item>
+    </string-array>
+    <string-array name="huawei_freebuds7_swipe_values" translatable="false">
+        <item>0</item>
+        <item>255</item>
+    </string-array>
+    <string-array name="huawei_freebuds7_long_press_names">
+        <item>@string/pref_title_touch_voice_assistant</item>
+        <item>@string/none</item>
+    </string-array>
+    <string-array name="huawei_freebuds7_long_press_values" translatable="false">
+        <item>0</item>
+        <item>255</item>
+    </string-array>
+    <string-array name="huawei_freebuds7_noise_cycle_names">
+        <item>@string/huawei_freebuds7_action_noise_cycle_0</item>
+        <item>@string/huawei_freebuds7_action_noise_cycle_1</item>
+        <item>@string/huawei_freebuds7_action_noise_cycle_2</item>
+        <item>@string/huawei_freebuds7_action_noise_cycle_3</item>
+    </string-array>
+    <string-array name="huawei_freebuds7_noise_cycle_values" translatable="false">
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+    </string-array>
+    <string-array name="huawei_freebuds7_pinch_once_names">
+        <item>@string/moondrop_touch_action_play_pause</item>
+        <item>@string/none</item>
+    </string-array>
+    <string-array name="huawei_freebuds7_pinch_once_values" translatable="false">
+        <item>2</item>
+        <item>255</item>
+    </string-array>
+    <string-array name="huawei_freebuds7_pinch_twice_names">
+        <item>@string/pref_media_next</item>
+        <item>@string/none</item>
+    </string-array>
+    <string-array name="huawei_freebuds7_pinch_twice_values" translatable="false">
+        <item>4</item>
+        <item>255</item>
+    </string-array>
+    <string-array name="huawei_freebuds7_pinch_three_times_names">
+        <item>@string/pref_media_previous</item>
+        <item>@string/none</item>
+    </string-array>
+    <string-array name="huawei_freebuds7_pinch_three_times_values" translatable="false">
+        <item>3</item>
+        <item>255</item>
+    </string-array>
+    <string-array name="huawei_freebuds7_pinch_call_once_names">
+        <item>@string/huawei_freebuds7_action_double_tap_call_0</item>
+        <item>@string/none</item>
+    </string-array>
+    <string-array name="huawei_freebuds7_pinch_call_once_values" translatable="false">
+        <item>0</item>
+        <item>255</item>
+    </string-array>
+    <string-array name="huawei_freebuds7_pinch_call_twice_names">
+        <item>@string/huawei_freebuds7_action_head_actions_2</item>
+        <item>@string/none</item>
+    </string-array>
+    <string-array name="huawei_freebuds7_pinch_call_twice_values" translatable="false">
+        <item>1</item>
+        <item>255</item>
+    </string-array>
+    <string-array name="huawei_freebuds7_pinch_hold_names">
+        <item>@string/prefs_noise_control</item>
+        <item>@string/none</item>
+    </string-array>
+    <string-array name="huawei_freebuds7_pinch_hold_values" translatable="false">
+        <item>6</item>
+        <item>255</item>
+    </string-array>
+    <string-array name="huawei_freebuds7_spatial_room_names">
+        <item>@string/pref_default</item>
+        <item>@string/huawei_freebuds7_room_theater</item>
+        <item>@string/huawei_freebuds7_room_cinema</item>
+        <item>@string/sony_surround_mode_concert_hall</item>
+    </string-array>
+    <string-array name="huawei_freebuds7_spatial_room_values" translatable="false">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+    </string-array>
+    <string-array name="huawei_freebuds7_equalizer_preset_names">
+        <item>@string/balanced</item>
+        <item>@string/sony_equalizer_preset_vocal</item>
+        <item>@string/haylou_s35_anc_eq_bass</item>
+        <item>@string/nothing_equalizer_classical</item>
+        <item>@string/sennheiser_momentum_3_equalizer_movie</item>
+        <item>@string/huawei_freebuds7_eq_gaming</item>
+        <item>@string/soundcore_equalizer_preset_podcast</item>
+        <item>@string/xiaomi_scooter_ride_mode_sport</item>
+    </string-array>
+    <string-array name="huawei_freebuds7_equalizer_preset_values" translatable="false">
+        <item>5</item>
+        <item>9</item>
+        <item>2</item>
+        <item>201</item>
+        <item>13</item>
+        <item>14</item>
+        <item>15</item>
+        <item>16</item>
+    </string-array>
+</resources>

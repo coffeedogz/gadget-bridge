@@ -1,0 +1,220 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.preference.PreferenceScreen
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <PreferenceScreen
+        android:icon="@drawable/ic_touch"
+        android:key="huawei_freebuds7_gestures"
+        app:singleLineTitle="false"
+        android:title="@string/huawei_freebuds7_gestures">
+        <PreferenceCategory
+            android:key="huawei_freebuds7_touch_gestures"
+            android:title="@string/prefs_touch_lock_buds2">
+            <ListPreference
+                android:key="huawei_freebuds7_double_tap_left"
+                app:singleLineTitle="false"
+                android:title="@string/huawei_freebuds7_double_tap_left"
+                android:entries="@array/huawei_freebuds7_double_tap_names"
+                android:entryValues="@array/huawei_freebuds7_double_tap_values"
+                app:useSimpleSummaryProvider="true" />
+            <ListPreference
+                android:key="huawei_freebuds7_double_tap_right"
+                app:singleLineTitle="false"
+                android:title="@string/huawei_freebuds7_double_tap_right"
+                android:entries="@array/huawei_freebuds7_double_tap_names"
+                android:entryValues="@array/huawei_freebuds7_double_tap_values"
+                app:useSimpleSummaryProvider="true" />
+            <ListPreference
+                android:key="huawei_freebuds7_triple_tap_left"
+                app:singleLineTitle="false"
+                android:title="@string/huawei_freebuds7_triple_tap_left"
+                android:entries="@array/huawei_freebuds7_triple_tap_names"
+                android:entryValues="@array/huawei_freebuds7_triple_tap_values"
+                app:useSimpleSummaryProvider="true" />
+            <ListPreference
+                android:key="huawei_freebuds7_triple_tap_right"
+                app:singleLineTitle="false"
+                android:title="@string/huawei_freebuds7_triple_tap_right"
+                android:entries="@array/huawei_freebuds7_triple_tap_names"
+                android:entryValues="@array/huawei_freebuds7_triple_tap_values"
+                app:useSimpleSummaryProvider="true" />
+            <ListPreference
+                android:key="huawei_freebuds7_swipe_left"
+                app:singleLineTitle="false"
+                android:title="@string/huawei_freebuds7_swipe_left"
+                android:entries="@array/huawei_freebuds7_swipe_names"
+                android:entryValues="@array/huawei_freebuds7_swipe_values"
+                app:useSimpleSummaryProvider="true" />
+            <ListPreference
+                android:key="huawei_freebuds7_swipe_right"
+                app:singleLineTitle="false"
+                android:title="@string/huawei_freebuds7_swipe_right"
+                android:entries="@array/huawei_freebuds7_swipe_names"
+                android:entryValues="@array/huawei_freebuds7_swipe_values"
+                app:useSimpleSummaryProvider="true" />
+            <ListPreference
+                android:key="huawei_freebuds7_long_press_left"
+                app:singleLineTitle="false"
+                android:title="@string/huawei_freebuds7_long_press_left"
+                android:entries="@array/huawei_freebuds7_long_press_names"
+                android:entryValues="@array/huawei_freebuds7_long_press_values"
+                app:useSimpleSummaryProvider="true" />
+            <ListPreference
+                android:key="huawei_freebuds7_long_press_right"
+                app:singleLineTitle="false"
+                android:title="@string/huawei_freebuds7_long_press_right"
+                android:entries="@array/huawei_freebuds7_long_press_names"
+                android:entryValues="@array/huawei_freebuds7_long_press_values"
+                app:useSimpleSummaryProvider="true" />
+            <ListPreference
+                android:key="huawei_freebuds7_noise_cycle_left"
+                app:singleLineTitle="false"
+                android:title="@string/huawei_freebuds7_noise_cycle_left"
+                android:entries="@array/huawei_freebuds7_noise_cycle_names"
+                android:entryValues="@array/huawei_freebuds7_noise_cycle_values"
+                app:useSimpleSummaryProvider="true" />
+            <ListPreference
+                android:key="huawei_freebuds7_noise_cycle_right"
+                app:singleLineTitle="false"
+                android:title="@string/huawei_freebuds7_noise_cycle_right"
+                android:entries="@array/huawei_freebuds7_noise_cycle_names"
+                android:entryValues="@array/huawei_freebuds7_noise_cycle_values"
+                app:useSimpleSummaryProvider="true" />
+            <ListPreference
+                android:key="huawei_freebuds7_double_tap_call"
+                app:singleLineTitle="false"
+                android:title="@string/huawei_freebuds7_double_tap_call"
+                android:entries="@array/huawei_freebuds7_double_tap_call_names"
+                android:entryValues="@array/huawei_freebuds7_double_tap_call_values"
+                app:useSimpleSummaryProvider="true" />
+        </PreferenceCategory>
+        <PreferenceCategory
+            android:key="huawei_freebuds7_pinch_gestures"
+            android:title="@string/huawei_freebuds7_pinch_controls">
+            <ListPreference
+                android:key="huawei_freebuds7_pinch_once_left"
+                app:singleLineTitle="false"
+                android:title="@string/huawei_freebuds7_pinch_once_left"
+                android:entries="@array/huawei_freebuds7_pinch_once_names"
+                android:entryValues="@array/huawei_freebuds7_pinch_once_values"
+                app:useSimpleSummaryProvider="true" />
+            <ListPreference
+                android:key="huawei_freebuds7_pinch_once_right"
+                app:singleLineTitle="false"
+                android:title="@string/huawei_freebuds7_pinch_once_right"
+                android:entries="@array/huawei_freebuds7_pinch_once_names"
+                android:entryValues="@array/huawei_freebuds7_pinch_once_values"
+                app:useSimpleSummaryProvider="true" />
+            <ListPreference
+                android:key="huawei_freebuds7_pinch_twice_left"
+                app:singleLineTitle="false"
+                android:title="@string/huawei_freebuds7_pinch_twice_left"
+                android:entries="@array/huawei_freebuds7_pinch_twice_names"
+                android:entryValues="@array/huawei_freebuds7_pinch_twice_values"
+                app:useSimpleSummaryProvider="true" />
+            <ListPreference
+                android:key="huawei_freebuds7_pinch_twice_right"
+                app:singleLineTitle="false"
+                android:title="@string/huawei_freebuds7_pinch_twice_right"
+                android:entries="@array/huawei_freebuds7_pinch_twice_names"
+                android:entryValues="@array/huawei_freebuds7_pinch_twice_values"
+                app:useSimpleSummaryProvider="true" />
+            <ListPreference
+                android:key="huawei_freebuds7_pinch_three_times_left"
+                app:singleLineTitle="false"
+                android:title="@string/huawei_freebuds7_pinch_three_times_left"
+                android:entries="@array/huawei_freebuds7_pinch_three_times_names"
+                android:entryValues="@array/huawei_freebuds7_pinch_three_times_values"
+                app:useSimpleSummaryProvider="true" />
+            <ListPreference
+                android:key="huawei_freebuds7_pinch_three_times_right"
+                app:singleLineTitle="false"
+                android:title="@string/huawei_freebuds7_pinch_three_times_right"
+                android:entries="@array/huawei_freebuds7_pinch_three_times_names"
+                android:entryValues="@array/huawei_freebuds7_pinch_three_times_values"
+                app:useSimpleSummaryProvider="true" />
+            <ListPreference
+                android:key="huawei_freebuds7_pinch_call_once_left"
+                app:singleLineTitle="false"
+                android:title="@string/huawei_freebuds7_pinch_call_once_left"
+                android:entries="@array/huawei_freebuds7_pinch_call_once_names"
+                android:entryValues="@array/huawei_freebuds7_pinch_call_once_values"
+                app:useSimpleSummaryProvider="true" />
+            <ListPreference
+                android:key="huawei_freebuds7_pinch_call_once_right"
+                app:singleLineTitle="false"
+                android:title="@string/huawei_freebuds7_pinch_call_once_right"
+                android:entries="@array/huawei_freebuds7_pinch_call_once_names"
+                android:entryValues="@array/huawei_freebuds7_pinch_call_once_values"
+                app:useSimpleSummaryProvider="true" />
+            <ListPreference
+                android:key="huawei_freebuds7_pinch_call_twice_left"
+                app:singleLineTitle="false"
+                android:title="@string/huawei_freebuds7_pinch_call_twice_left"
+                android:entries="@array/huawei_freebuds7_pinch_call_twice_names"
+                android:entryValues="@array/huawei_freebuds7_pinch_call_twice_values"
+                app:useSimpleSummaryProvider="true" />
+            <ListPreference
+                android:key="huawei_freebuds7_pinch_call_twice_right"
+                app:singleLineTitle="false"
+                android:title="@string/huawei_freebuds7_pinch_call_twice_right"
+                android:entries="@array/huawei_freebuds7_pinch_call_twice_names"
+                android:entryValues="@array/huawei_freebuds7_pinch_call_twice_values"
+                app:useSimpleSummaryProvider="true" />
+            <ListPreference
+                android:key="huawei_freebuds7_pinch_hold_left"
+                app:singleLineTitle="false"
+                android:title="@string/huawei_freebuds7_pinch_hold_left"
+                android:entries="@array/huawei_freebuds7_pinch_hold_names"
+                android:entryValues="@array/huawei_freebuds7_pinch_hold_values"
+                app:useSimpleSummaryProvider="true" />
+            <ListPreference
+                android:key="huawei_freebuds7_pinch_hold_right"
+                app:singleLineTitle="false"
+                android:title="@string/huawei_freebuds7_pinch_hold_right"
+                android:entries="@array/huawei_freebuds7_pinch_hold_names"
+                android:entryValues="@array/huawei_freebuds7_pinch_hold_values"
+                app:useSimpleSummaryProvider="true" />
+        </PreferenceCategory>
+    </PreferenceScreen>
+    <PreferenceScreen
+        android:icon="@drawable/ic_head_up"
+        android:key="huawei_freebuds7_head_controls"
+        app:singleLineTitle="false"
+        android:title="@string/huawei_freebuds7_head"
+        android:persistent="false">
+        <SwitchPreferenceCompat
+            android:layout="@layout/preference_checkbox"
+            android:key="huawei_freebuds7_head_motion"
+            app:singleLineTitle="false"
+            android:title="@string/huawei_freebuds7_head_motion" />
+        <ListPreference
+            android:key="huawei_freebuds7_head_nod"
+            app:singleLineTitle="false"
+            android:title="@string/huawei_freebuds7_head_nod"
+            android:entries="@array/huawei_freebuds7_head_actions_names"
+            android:entryValues="@array/huawei_freebuds7_head_actions_values"
+            app:useSimpleSummaryProvider="true" />
+        <ListPreference
+            android:key="huawei_freebuds7_head_shake"
+            app:singleLineTitle="false"
+            android:title="@string/huawei_freebuds7_head_shake"
+            android:entries="@array/huawei_freebuds7_head_actions_names"
+            android:entryValues="@array/huawei_freebuds7_head_actions_values"
+            app:useSimpleSummaryProvider="true" />
+    </PreferenceScreen>
+    <SwitchPreferenceCompat
+        android:defaultValue="true"
+        android:icon="@drawable/ic_ear_sound"
+        android:key="pref_freebuds_inear_detection"
+        android:layout="@layout/preference_checkbox"
+        android:summary="@string/nothing_prefs_inear_summary"
+        app:singleLineTitle="false"
+        android:title="@string/nothing_prefs_inear_title" />
+    <SwitchPreferenceCompat
+        android:icon="@drawable/ic_notifications_active"
+        android:layout="@layout/preference_checkbox"
+        android:key="huawei_freebuds7_drop_reminder"
+        app:singleLineTitle="false"
+        android:title="@string/huawei_freebuds7_drop_reminder" />
+</androidx.preference.PreferenceScreen>

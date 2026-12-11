@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.preference.PreferenceScreen
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <PreferenceScreen
+        android:icon="@drawable/ic_tws_case_settings"
+        android:key="huawei_freebuds7_case"
+        app:singleLineTitle="false"
+        android:title="@string/huawei_freebuds7_case"
+        android:persistent="false">
+        <SwitchPreferenceCompat
+            android:icon="@drawable/ic_music_note"
+            android:layout="@layout/preference_checkbox"
+            android:key="huawei_freebuds7_case_sound"
+            app:singleLineTitle="false"
+            android:title="@string/huawei_freebuds7_case_sound" />
+        <SwitchPreferenceCompat
+            android:icon="@drawable/ic_music_note"
+            android:layout="@layout/preference_checkbox"
+            android:key="huawei_freebuds7_case_open_sound"
+            app:singleLineTitle="false"
+            android:title="@string/huawei_freebuds7_case_open_sound" />
+        <SeekBarPreference
+            android:icon="@drawable/ic_volume_up"
+            android:key="huawei_freebuds7_case_open_volume"
+            app:singleLineTitle="false"
+            android:title="@string/huawei_freebuds7_case_open_volume"
+            app:min="0"
+            android:max="15"
+            app:showSeekBarValue="true" />
+        <Preference
+            android:icon="@drawable/ic_file_upload"
+            android:key="huawei_freebuds7_tone_upload"
+            app:singleLineTitle="false"
+            android:title="@string/huawei_freebuds7_tone_upload"
+            android:summary="@string/huawei_freebuds7_tone_format" />
+        <Preference
+            android:icon="@drawable/ic_settings_backup_restore"
+            android:key="huawei_freebuds7_tone_default"
+            app:singleLineTitle="false"
+            android:title="@string/huawei_freebuds7_tone_default" />
+    </PreferenceScreen>
+    <Preference
+        android:icon="@drawable/ic_sync"
+        android:key="huawei_freebuds7_refresh"
+        app:singleLineTitle="false"
+        android:title="@string/huawei_freebuds7_refresh" />
+</androidx.preference.PreferenceScreen>

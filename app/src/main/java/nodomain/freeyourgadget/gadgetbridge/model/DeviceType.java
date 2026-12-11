@@ -396,6 +396,7 @@ import nodomain.freeyourgadget.gadgetbridge.devices.huami.zeppos.watches.MiBand7
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.freearc.HuaweiFreearcCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.freebuds5i.HuaweiFreebuds5iCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.freebuds6.HuaweiFreebuds6Coordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.huawei.freebuds7.HuaweiFreebuds7Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.freebudspro.HuaweiFreebudsProCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.freeclip.HuaweiFreeClip2Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.honorband10.HonorBand10Coordinator;
@@ -1264,6 +1265,7 @@ public enum DeviceType {
     HUAWEI_FREEBUDS5I(HuaweiFreebuds5iCoordinator::new),
     HUAWEI_FREEBUDS_PRO(HuaweiFreebudsProCoordinator::new),
     HUAWEI_FREEBUDS6(HuaweiFreebuds6Coordinator::new),
+    HUAWEI_FREEBUDS7(HuaweiFreebuds7Coordinator::new),
     VESC(VescCoordinator::new),
     BINARY_SENSOR(BinarySensorCoordinator::new),
     FLIPPER_ZERO(FlipperZeroCoordinator::new),

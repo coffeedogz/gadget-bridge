@@ -1,0 +1,366 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.preference.PreferenceScreen
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <SwitchPreferenceCompat
+        android:icon="@drawable/ic_hearing"
+        android:layout="@layout/preference_checkbox"
+        android:key="huawei_freebuds7_single_ear_anc"
+        app:singleLineTitle="false"
+        android:title="@string/huawei_freebuds7_single_ear_anc" />
+    <SwitchPreferenceCompat
+        android:icon="@drawable/ic_volume_up"
+        android:layout="@layout/preference_checkbox"
+        android:key="huawei_freebuds7_adaptive_volume"
+        app:singleLineTitle="false"
+        android:title="@string/huawei_freebuds7_adaptive_volume" />
+    <PreferenceScreen
+        android:icon="@drawable/ic_surround"
+        android:key="huawei_freebuds7_spatial_settings"
+        app:singleLineTitle="false"
+        android:title="@string/huawei_freebuds7_spatial_audio"
+        android:persistent="false">
+        <ListPreference
+            android:key="huawei_freebuds7_spatial_audio"
+            app:singleLineTitle="false"
+            android:title="@string/huawei_freebuds7_spatial_audio"
+            android:entries="@array/huawei_freebuds7_spatial_names"
+            android:entryValues="@array/huawei_freebuds7_spatial_values"
+            app:useSimpleSummaryProvider="true" />
+        <ListPreference
+            android:key="huawei_freebuds7_spatial_room"
+            app:singleLineTitle="false"
+            android:title="@string/huawei_freebuds7_spatial_room"
+            android:entries="@array/huawei_freebuds7_spatial_room_names"
+            android:entryValues="@array/huawei_freebuds7_spatial_room_values"
+            app:useSimpleSummaryProvider="true" />
+    </PreferenceScreen>
+    <PreferenceScreen
+        android:icon="@drawable/ic_equalizer"
+        android:key="huawei_freebuds7_equalizer"
+        app:singleLineTitle="false"
+        android:title="@string/prefs_equalizer"
+        android:persistent="false">
+        <ListPreference
+            android:icon="@drawable/ic_equalizer"
+            android:key="huawei_freebuds7_equalizer_preset"
+            app:singleLineTitle="false"
+            android:title="@string/huawei_freebuds7_equalizer_preset"
+            android:entries="@array/huawei_freebuds7_equalizer_preset_names"
+            android:entryValues="@array/huawei_freebuds7_equalizer_preset_values"
+            app:useSimpleSummaryProvider="true" />
+        <PreferenceScreen
+            android:icon="@drawable/ic_tune"
+            android:key="huawei_freebuds7_custom_eq"
+            app:singleLineTitle="false"
+            android:title="@string/huawei_freebuds7_custom_eq"
+            android:summary="@string/huawei_freebuds7_custom_eq_summary">
+            <PreferenceScreen
+                android:icon="@drawable/ic_tune"
+                android:key="huawei_freebuds7_eq_100"
+                app:singleLineTitle="false"
+                android:title="@string/huawei_freebuds7_eq_slot_1">
+                <EditTextPreference
+                    android:key="huawei_freebuds7_eq_100_name"
+                    android:defaultValue="EQ 1"
+                    app:singleLineTitle="false"
+                    android:title="@string/soundpeats_custom_eq_name"
+                    app:useSimpleSummaryProvider="true" />
+                <SeekBarPreference
+                    android:key="huawei_freebuds7_eq_100_band_0"
+                    app:singleLineTitle="false"
+                    android:title="60 Hz"
+                    android:defaultValue="0"
+                    app:min="-30"
+                    android:max="30"
+                    app:showSeekBarValue="false" />
+                <SeekBarPreference
+                    android:key="huawei_freebuds7_eq_100_band_1"
+                    app:singleLineTitle="false"
+                    android:title="125 Hz"
+                    android:defaultValue="0"
+                    app:min="-30"
+                    android:max="30"
+                    app:showSeekBarValue="false" />
+                <SeekBarPreference
+                    android:key="huawei_freebuds7_eq_100_band_2"
+                    app:singleLineTitle="false"
+                    android:title="250 Hz"
+                    android:defaultValue="0"
+                    app:min="-30"
+                    android:max="30"
+                    app:showSeekBarValue="false" />
+                <SeekBarPreference
+                    android:key="huawei_freebuds7_eq_100_band_3"
+                    app:singleLineTitle="false"
+                    android:title="500 Hz"
+                    android:defaultValue="0"
+                    app:min="-30"
+                    android:max="30"
+                    app:showSeekBarValue="false" />
+                <SeekBarPreference
+                    android:key="huawei_freebuds7_eq_100_band_4"
+                    app:singleLineTitle="false"
+                    android:title="1 kHz"
+                    android:defaultValue="0"
+                    app:min="-30"
+                    android:max="30"
+                    app:showSeekBarValue="false" />
+                <SeekBarPreference
+                    android:key="huawei_freebuds7_eq_100_band_5"
+                    app:singleLineTitle="false"
+                    android:title="2 kHz"
+                    android:defaultValue="0"
+                    app:min="-30"
+                    android:max="30"
+                    app:showSeekBarValue="false" />
+                <SeekBarPreference
+                    android:key="huawei_freebuds7_eq_100_band_6"
+                    app:singleLineTitle="false"
+                    android:title="4 kHz"
+                    android:defaultValue="0"
+                    app:min="-30"
+                    android:max="30"
+                    app:showSeekBarValue="false" />
+                <SeekBarPreference
+                    android:key="huawei_freebuds7_eq_100_band_7"
+                    app:singleLineTitle="false"
+                    android:title="8 kHz"
+                    android:defaultValue="0"
+                    app:min="-30"
+                    android:max="30"
+                    app:showSeekBarValue="false" />
+                <SeekBarPreference
+                    android:key="huawei_freebuds7_eq_100_band_8"
+                    app:singleLineTitle="false"
+                    android:title="12 kHz"
+                    android:defaultValue="0"
+                    app:min="-30"
+                    android:max="30"
+                    app:showSeekBarValue="false" />
+                <SeekBarPreference
+                    android:key="huawei_freebuds7_eq_100_band_9"
+                    app:singleLineTitle="false"
+                    android:title="16 kHz"
+                    android:defaultValue="0"
+                    app:min="-30"
+                    android:max="30"
+                    app:showSeekBarValue="false" />
+                <Preference
+                    android:icon="@drawable/ic_save"
+                    android:key="huawei_freebuds7_eq_100_apply"
+                    app:singleLineTitle="false"
+                    android:title="@string/huawei_freebuds7_eq_apply" />
+                <Preference
+                    android:icon="@drawable/ic_delete"
+                    android:key="huawei_freebuds7_eq_100_delete"
+                    app:singleLineTitle="false"
+                    android:title="@string/huawei_freebuds7_eq_delete" />
+            </PreferenceScreen>
+            <PreferenceScreen
+                android:icon="@drawable/ic_tune"
+                android:key="huawei_freebuds7_eq_101"
+                app:singleLineTitle="false"
+                android:title="@string/huawei_freebuds7_eq_slot_2">
+                <EditTextPreference
+                    android:key="huawei_freebuds7_eq_101_name"
+                    android:defaultValue="EQ 2"
+                    app:singleLineTitle="false"
+                    android:title="@string/soundpeats_custom_eq_name"
+                    app:useSimpleSummaryProvider="true" />
+                <SeekBarPreference
+                    android:key="huawei_freebuds7_eq_101_band_0"
+                    app:singleLineTitle="false"
+                    android:title="60 Hz"
+                    android:defaultValue="0"
+                    app:min="-30"
+                    android:max="30"
+                    app:showSeekBarValue="false" />
+                <SeekBarPreference
+                    android:key="huawei_freebuds7_eq_101_band_1"
+                    app:singleLineTitle="false"
+                    android:title="125 Hz"
+                    android:defaultValue="0"
+                    app:min="-30"
+                    android:max="30"
+                    app:showSeekBarValue="false" />
+                <SeekBarPreference
+                    android:key="huawei_freebuds7_eq_101_band_2"
+                    app:singleLineTitle="false"
+                    android:title="250 Hz"
+                    android:defaultValue="0"
+                    app:min="-30"
+                    android:max="30"
+                    app:showSeekBarValue="false" />
+                <SeekBarPreference
+                    android:key="huawei_freebuds7_eq_101_band_3"
+                    app:singleLineTitle="false"
+                    android:title="500 Hz"
+                    android:defaultValue="0"
+                    app:min="-30"
+                    android:max="30"
+                    app:showSeekBarValue="false" />
+                <SeekBarPreference
+                    android:key="huawei_freebuds7_eq_101_band_4"
+                    app:singleLineTitle="false"
+                    android:title="1 kHz"
+                    android:defaultValue="0"
+                    app:min="-30"
+                    android:max="30"
+                    app:showSeekBarValue="false" />
+                <SeekBarPreference
+                    android:key="huawei_freebuds7_eq_101_band_5"
+                    app:singleLineTitle="false"
+                    android:title="2 kHz"
+                    android:defaultValue="0"
+                    app:min="-30"
+                    android:max="30"
+                    app:showSeekBarValue="false" />
+                <SeekBarPreference
+                    android:key="huawei_freebuds7_eq_101_band_6"
+                    app:singleLineTitle="false"
+                    android:title="4 kHz"
+                    android:defaultValue="0"
+                    app:min="-30"
+                    android:max="30"
+                    app:showSeekBarValue="false" />
+                <SeekBarPreference
+                    android:key="huawei_freebuds7_eq_101_band_7"
+                    app:singleLineTitle="false"
+                    android:title="8 kHz"
+                    android:defaultValue="0"
+                    app:min="-30"
+                    android:max="30"
+                    app:showSeekBarValue="false" />
+                <SeekBarPreference
+                    android:key="huawei_freebuds7_eq_101_band_8"
+                    app:singleLineTitle="false"
+                    android:title="12 kHz"
+                    android:defaultValue="0"
+                    app:min="-30"
+                    android:max="30"
+                    app:showSeekBarValue="false" />
+                <SeekBarPreference
+                    android:key="huawei_freebuds7_eq_101_band_9"
+                    app:singleLineTitle="false"
+                    android:title="16 kHz"
+                    android:defaultValue="0"
+                    app:min="-30"
+                    android:max="30"
+                    app:showSeekBarValue="false" />
+                <Preference
+                    android:icon="@drawable/ic_save"
+                    android:key="huawei_freebuds7_eq_101_apply"
+                    app:singleLineTitle="false"
+                    android:title="@string/huawei_freebuds7_eq_apply" />
+                <Preference
+                    android:icon="@drawable/ic_delete"
+                    android:key="huawei_freebuds7_eq_101_delete"
+                    app:singleLineTitle="false"
+                    android:title="@string/huawei_freebuds7_eq_delete" />
+            </PreferenceScreen>
+            <PreferenceScreen
+                android:icon="@drawable/ic_tune"
+                android:key="huawei_freebuds7_eq_102"
+                app:singleLineTitle="false"
+                android:title="@string/huawei_freebuds7_eq_slot_3">
+                <EditTextPreference
+                    android:key="huawei_freebuds7_eq_102_name"
+                    android:defaultValue="EQ 3"
+                    app:singleLineTitle="false"
+                    android:title="@string/soundpeats_custom_eq_name"
+                    app:useSimpleSummaryProvider="true" />
+                <SeekBarPreference
+                    android:key="huawei_freebuds7_eq_102_band_0"
+                    app:singleLineTitle="false"
+                    android:title="60 Hz"
+                    android:defaultValue="0"
+                    app:min="-30"
+                    android:max="30"
+                    app:showSeekBarValue="false" />
+                <SeekBarPreference
+                    android:key="huawei_freebuds7_eq_102_band_1"
+                    app:singleLineTitle="false"
+                    android:title="125 Hz"
+                    android:defaultValue="0"
+                    app:min="-30"
+                    android:max="30"
+                    app:showSeekBarValue="false" />
+                <SeekBarPreference
+                    android:key="huawei_freebuds7_eq_102_band_2"
+                    app:singleLineTitle="false"
+                    android:title="250 Hz"
+                    android:defaultValue="0"
+                    app:min="-30"
+                    android:max="30"
+                    app:showSeekBarValue="false" />
+                <SeekBarPreference
+                    android:key="huawei_freebuds7_eq_102_band_3"
+                    app:singleLineTitle="false"
+                    android:title="500 Hz"
+                    android:defaultValue="0"
+                    app:min="-30"
+                    android:max="30"
+                    app:showSeekBarValue="false" />
+                <SeekBarPreference
+                    android:key="huawei_freebuds7_eq_102_band_4"
+                    app:singleLineTitle="false"
+                    android:title="1 kHz"
+                    android:defaultValue="0"
+                    app:min="-30"
+                    android:max="30"
+                    app:showSeekBarValue="false" />
+                <SeekBarPreference
+                    android:key="huawei_freebuds7_eq_102_band_5"
+                    app:singleLineTitle="false"
+                    android:title="2 kHz"
+                    android:defaultValue="0"
+                    app:min="-30"
+                    android:max="30"
+                    app:showSeekBarValue="false" />
+                <SeekBarPreference
+                    android:key="huawei_freebuds7_eq_102_band_6"
+                    app:singleLineTitle="false"
+                    android:title="4 kHz"
+                    android:defaultValue="0"
+                    app:min="-30"
+                    android:max="30"
+                    app:showSeekBarValue="false" />
+                <SeekBarPreference
+                    android:key="huawei_freebuds7_eq_102_band_7"
+                    app:singleLineTitle="false"
+                    android:title="8 kHz"
+                    android:defaultValue="0"
+                    app:min="-30"
+                    android:max="30"
+                    app:showSeekBarValue="false" />
+                <SeekBarPreference
+                    android:key="huawei_freebuds7_eq_102_band_8"
+                    app:singleLineTitle="false"
+                    android:title="12 kHz"
+                    android:defaultValue="0"
+                    app:min="-30"
+                    android:max="30"
+                    app:showSeekBarValue="false" />
+                <SeekBarPreference
+                    android:key="huawei_freebuds7_eq_102_band_9"
+                    app:singleLineTitle="false"
+                    android:title="16 kHz"
+                    android:defaultValue="0"
+                    app:min="-30"
+                    android:max="30"
+                    app:showSeekBarValue="false" />
+                <Preference
+                    android:icon="@drawable/ic_save"
+                    android:key="huawei_freebuds7_eq_102_apply"
+                    app:singleLineTitle="false"
+                    android:title="@string/huawei_freebuds7_eq_apply" />
+                <Preference
+                    android:icon="@drawable/ic_delete"
+                    android:key="huawei_freebuds7_eq_102_delete"
+                    app:singleLineTitle="false"
+                    android:title="@string/huawei_freebuds7_eq_delete" />
+            </PreferenceScreen>
+        </PreferenceScreen>
+    </PreferenceScreen>
+</androidx.preference.PreferenceScreen>
