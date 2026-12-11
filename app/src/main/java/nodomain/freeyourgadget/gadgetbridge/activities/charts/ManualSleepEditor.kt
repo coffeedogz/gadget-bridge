@@ -20,6 +20,7 @@ import android.app.TimePickerDialog
 import android.content.Context
 import android.text.format.DateFormat
 import android.widget.Toast
+import androidx.annotation.VisibleForTesting
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import nodomain.freeyourgadget.gadgetbridge.R
 import nodomain.freeyourgadget.gadgetbridge.devices.ManualSleepSessionProvider
@@ -139,19 +140,9 @@ object ManualSleepEditor {
         dayEndTs: Int,
         onChanged: Runnable,
     ) {
-        // Day being displayed, at midnight
-        val day = Calendar.getInstance().apply {
-            timeInMillis = dayEndTs * 1000L - 1000L
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }.timeInMillis
         pickTime(context, R.string.manual_sleep_pick_start, 13, 0) { startMinutes ->
             pickTime(context, R.string.manual_sleep_pick_end, (startMinutes / 60 + 1) % 24, startMinutes % 60) { endMinutes ->
-                // Crossing midnight: the sleep started the day before and ends on the displayed day
-                val start = if (endMinutes <= startMinutes) day - DAY_MS + startMinutes * 60_000L else day + startMinutes * 60_000L
-                val end = day + endMinutes * 60_000L
+                val (start, end) = addedRange(dayEndTs, startMinutes, endMinutes)
                 when {
                     end <= start -> GB.toast(context, context.getString(R.string.manual_sleep_invalid), Toast.LENGTH_LONG, GB.WARN)
                     overlaps(sessions, start, end) -> GB.toast(context, context.getString(R.string.manual_sleep_overlap), Toast.LENGTH_LONG, GB.WARN)
@@ -184,18 +175,36 @@ object ManualSleepEditor {
         }
     }
 
+    /**
+     * The start and end of a session added on the day ending at [dayEndTs], from the picked times of day. A wake-up
+     * time not after the fall-asleep time means the sleep crossed midnight, so it started the day before.
+     */
+    @VisibleForTesting
+    internal fun addedRange(dayEndTs: Int, startMinutes: Int, endMinutes: Int): Pair<Long, Long> {
+        val day = dayEndTs * 1000L - 1000L
+        val start = localTime(day, if (endMinutes <= startMinutes) -1 else 0, startMinutes)
+        return start to localTime(day, 0, endMinutes)
+    }
+
     /** The time of day [minutes] on the day before, the same day or the day after [reference], whichever is closest. */
-    private fun nearest(reference: Long, minutes: Int): Long {
-        val c = Calendar.getInstance().apply {
+    @VisibleForTesting
+    internal fun nearest(reference: Long, minutes: Int): Long =
+        listOf(-1, 0, 1).map { localTime(reference, it, minutes) }.minBy { abs(it - reference) }
+
+    /**
+     * The time of day [minutes] on the local date of [reference] moved by [dayOffset] days. Built with the calendar
+     * rather than with fixed offsets from midnight, so it stays right on the days the clock changes for daylight
+     * saving time.
+     */
+    private fun localTime(reference: Long, dayOffset: Int, minutes: Int): Long =
+        Calendar.getInstance().apply {
             timeInMillis = reference
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
+            add(Calendar.DAY_OF_MONTH, dayOffset)
+            set(Calendar.HOUR_OF_DAY, minutes / 60)
+            set(Calendar.MINUTE, minutes % 60)
             set(Calendar.SECOND, 0)
             set(Calendar.MILLISECOND, 0)
-        }
-        val sameDay = c.timeInMillis + minutes * 60_000L
-        return listOf(sameDay - DAY_MS, sameDay, sameDay + DAY_MS).minBy { abs(it - reference) }
-    }
+        }.timeInMillis
 
     private fun pickTime(context: Context, titleRes: Int, hour: Int, minute: Int, onPicked: (Int) -> Unit) {
         TimePickerDialog(context, { _, h, m -> onPicked(h * 60 + m) }, hour, minute, DateFormat.is24HourFormat(context))

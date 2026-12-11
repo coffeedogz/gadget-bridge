@@ -33,6 +33,7 @@ import android.view.View;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
+import androidx.localbroadcastmanager.content.LocalBroadcastManager;
 import androidx.core.content.ContextCompat;
 
 import com.github.mikephil.charting.charts.Chart;
@@ -609,15 +610,8 @@ public class SleepDailyFragment extends SleepFragment<SleepDailyFragment.MyChart
             chipGroup.addView(tempChip);
         }
 
-        // Manual sleep corrections
-        Chip editChip = (Chip) inflater.inflate(R.layout.layout_chart_chip, chipGroup, false);
-        editChip.setText(ContextCompat.getString(GBApplication.getContext(), R.string.manual_sleep_edit));
-        editChip.setCheckable(false);
-        editChip.setChipIconVisible(true);
-        editChip.setChipIconResource(R.drawable.ic_edit);
-        editChip.setOnClickListener(v -> ManualSleepEditor.show(
-                requireContext(), getChartsHost().getDevice(), lastSleepSessions, getTSEnd(), this::refresh));
-        chipGroup.addView(editChip);
+        binding.sleepEditButton.setOnClickListener(v -> ManualSleepEditor.show(
+                requireContext(), getChartsHost().getDevice(), lastSleepSessions, getTSEnd(), this::onSleepCorrected));
 
         binding.sleepchartInfo.setMaxLines(sleepLinesLimit);
 
@@ -628,6 +622,11 @@ public class SleepDailyFragment extends SleepFragment<SleepDailyFragment.MyChart
         refresh();
 
         return rootView;
+    }
+
+    private void onSleepCorrected() {
+        // Rebuild every open chart (e.g. the weekly and monthly sleep views), not only this one
+        LocalBroadcastManager.getInstance(requireContext()).sendBroadcast(new Intent(ChartsHost.REFRESH));
     }
 
     @Override
