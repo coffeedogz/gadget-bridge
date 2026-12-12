@@ -22,6 +22,7 @@ import android.content.Context;
 import android.location.Location;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
 import android.os.Looper;
 
 import androidx.annotation.NonNull;
@@ -93,6 +94,8 @@ public class XiaomiSupport extends AbstractBluetoothDeviceSupport {
     private final XiaomiPhonebookService phonebookService = new XiaomiPhonebookService(this);
     private final XiaomiRpkService rpkService = new XiaomiRpkService(this);
     private final XiaomiLocationService locationService = new XiaomiLocationService(this);
+
+    private final Handler initializationHandler = new Handler(Looper.getMainLooper());
 
 
     private String cachedFirmwareVersion = null;
@@ -189,6 +192,7 @@ public class XiaomiSupport extends AbstractBluetoothDeviceSupport {
     @Override
     public void dispose() {
         saaAlarms.cancel();
+        initializationHandler.removeCallbacksAndMessages(null);
 
         for (final AbstractXiaomiService service : mServiceMap.values()) {
             service.dispose();
@@ -244,9 +248,12 @@ public class XiaomiSupport extends AbstractBluetoothDeviceSupport {
      */
     public void onInitializeDevice() {
         saaAlarms.cancel();
+        initializationHandler.removeCallbacksAndMessages(null);
     }
 
     public void onDisconnect() {
+        initializationHandler.removeCallbacksAndMessages(null);
+
         // propagate disconnection to services
         for (AbstractXiaomiService service : mServiceMap.values()) {
             service.onDisconnect();
@@ -474,6 +481,16 @@ public class XiaomiSupport extends AbstractBluetoothDeviceSupport {
 
         getConnectionSpecificSupport().onAuthSuccess();
 
+        final long initializationDelay = getCoordinator().getInitializationDelayMillis();
+        if (initializationDelay > 0) {
+            LOG.debug("Delaying the initialization of the services by {} ms", initializationDelay);
+            initializationHandler.postDelayed(this::initializeServices, initializationDelay);
+        } else {
+            initializeServices();
+        }
+    }
+
+    private void initializeServices() {
         if (GBApplication.getPrefs().syncTime()) {
             systemService.setCurrentTime();
         }

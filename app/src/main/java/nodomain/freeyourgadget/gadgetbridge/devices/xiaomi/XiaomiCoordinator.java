@@ -797,6 +797,14 @@ public abstract class XiaomiCoordinator extends AbstractBLEDeviceCoordinator {
     }
 
     /**
+     * Delay between authentication and the initial requests. Some devices ack the initial
+     * requests without answering them unless the phone waits.
+     */
+    public long getInitializationDelayMillis() {
+        return 0;
+    }
+
+    /**
      * Whether the device supports alarms. This differs from {@link #getAlarmSlotCount} since that
      * returns the number of alarms dynamically after requesting them, but some devices will crash
      * if we even attempt to request alarms and they do not support them - see

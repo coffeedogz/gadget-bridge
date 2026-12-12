@@ -61,4 +61,8 @@ class RedmiWatch6ActiveCoordinator : XiaomiCoordinator() {
     override fun getScreenSize(): Size {
         return Size(390, 450)
     }
+
+    override fun getInitializationDelayMillis(): Long {
+        return 3000
+    }
 }
