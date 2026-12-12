@@ -23,10 +23,9 @@ class WandererTokenManager(context: Context) : ApiTokenStore(context, "wanderer_
     /**
      * Stores the account's Wanderer handle, the `preferred_username` half of `@user@domain`. Trail
      * pages are namespaced by their owner's handle, so a link to one cannot be built without it.
+     * Answers whether it was stored.
      */
-    fun saveHandle(handle: String) {
-        preferences.edit { putString(KEY_HANDLE, handle) }
-    }
+    fun saveHandle(handle: String): Boolean = preferences.edit { putString(KEY_HANDLE, handle) }
 
     fun getHandle(): String? = preferences.getString(KEY_HANDLE, null)
 

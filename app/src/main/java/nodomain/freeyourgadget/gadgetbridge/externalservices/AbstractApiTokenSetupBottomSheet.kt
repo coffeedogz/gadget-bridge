@@ -74,8 +74,11 @@ abstract class AbstractApiTokenSetupBottomSheet(
      */
     protected abstract fun checkToken(apiToken: String): Pair<Boolean, String?>
 
-    /** Stores [apiToken] and anything else the subclass owns, once the server has accepted it. */
-    protected abstract fun onTokenAccepted(apiToken: String)
+    /**
+     * Stores [apiToken] and anything else the subclass owns, once the server has accepted it,
+     * answering whether all of it was stored.
+     */
+    protected abstract fun onTokenAccepted(apiToken: String): Boolean
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -121,7 +124,10 @@ abstract class AbstractApiTokenSetupBottomSheet(
                 service.serverPrefKey?.let { key ->
                     GBApplication.getPrefs().preferences.edit { putString(key, serverName) }
                 }
-                onTokenAccepted(apiToken)
+                if (!onTokenAccepted(apiToken)) {
+                    GB.toast(getString(R.string.service_login_failed), Toast.LENGTH_LONG, GB.ERROR)
+                    return@launch
+                }
                 parentFragmentManager.setFragmentResult(
                     externalServiceLoginResultKey(service.id),
                     Bundle().apply { putBoolean("success", true) }

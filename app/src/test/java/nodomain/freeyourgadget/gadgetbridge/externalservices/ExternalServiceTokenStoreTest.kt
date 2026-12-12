@@ -27,6 +27,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
+import javax.crypto.spec.SecretKeySpec
 
 /**
  * Robolectric has no Android Keystore, so the stores here use a software AES key of the same size.
@@ -57,7 +58,7 @@ class ExternalServiceTokenStoreTest : TestBase() {
     @Test
     fun oauthTokensSurviveANewStoreInstance() {
         val now = (System.currentTimeMillis() / 1000).toInt()
-        oauthStore().saveTokens("access-secret", "refresh-secret", 900, now + 86400)
+        assertTrue(oauthStore().saveTokens("access-secret", "refresh-secret", 900, now + 86400))
 
         val store = oauthStore()
         assertEquals("access-secret", store.getAccessToken())
@@ -69,7 +70,7 @@ class ExternalServiceTokenStoreTest : TestBase() {
 
     @Test
     fun apiTokenRoundTripsAndClears() {
-        apiStore().saveToken("wanderer_key_abc")
+        assertTrue(apiStore().saveToken("wanderer_key_abc"))
         assertEquals("wanderer_key_abc", apiStore().getApiToken())
 
         apiStore().clearTokens()
@@ -111,6 +112,18 @@ class ExternalServiceTokenStoreTest : TestBase() {
 
         store.saveTokens("fresh-access", "fresh-refresh", 900, 900)
         assertEquals("fresh-access", store.getAccessToken())
+    }
+
+    @Test
+    fun aSaveTheKeystoreRefusesAnswersFalseAndKeepsThePreviousValues() {
+        assertTrue(apiStore().saveToken("wanderer_key_abc"))
+
+        val unusableKey = SecretKeySpec(ByteArray(7), "AES")
+        assertFalse(apiStore(unusableKey).saveToken("wanderer_key_new"))
+        assertFalse(oauthStore(unusableKey).saveTokens("access-secret", "refresh-secret", 900, 900))
+
+        assertEquals("wanderer_key_abc", apiStore().getApiToken())
+        assertNull(oauthStore().getRefreshToken())
     }
 
     @Test

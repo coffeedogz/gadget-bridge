@@ -248,13 +248,14 @@ class EndurainSetupViewModel(application: Application) : AndroidViewModel(applic
 
                 if (response?.access_token != null) {
                     LOG.info("SSO login successful")
-                    endurainTokenManager.saveTokens(
+                    val saved = endurainTokenManager.saveTokens(
                         response.access_token,
                         response.refresh_token!!,
                         response.expires_in!!,
                         response.refresh_token_expires_in!!
                     )
-                    callback(true)
+                    if (!saved) LOG.error("Unable to store the tokens")
+                    callback(saved)
                 } else {
                     LOG.error("SSO login failed")
                     callback(false)
@@ -305,13 +306,14 @@ class EndurainSetupViewModel(application: Application) : AndroidViewModel(applic
                     }
                     response.access_token != null -> {
                         LOG.info("Login successful")
-                        endurainTokenManager.saveTokens(
+                        val saved = endurainTokenManager.saveTokens(
                             response.access_token,
                             response.refresh_token!!,
                             response.expires_in!!,
                             response.refresh_token_expires_in!!
                         )
-                        callback(true)
+                        if (!saved) LOG.error("Unable to store the tokens")
+                        callback(saved)
                     }
                     else -> {
                         LOG.error("Login failed: ${response.detail}")
@@ -350,14 +352,15 @@ class EndurainSetupViewModel(application: Application) : AndroidViewModel(applic
 
                 if (response?.access_token != null) {
                     LOG.info("MFA verification successful")
-                    endurainTokenManager.saveTokens(
+                    val saved = endurainTokenManager.saveTokens(
                         response.access_token,
                         response.refresh_token!!,
                         response.expires_in!!,
                         response.refresh_token_expires_in!!
                     )
+                    if (!saved) LOG.error("Unable to store the tokens")
                     pendingMfaUsername = null
-                    callback(true)
+                    callback(saved)
                 } else {
                     LOG.error("MFA verification failed")
                     callback(false)
@@ -450,7 +453,7 @@ class EndurainSetupViewModel(application: Application) : AndroidViewModel(applic
         }
     }
 
-    /** Saves the tokens of a `tokens` answer, answering whether it carried all of them. */
+    /** Saves the tokens of a `tokens` answer, answering whether it carried all of them and they were stored. */
     private fun saveTokens(response: EndurainLoginResponse): Boolean {
         val accessToken = response.access_token
         val refreshToken = response.refresh_token
@@ -460,7 +463,10 @@ class EndurainSetupViewModel(application: Application) : AndroidViewModel(applic
             LOG.error("Sign-in answered tokens without all of them")
             return false
         }
-        endurainTokenManager.saveTokens(accessToken, refreshToken, expiresIn, refreshExpiresIn)
+        if (!endurainTokenManager.saveTokens(accessToken, refreshToken, expiresIn, refreshExpiresIn)) {
+            LOG.error("Unable to store the tokens")
+            return false
+        }
         LOG.info("Login successful")
         return true
     }
