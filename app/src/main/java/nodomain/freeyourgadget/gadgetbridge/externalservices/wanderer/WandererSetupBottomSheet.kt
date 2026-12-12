@@ -63,10 +63,8 @@ class WandererSetupBottomSheet : AbstractApiTokenSetupBottomSheet(
         return true to null
     }
 
-    override fun onTokenAccepted(apiToken: String) {
-        WandererTokenManager(requireContext()).apply {
-            saveToken(apiToken)
-            handle?.let { saveHandle(it) }
+    override fun onTokenAccepted(apiToken: String): Boolean =
+        WandererTokenManager(requireContext()).run {
+            saveToken(apiToken) && handle?.let { saveHandle(it) } != false
         }
-    }
 }

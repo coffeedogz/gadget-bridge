@@ -154,21 +154,22 @@ abstract class ExternalServiceTokenStore(context: Context, private val fileName:
         fun getInt(name: String, defValue: Int): Int = read(name)?.toIntOrNull() ?: defValue
 
         /**
-         * Encrypts and writes every value [block] puts, in one edit. When the Keystore refuses to
-         * encrypt, nothing is written and the store keeps its previous contents.
+         * Encrypts and writes every value [block] puts, in one edit, answering whether they were
+         * stored. When the Keystore refuses to encrypt, nothing is written and the store keeps its
+         * previous contents.
          */
-        fun edit(block: Editor.() -> Unit) {
+        fun edit(block: Editor.() -> Unit): Boolean {
             val editor = Editor().apply(block)
             val encrypted = try {
                 editor.values.mapValues { (name, value) -> encrypt(name, value) }
             } catch (e: Exception) {
                 if (!e.isCryptoFailure()) throw e
                 LOG.error("Unable to encrypt {} token preferences", fileName, e)
-                return
+                return false
             }
-            storage.edit {
+            return storage.edit().apply {
                 encrypted.forEach { (name, value) -> putString(name, value) }
-            }
+            }.commit()
         }
     }
 
@@ -202,9 +203,8 @@ abstract class ExternalServiceTokenStore(context: Context, private val fileName:
  * neither expires on its own nor can be refreshed.
  */
 open class ApiTokenStore(context: Context, fileName: String) : ExternalServiceTokenStore(context, fileName) {
-    fun saveToken(apiToken: String) {
-        preferences.edit { putString(KEY_API_TOKEN, apiToken) }
-    }
+    /** Stores [apiToken], answering whether it was stored. */
+    fun saveToken(apiToken: String): Boolean = preferences.edit { putString(KEY_API_TOKEN, apiToken) }
 
     fun getApiToken(): String? = preferences.getString(KEY_API_TOKEN, null)
 

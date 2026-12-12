@@ -28,21 +28,21 @@ import android.content.Context
 open class OAuthTokenStore(context: Context, fileName: String) : ExternalServiceTokenStore(context, fileName) {
     /**
      * Stores a token pair. A service answers with either a lifetime in seconds or the moment the
-     * token expires, so a value too small to be a date is read as the former.
+     * token expires, so a value too small to be a date is read as the former. Answers whether the
+     * pair was stored.
      */
     fun saveTokens(
         accessToken: String,
         refreshToken: String,
         accessTokenExpiry: Int,
         refreshTokenExpiry: Int
-    ) {
+    ): Boolean =
         preferences.edit {
             putString(KEY_ACCESS_TOKEN, accessToken)
             putString(KEY_REFRESH_TOKEN, refreshToken)
             putInt(KEY_ACCESS_EXPIRES_AT, expiryTimestamp(accessTokenExpiry))
             putInt(KEY_REFRESH_EXPIRES_AT, expiryTimestamp(refreshTokenExpiry))
         }
-    }
 
     fun getAccessToken(): String? = preferences.getString(KEY_ACCESS_TOKEN, null)
 
