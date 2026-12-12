@@ -41,12 +41,13 @@ Health data (stored in Gadgetbridge's database)
 - **Sleep** as light, deep and awake stages per minute, grouped into sleep sessions.
 - **Steps, distance and calories** per minute, in their own table (`OnePlusActivitySample`, database schema 165); the
   sample provider merges them with heart rate and sleep stages. Calories come from the watch (kcal per active minute).
-- **Resting heart rate** (`5.17/5.18`, a few readings a day, own table `OnePlusHeartRateRestingSample`; the charts
-  show the day's latest) and **stress** (`5.34/5.35`, about one reading every 10 minutes, levels 1-100, stored as
+- **Resting heart rate** (`5.17/5.18`, a few readings a day, own table `OnePlusHeartRateRestingSample`; only
+  each day's lowest reading is kept, as OHealth takes the lowest as the resting rate) and **stress** (`5.34/5.35`, about one reading every 10 minutes, levels 1-100, stored as
   generic stress samples). Implemented from captured replies, not yet checked in Gadgetbridge's charts.
 - All six are fetched the same way: the first sync asks for 14 days (heart rate: 24 hours); later syncs start one day
   before the last one (heart rate: 15 minutes before the newest reading received), never more than 14 days back. The
-  sync point moves only when storing worked. For heart rate it is the newest reading, not the time of the sync: the
+  sync point moves only when storing worked. Packets are asked for 60 at a time (heart rate: all at once); the next 60
+  follow once a batch is stored, and the sync point moves after the last batch. For heart rate it is the newest reading, not the time of the sync: the
   watch hands readings over 4-5 minutes late, and while asleep it holds them back for hours (all night, handed over on
   waking), so a sync that finds nothing must not move past them.
 - Synced on connect, on a manual sync (pull to refresh), on phone unlock when Gadgetbridge's "Auto fetch activity
@@ -59,6 +60,9 @@ Workouts
 - Summary (type, start and end, active time, distance, calories, steps, climb, heart rate, pace, speed, cadence), a
   **GPX route** per outdoor workout (`oneplus_workouts/` in the export directory) and the workout's heart-rate series.
   The raw record is kept as the workout's raw details.
+- A record that cannot be fetched, read or stored stays unsynced: later records are imported, but the sync point stays
+  before it, so the next sync asks for it again. The next page starts after the newest record read; if no record of
+  a page can be read, the sync stops there instead of asking for the same page again.
 - Raising `WORKOUT_PARSER_VERSION` re-imports everything (records with the same start time are replaced).
 
 Weather and altitude
@@ -74,7 +78,7 @@ Weather and altitude
   empty `25.7` ("all sent", as the old OnePlus Health app does; without it the watch asks again a few minutes later).
   Otherwise the answer is "no files" and the watch falls back to a normal GPS fix. The watch confirms each file with
   `25.8 {1 {1 name, 2 status}}` (status 1 seen for all three).
-  With "Download automatically" on, a file that is missing or more than a day old is first downloaded into the folder
+  With "Download automatically" on, a missing file or one more than a day old (plain `EPO_*.DAT` files only; zips do not count) is first downloaded into the folder
   through Gadgetbridge's Internet Helper (off by default), from MediaTek's public server (no account, updated daily)
   or a custom address serving the three files under their folder names. Data that does not look like an EPO file is
   not saved, a failed download is retried after an hour at the earliest, and after 30 s the watch gets the existing
@@ -89,7 +93,8 @@ Media and navigation
 - **Music**: now-playing info (`8.3`, `8.9`, `8.6`) and play/pause, previous, next and volume from the watch
   (`8.1`, `8.5`, `8.17`), tested on the watch. The device setting "Media apps" limits both to chosen apps:
   the driver then follows those apps' media sessions itself and sends the watch's buttons straight to them; with none
-  chosen, Gadgetbridge's usual choice (the app that played last) applies.
+  chosen, or without notification access (needed to read the sessions), Gadgetbridge's usual choice (the app that
+  played last) applies.
 - **Turn-by-turn navigation** from Gadgetbridge's navigation sources (Google Maps, OsmAnd, CoMaps): a
   `2.112` card with distance, instruction and one of the watch's built-in arrows. Ends 30 s after the Maps
   notification disappears. Current Google Maps on Android 16 posts a "live update" notification that Gadgetbridge
@@ -103,9 +108,6 @@ Watch faces
   is cropped and scaled to 454x454 and sent as raw RGB565 over file transfer (`WF://custom`).
 
 ## Known limitations
-- At most 60 packets are requested per data type (all but heart rate) and sync.
-- If one workout record keeps failing while the watch reports more pages, the workout list is requested again from the
-  same point.
 - Sleep stage code 4 is taken as awake (seen once); REM (3) has never been seen and is not mapped.
 - The timezone is sent in half-minutes (UTC+2 = 240), copied from one captured example.
 - Charging state is handled but has never been observed.

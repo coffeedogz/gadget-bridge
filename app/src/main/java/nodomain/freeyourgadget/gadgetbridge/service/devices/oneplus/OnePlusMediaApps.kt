@@ -50,8 +50,12 @@ internal class OnePlusMediaApps(
     private var controller: MediaController? = null
     private var listening = false
 
-    /** True when apps are chosen: the caller then ignores Gadgetbridge's music info and sends controls here. */
-    val active: Boolean get() = allowed.isNotEmpty()
+    /**
+     * True when apps are chosen and their sessions can be read: the caller then ignores Gadgetbridge's music info and
+     * sends controls here. Without notification access the media sessions cannot be read, so Gadgetbridge's normal music
+     * handling stays in charge.
+     */
+    val active: Boolean get() = allowed.isNotEmpty() && listening
 
     private val sessionManager: MediaSessionManager?
         get() = context.getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager

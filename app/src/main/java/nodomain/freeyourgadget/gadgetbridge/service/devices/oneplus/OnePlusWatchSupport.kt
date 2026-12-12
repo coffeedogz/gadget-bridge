@@ -46,6 +46,7 @@ import nodomain.freeyourgadget.gadgetbridge.entities.GenericSleepStageSample
 import nodomain.freeyourgadget.gadgetbridge.entities.GenericSpo2Sample
 import nodomain.freeyourgadget.gadgetbridge.entities.GenericStressSample
 import nodomain.freeyourgadget.gadgetbridge.entities.OnePlusHeartRateRestingSample
+import nodomain.freeyourgadget.gadgetbridge.entities.OnePlusHeartRateRestingSampleDao
 import nodomain.freeyourgadget.gadgetbridge.entities.OnePlusActivitySample
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDeviceApp
@@ -136,20 +137,25 @@ class OnePlusWatchSupport : AbstractBTBRDeviceSupport(LOG, BUFFER_SIZE) {
             OnePlusWatchface.SERVICE -> handler.post { handleWatchface(msg) }
             OnePlusProtocol.SERVICE_LOCATION -> handleAgps(msg)
             OnePlusProtocol.SERVICE_OOBE -> handleOobe(msg)
-            OnePlusProtocol.SERVICE_FITNESS -> when (msg.command) {
-                OnePlusProtocol.CMD_HR_QUERY -> heartRateHistory.onIndex(msg.body)
-                OnePlusProtocol.CMD_SPO2_QUERY -> spo2History.onIndex(msg.body)
-                OnePlusProtocol.CMD_SLEEP_QUERY -> sleepHistory.onIndex(msg.body)
-                OnePlusProtocol.CMD_ACTIVITY_QUERY -> activityHistory.onIndex(msg.body)
-                OnePlusProtocol.CMD_HR_DETAIL -> onHeartRatePacket(msg.body)
-                OnePlusProtocol.CMD_SPO2_DETAIL -> onSpo2Packet(msg.body)
-                OnePlusProtocol.CMD_SLEEP_DETAIL -> onSleepPacket(msg.body)
-                OnePlusProtocol.CMD_ACTIVITY_DETAIL -> onActivityPacket(msg.body)
-                OnePlusProtocol.CMD_RESTING_HR_QUERY -> restingHeartRateHistory.onIndex(msg.body)
-                OnePlusProtocol.CMD_RESTING_HR_DETAIL -> onRestingHeartRatePacket(msg.body)
-                OnePlusProtocol.CMD_STRESS_QUERY -> stressHistory.onIndex(msg.body)
-                OnePlusProtocol.CMD_STRESS_DETAIL -> onStressPacket(msg.body)
-            }
+            // the history state (samples, paging, store timers) lives on the main thread
+            OnePlusProtocol.SERVICE_FITNESS -> handler.post { handleFitness(msg) }
+        }
+    }
+
+    private fun handleFitness(msg: OnePlusProtocol.Message) {
+        when (msg.command) {
+            OnePlusProtocol.CMD_HR_QUERY -> heartRateHistory.onIndex(msg.body)
+            OnePlusProtocol.CMD_SPO2_QUERY -> spo2History.onIndex(msg.body)
+            OnePlusProtocol.CMD_SLEEP_QUERY -> sleepHistory.onIndex(msg.body)
+            OnePlusProtocol.CMD_ACTIVITY_QUERY -> activityHistory.onIndex(msg.body)
+            OnePlusProtocol.CMD_HR_DETAIL -> onHeartRatePacket(msg.body)
+            OnePlusProtocol.CMD_SPO2_DETAIL -> onSpo2Packet(msg.body)
+            OnePlusProtocol.CMD_SLEEP_DETAIL -> onSleepPacket(msg.body)
+            OnePlusProtocol.CMD_ACTIVITY_DETAIL -> onActivityPacket(msg.body)
+            OnePlusProtocol.CMD_RESTING_HR_QUERY -> restingHeartRateHistory.onIndex(msg.body)
+            OnePlusProtocol.CMD_RESTING_HR_DETAIL -> onRestingHeartRatePacket(msg.body)
+            OnePlusProtocol.CMD_STRESS_QUERY -> stressHistory.onIndex(msg.body)
+            OnePlusProtocol.CMD_STRESS_DETAIL -> onStressPacket(msg.body)
         }
     }
 
@@ -292,7 +298,7 @@ class OnePlusWatchSupport : AbstractBTBRDeviceSupport(LOG, BUFFER_SIZE) {
                 GB.toast(context, context.getString(R.string.oneplus_wf_not_available), Toast.LENGTH_LONG, GB.ERROR)
                 return@post
             }
-            if (install != null || photoUpload != null || fileTransfer.isUploading) {
+            if (install != null || photoUpload != null || agpsSending || fileTransfer.isUploading) {
                 GB.toast(context, context.getString(R.string.oneplus_wf_busy), Toast.LENGTH_LONG, GB.WARN)
                 return@post
             }
@@ -315,6 +321,8 @@ class OnePlusWatchSupport : AbstractBTBRDeviceSupport(LOG, BUFFER_SIZE) {
     }
 
     private var installData: ByteArray? = null
+    /** True once the install's own upload started: only that one is aborted when the install ends. */
+    private var installUploading = false
 
     private fun armInstallTimeout() {
         handler.removeCallbacks(installTimeout)
@@ -334,7 +342,7 @@ class OnePlusWatchSupport : AbstractBTBRDeviceSupport(LOG, BUFFER_SIZE) {
                         GB.updateInstallNotification(context.getString(R.string.oneplus_wf_upload_progress, face.name, percent), true, percent, context)
                     }
                 }, done = ::onUploadDone)
-                if (!started) finishInstall(false, context.getString(R.string.oneplus_wf_busy))
+                if (started) installUploading = true else finishInstall(false, context.getString(R.string.oneplus_wf_busy))
             }
             OnePlusWatchface.ASK_LOW_BATTERY -> finishInstall(false, context.getString(R.string.oneplus_wf_low_battery))
             OnePlusWatchface.ASK_NO_SPACE -> finishInstall(false, context.getString(R.string.oneplus_wf_no_space))
@@ -374,7 +382,8 @@ class OnePlusWatchSupport : AbstractBTBRDeviceSupport(LOG, BUFFER_SIZE) {
         if (install == null) return
         install = null
         installData = null
-        fileTransfer.abortUpload(OnePlusFileTransfer.STATE_DISCONNECTED)
+        if (installUploading && fileTransfer.isUploading) fileTransfer.abortUpload(OnePlusFileTransfer.STATE_DISCONNECTED)
+        installUploading = false
         device.unsetBusyTask()
         device.sendDeviceUpdateIntent(context)
         GB.updateInstallNotification(message, false, if (ok) 100 else 0, context)
@@ -510,8 +519,8 @@ class OnePlusWatchSupport : AbstractBTBRDeviceSupport(LOG, BUFFER_SIZE) {
 
     private fun sendNextPhoto() {
         if (photoUpload != null) return
-        if (install != null || fileTransfer.isUploading) {
-            handler.postDelayed({ sendNextPhoto() }, 2000) // a watch face is being installed
+        if (install != null || agpsSending || fileTransfer.isUploading) {
+            handler.postDelayed({ sendNextPhoto() }, 2000) // a watch face or GPS assist file is being sent
             return
         }
         val (id, pixels) = photoQueue.removeFirstOrNull() ?: return
@@ -1096,7 +1105,8 @@ class OnePlusWatchSupport : AbstractBTBRDeviceSupport(LOG, BUFFER_SIZE) {
         val localName = OnePlusAgps.localName(combo) ?: return
         if (remoteNames.isEmpty()) return
         val now = System.currentTimeMillis()
-        val existing = agpsCandidates(folder, combo).firstOrNull()
+        // only files of this kind count: a zip is not known to hold one until it is read
+        val existing = agpsCandidates(folder, combo).firstOrNull { OnePlusAgps.matches(combo, it.name!!) }
         if (existing != null && now - existing.lastModified() < AGPS_MAX_AGE_MS) return
         synchronized(agpsDownloadAttempts) {
             val last = agpsDownloadAttempts[combo]
@@ -1174,7 +1184,7 @@ class OnePlusWatchSupport : AbstractBTBRDeviceSupport(LOG, BUFFER_SIZE) {
             if (device.isInitialized) sendAgpsUnavailable(combo)
             return
         }
-        if (fileTransfer.isUploading) {
+        if (fileTransfer.isUploading || install != null || photoUpload != null) {
             LOG.info("AGPS: another upload is running, answering no files for {}", OnePlusAgps.label(combo))
             agpsSending = false
             sendAgpsUnavailable(combo)
@@ -1300,8 +1310,10 @@ class OnePlusWatchSupport : AbstractBTBRDeviceSupport(LOG, BUFFER_SIZE) {
     /**
      * One history type (heart rate, SpO2, sleep, activity). All are fetched the same way: the query `5.n {1 from, 2 to}`
      * is answered with `{1 packet count, 2 start}`, then each packet is asked for with `5.(n+1) {1 index, 2 start}`. The
-     * watch only answers packets that hold data, so the samples are stored once no packet arrived for a moment. The sync
-     * point moves to "now" only when storing worked; with [sampleTime] it moves to the newest sample received instead.
+     * watch only answers packets that hold data, so the samples are stored once no packet arrived for a moment. Packets
+     * are asked for at most [maxPackets] at a time; the next ones follow once a batch is stored. The sync point moves
+     * to "now" only when every packet was asked for and storing worked; with [sampleTime] it moves to the newest
+     * sample received instead. Runs on the main thread ([handler]).
      */
     private inner class History<T>(
         val queryCmd: Int,
@@ -1319,6 +1331,11 @@ class OnePlusWatchSupport : AbstractBTBRDeviceSupport(LOG, BUFFER_SIZE) {
     ) {
         val samples = ArrayList<T>()
         private val flush = Runnable { store() }
+        private var start = 0L
+        private var total = 0
+        /** The next packet index to ask for; past [total] when all were asked for. */
+        private var nextIndex = 1
+        private var newest: Long? = null
 
         fun request() {
             val now = System.currentTimeMillis() / 1000
@@ -1329,12 +1346,22 @@ class OnePlusWatchSupport : AbstractBTBRDeviceSupport(LOG, BUFFER_SIZE) {
 
         fun onIndex(body: ByteArray) {
             val f = Proto.decode(body)
-            val total = Proto.long(f, 1)?.toInt() ?: 0
-            val start = Proto.long(f, 2) ?: return
+            start = Proto.long(f, 2) ?: return
+            total = Proto.long(f, 1)?.toInt() ?: 0
+            nextIndex = 1
+            newest = null
             LOG.info("History 5.{}: {} packets from {}", queryCmd, total, start)
-            for (i in 1..minOf(total, maxPackets)) {
+            requestPackets()
+        }
+
+        /** Asks for the next [maxPackets] packets. */
+        private fun requestPackets() {
+            val last = if (total - nextIndex >= maxPackets) nextIndex + maxPackets - 1 else total
+            if (nextIndex > 1 && nextIndex <= last) LOG.info("History 5.{}: asking for packets {}..{} of {}", queryCmd, nextIndex, last, total)
+            for (i in nextIndex..last) {
                 send("history 5.${queryCmd + 1} #$i", OnePlusProtocol.SERVICE_FITNESS, queryCmd + 1, Proto.encode(1 to i.toLong(), 2 to start))
             }
+            nextIndex = last + 1
             storeAfter(HISTORY_INDEX_QUIET_MS)
         }
 
@@ -1346,11 +1373,6 @@ class OnePlusWatchSupport : AbstractBTBRDeviceSupport(LOG, BUFFER_SIZE) {
         }
 
         private fun store() {
-            var syncedTo = System.currentTimeMillis() / 1000
-            if (sampleTime != null) {
-                // nothing new: keep the sync point, the watch may still hand over older readings
-                syncedTo = samples.maxOfOrNull(sampleTime) ?: return
-            }
             if (samples.isNotEmpty()) {
                 val batch = ArrayList(samples)
                 samples.clear()
@@ -1360,9 +1382,18 @@ class OnePlusWatchSupport : AbstractBTBRDeviceSupport(LOG, BUFFER_SIZE) {
                     GB.signalActivityDataFinish(device)
                 } catch (e: Exception) {
                     LOG.error("History 5.{}: storing {} samples failed", queryCmd, batch.size, e)
+                    nextIndex = total + 1 // stop here: the next sync asks again from the old sync point
                     return
                 }
+                if (sampleTime != null) newest = maxOf(newest ?: 0L, batch.maxOf(sampleTime))
             }
+            // more packets: the sync point moves once the last of them is stored
+            if (nextIndex <= total) {
+                requestPackets()
+                return
+            }
+            // with sampleTime, nothing new keeps the sync point: the watch may still hand over older readings
+            val syncedTo = if (sampleTime != null) newest ?: return else System.currentTimeMillis() / 1000
             if (syncedTo > devicePrefs.getLong(pref, 0L)) devicePrefs.preferences.edit().putLong(pref, syncedTo).apply()
         }
     }
@@ -1378,9 +1409,33 @@ class OnePlusWatchSupport : AbstractBTBRDeviceSupport(LOG, BUFFER_SIZE) {
         14 * DAY, DAY, MAX_PACKETS) { session, samples -> session.onePlusActivitySampleDao.insertOrReplaceInTx(samples) }
 
     private val restingHeartRateHistory = History<OnePlusHeartRateRestingSample>(OnePlusProtocol.CMD_RESTING_HR_QUERY,
-        PREF_LAST_RESTING_HR_SYNC, 14 * DAY, DAY, MAX_PACKETS) { session, samples ->
-        OnePlusHeartRateRestingSampleProvider(device, session).addSamples(samples)
+        PREF_LAST_RESTING_HR_SYNC, 14 * DAY, DAY, MAX_PACKETS) { session, samples -> storeLowestRestingPerDay(session, samples) }
+
+    /**
+     * Keeps one resting heart rate per local day, the lowest (OHealth takes the lowest reading as the resting rate;
+     * Gadgetbridge's charts would show the day's latest one). The readings already stored for each day count too, as a
+     * day can span several packets and syncs.
+     */
+    private fun storeLowestRestingPerDay(session: DaoSession, samples: List<OnePlusHeartRateRestingSample>) {
+        val provider = OnePlusHeartRateRestingSampleProvider(device, session)
+        val dao = session.onePlusHeartRateRestingSampleDao
+        val zone = java.time.ZoneId.systemDefault()
+        // one transaction: a failed insert must not leave the day without its stored readings
+        session.runInTx {
+            for ((day, fresh) in samples.groupBy { java.time.Instant.ofEpochMilli(it.timestamp).atZone(zone).toLocalDate() }) {
+                val from = day.atStartOfDay(zone).toInstant().toEpochMilli()
+                val to = day.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1
+                val lowest = (provider.getAllSamples(from, to) + fresh)
+                    .minWith(compareBy<OnePlusHeartRateRestingSample> { it.heartRate }.thenBy { it.timestamp })
+                dao.queryBuilder().where(
+                    OnePlusHeartRateRestingSampleDao.Properties.DeviceId.eq(lowest.deviceId),
+                    OnePlusHeartRateRestingSampleDao.Properties.Timestamp.between(from, to),
+                ).buildDelete().executeDeleteWithoutDetachingEntities()
+                dao.insertOrReplace(OnePlusHeartRateRestingSample(lowest.timestamp, lowest.deviceId, lowest.userId, lowest.heartRate))
+            }
+        }
     }
+
     private val stressHistory = History<GenericStressSample>(OnePlusProtocol.CMD_STRESS_QUERY, PREF_LAST_STRESS_SYNC,
         14 * DAY, DAY, MAX_PACKETS) { session, samples -> GenericStressSampleProvider(device, session).addSamples(samples) }
 
@@ -1463,6 +1518,7 @@ class OnePlusWatchSupport : AbstractBTBRDeviceSupport(LOG, BUFFER_SIZE) {
     override fun dispose() {
         if (install != null) {
             install = null
+            installUploading = false
             device.unsetBusyTask()
             GB.updateInstallNotification(context.getString(R.string.oneplus_wf_timeout), false, 0, context)
         }
@@ -1482,7 +1538,7 @@ class OnePlusWatchSupport : AbstractBTBRDeviceSupport(LOG, BUFFER_SIZE) {
         spo2History.onPacket()
     }
 
-    /** 5.18, see [OnePlusProtocol.parseRestingHeartRate]. */
+    /** 5.18, see [OnePlusProtocol.parseRestingHeartRate]; stored by [storeLowestRestingPerDay]. */
     private fun onRestingHeartRatePacket(body: ByteArray) {
         val ids = idsOrNull() ?: return
         for (r in OnePlusProtocol.parseRestingHeartRate(body)) {
@@ -1563,10 +1619,15 @@ class OnePlusWatchSupport : AbstractBTBRDeviceSupport(LOG, BUFFER_SIZE) {
     private var workoutCurrent: OnePlusWorkout.RecordFile? = null
     private var workoutRawPath: String? = null
     private var workoutMore = false
+    /** The sync point: the end of the last record stored with no failure before it. */
     private var workoutLastEnd = 0L
+    /** Where the current list page starts, and the newest end of any record read in this sync (for the next page). */
+    private var workoutPageStart = 0L
+    private var workoutReadEnd = 0L
     private var workoutListPending = false
+    private var workoutListFollowUp = false
     private var workoutsStored = 0
-    // set when a record could not be fetched: later records are still stored, but the sync point does not move past it
+    // set when a record could not be fetched, read or stored: later records are still stored, but the sync point does not move past it
     private var workoutFailed = false
     private val workoutTimeout = Runnable {
         LOG.warn("Workout file {} timed out", workoutCurrent)
@@ -1574,10 +1635,14 @@ class OnePlusWatchSupport : AbstractBTBRDeviceSupport(LOG, BUFFER_SIZE) {
         nextWorkout()
     }
 
-    /** The watch did not answer a workout list request (4.1): give up, so a later sync can ask again. */
+    /**
+     * The watch did not answer a workout list request (4.1): give up, so a later sync can ask again. For a later page,
+     * what the earlier pages stored is recorded first.
+     */
     private val workoutListTimeout = Runnable {
         LOG.warn("Workout list request not answered")
         workoutListPending = false
+        if (workoutListFollowUp) finishWorkouts()
     }
 
     private fun resetWorkoutSync() {
@@ -1597,6 +1662,7 @@ class OnePlusWatchSupport : AbstractBTBRDeviceSupport(LOG, BUFFER_SIZE) {
         }
         if (dataChannel?.isConnected != true) {
             LOG.info("Workout sync waits for the data channel")
+            if (from != null) finishWorkouts() // keep what the earlier pages stored; the next sync starts over
             workoutsWanted = true
             return
         }
@@ -1607,8 +1673,11 @@ class OnePlusWatchSupport : AbstractBTBRDeviceSupport(LOG, BUFFER_SIZE) {
         val last = if (upToDate) devicePrefs.getLong(PREF_LAST_WORKOUT_SYNC, 0L) else 0L
         val start = from ?: if (last > 0) last else WORKOUT_HISTORY_START
         workoutListPending = true
-        workoutLastEnd = start
+        workoutListFollowUp = from != null
+        workoutPageStart = start
         if (from == null) {
+            workoutLastEnd = start
+            workoutReadEnd = start
             workoutsStored = 0
             workoutFailed = false
         }
@@ -1635,10 +1704,17 @@ class OnePlusWatchSupport : AbstractBTBRDeviceSupport(LOG, BUFFER_SIZE) {
         val next = workoutQueue.removeFirstOrNull()
         workoutCurrent = next
         if (next == null) {
-            if (workoutMore) {
+            if (workoutMore && workoutReadEnd > workoutPageStart) {
                 workoutMore = false
-                requestWorkouts(workoutLastEnd)
+                // the next page starts after the newest record read, also past one that failed (it stays unsynced)
+                requestWorkouts(workoutReadEnd)
             } else {
+                if (workoutMore) {
+                    // no record of this page could be read: asking from the same start would bring the same page
+                    LOG.warn("Workout sync: no record read on the page from {}, stopping", workoutPageStart)
+                    workoutMore = false
+                    workoutFailed = true
+                }
                 finishWorkouts()
             }
             return
@@ -1680,12 +1756,14 @@ class OnePlusWatchSupport : AbstractBTBRDeviceSupport(LOG, BUFFER_SIZE) {
     }
 
     private fun storeWorkout(record: OnePlusWorkout.Record) {
+        if (record.endTime > workoutReadEnd) workoutReadEnd = record.endTime
         try {
             OnePlusWorkoutStore.store(device, record, workoutRawPath)
             workoutsStored++
             if (!workoutFailed && record.endTime > workoutLastEnd) workoutLastEnd = record.endTime
         } catch (e: Exception) {
             LOG.error("Failed to store workout {}", record, e)
+            workoutFailed = true // the sync point must not move past it
         }
     }
 
