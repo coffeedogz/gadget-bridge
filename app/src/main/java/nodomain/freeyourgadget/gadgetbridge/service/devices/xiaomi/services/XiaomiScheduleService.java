@@ -61,6 +61,7 @@ import nodomain.freeyourgadget.gadgetbridge.proto.xiaomi.WorldClocks;
 import nodomain.freeyourgadget.gadgetbridge.proto.xiaomi.XiaomiProto;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiPreferences;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiSupport;
+import nodomain.freeyourgadget.gadgetbridge.util.AlarmUtils;
 import nodomain.freeyourgadget.gadgetbridge.util.Prefs;
 
 public class XiaomiScheduleService extends AbstractXiaomiService {
@@ -126,6 +127,9 @@ public class XiaomiScheduleService extends AbstractXiaomiService {
                     LOG.debug("Requesting alarms after all acks");
                     requestAlarms();
                 }
+                return;
+            case CMD_ALARMS_EDIT:
+                LOG.debug("Got alarm edit ack");
                 return;
             case CMD_SLEEP_MODE_SET:
                 LOG.debug("Got sleep mode set ack, status={}", cmd.getStatus());
@@ -544,6 +548,11 @@ public class XiaomiScheduleService extends AbstractXiaomiService {
                             .build()
             );
         }
+
+        if (pendingAlarmAcks == 0) {
+            // The Redmi Watch 6 Active does not report alarm changes made on it
+            requestAlarms();
+        }
     }
 
     private boolean hasWatchAlarmAt(final int time) {
@@ -593,6 +602,23 @@ public class XiaomiScheduleService extends AbstractXiaomiService {
 
         final List<nodomain.freeyourgadget.gadgetbridge.entities.Alarm> dbAlarms = DBHelper.getAlarms(getSupport().getDevice());
         int numUpdatedAlarms = 0;
+
+        // Store the empty slots as unused, or they show up as disabled default alarms
+        final Set<Integer> dbAlarmPositions = new HashSet<>();
+        for (final nodomain.freeyourgadget.gadgetbridge.entities.Alarm alarm : dbAlarms) {
+            dbAlarmPositions.add(alarm.getPosition());
+        }
+        for (int pos = 0; pos < alarms.getMaxAlarms(); pos++) {
+            if (dbAlarmPositions.contains(pos) || watchAlarms.containsKey(pos)) {
+                continue;
+            }
+            final nodomain.freeyourgadget.gadgetbridge.entities.Alarm alarm = AlarmUtils.createDefaultAlarm(getSupport().getDevice(), pos);
+            if (alarm != null) {
+                alarm.setUnused(true);
+                DBHelper.store(alarm);
+                numUpdatedAlarms++;
+            }
+        }
 
         for (nodomain.freeyourgadget.gadgetbridge.entities.Alarm alarm : dbAlarms) {
             final int pos = alarm.getPosition();
