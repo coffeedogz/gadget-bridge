@@ -534,6 +534,7 @@ public class BleNamesResolver {
         mServices.put("1314f000-1000-9000-7000-301291e21220", "(Propr: Xiaomi Wear Service - Mi Watch/Mi Watch Color/Mi Watch Color Sport)");
         mServices.put("7495fe00-a7f3-424b-92dd-4a006a3aef56", "(Propr: Xiaomi Wear Service - Mi Watch CN)");
         mServices.put("0000fff0-0000-1000-8000-00805f9b34fb", "(Propr: Custom Service)");
+        mServices.put("0000fff2-0000-1000-8000-00805f9b34fb", "(Propr: HSC H20 Service)");
         mServices.put("02f00000-0000-0000-0000-00000000ffe0", "(Propr: Nothing CMF Data");
         mServices.put("02f00000-0000-0000-0000-00000000fe00", "(Propr: Nothing CMF Firmware");
         mServices.put("77d4e67c-2fe2-2334-0d35-9ccd078f529c", "(Propr: Nothing CMF Shell");
@@ -622,6 +623,8 @@ public class BleNamesResolver {
         mCharacteristics.put("0000005f-0000-1000-8000-00805f9b34fb", "(Propr: Xiaomi V2 TX)");
         mCharacteristics.put("0000fff1-0000-1000-8000-00805f9b34fb", "(Propr: Nothing CMF Command Read");
         mCharacteristics.put("0000fff2-0000-1000-8000-00805f9b34fb", "(Propr: Nothing CMF Command Write");
+        mCharacteristics.put("0000ffe3-0000-1000-8000-00805f9b34fb", "(Propr: HSC H20 Notify)");
+        mCharacteristics.put("0000ffe4-0000-1000-8000-00805f9b34fb", "(Propr: HSC H20 Write)");
         mCharacteristics.put("02f00000-0000-0000-0000-00000000ffe1", "(Propr: Nothing CMF Data Write");
         mCharacteristics.put("02f00000-0000-0000-0000-00000000ffe2", "(Propr: Nothing CMF Data Read");
         mCharacteristics.put("77d4ff01-2fe2-2334-0d35-9ccd078f529c", "(Propr: Nothing CMF Shell Write");
