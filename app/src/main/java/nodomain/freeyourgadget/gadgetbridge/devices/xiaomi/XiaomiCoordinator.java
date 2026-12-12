@@ -805,6 +805,21 @@ public abstract class XiaomiCoordinator extends AbstractBLEDeviceCoordinator {
     }
 
     /**
+     * The id the device gives to its first alarm.
+     */
+    public int getFirstAlarmId() {
+        return 1;
+    }
+
+    /**
+     * Whether the device refuses to create an alarm at the same time as an existing one. If the
+     * existing alarm is disabled, the device enables it instead.
+     */
+    public boolean refusesAlarmsWithSameTime() {
+        return false;
+    }
+
+    /**
      * Whether the device supports alarms. This differs from {@link #getAlarmSlotCount} since that
      * returns the number of alarms dynamically after requesting them, but some devices will crash
      * if we even attempt to request alarms and they do not support them - see

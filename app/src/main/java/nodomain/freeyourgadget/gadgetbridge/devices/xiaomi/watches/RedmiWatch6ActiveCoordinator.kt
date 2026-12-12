@@ -65,4 +65,12 @@ class RedmiWatch6ActiveCoordinator : XiaomiCoordinator() {
     override fun getInitializationDelayMillis(): Long {
         return 3000
     }
+
+    override fun getFirstAlarmId(): Int {
+        return 0
+    }
+
+    override fun refusesAlarmsWithSameTime(): Boolean {
+        return true
+    }
 }

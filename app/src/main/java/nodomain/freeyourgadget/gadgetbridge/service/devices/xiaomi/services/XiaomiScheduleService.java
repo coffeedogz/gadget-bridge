@@ -30,6 +30,7 @@ import java.util.GregorianCalendar;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -441,6 +442,8 @@ public class XiaomiScheduleService extends AbstractXiaomiService {
 
         pendingAlarmAcks = 0;
 
+        final Set<Integer> createdAlarmTimes = new HashSet<>();
+
         for (final Alarm alarm : alarms) {
             final Alarm watchAlarm = watchAlarms.get(alarm.getPosition());
 
@@ -452,7 +455,7 @@ public class XiaomiScheduleService extends AbstractXiaomiService {
 
             if (alarm.getUnused() && watchAlarm != null) {
                 // Delete from watch
-                alarmsToDelete.add(watchAlarm.getPosition() + 1); // watch positions, not GB
+                alarmsToDelete.add(watchAlarm.getPosition() + getCoordinator().getFirstAlarmId()); // watch positions, not GB
                 watchAlarms.remove(alarm.getPosition());
                 LOG.debug("Delete alarm {} from watch", alarm.getPosition());
                 continue;
@@ -461,6 +464,14 @@ public class XiaomiScheduleService extends AbstractXiaomiService {
             if (watchAlarm != null && alarmsEqual(alarm, watchAlarm)) {
                 //LOG.debug("Alarm {} is already up-to-date on watch", alarm.getPosition());
                 continue;
+            }
+
+            if (watchAlarm == null && getCoordinator().refusesAlarmsWithSameTime()) {
+                final int time = alarm.getHour() * 60 + alarm.getMinute();
+                if (hasWatchAlarmAt(time) || !createdAlarmTimes.add(time)) {
+                    LOG.debug("Not creating alarm {}, the watch has another alarm at {}", alarm.getPosition(), String.format(Locale.ROOT, "%02d:%02d", alarm.getHour(), alarm.getMinute()));
+                    continue;
+                }
             }
 
             final var hourMinute = WearCommon.HourMinute.newBuilder()
@@ -494,7 +505,7 @@ public class XiaomiScheduleService extends AbstractXiaomiService {
                 watchAlarms.put(alarm.getPosition(), alarm);
                 schedule.setEditAlarm(
                     AlarmInfo.newBuilder()
-                        .setId(alarm.getPosition() + 1)
+                        .setId(alarm.getPosition() + getCoordinator().getFirstAlarmId())
                         .setAlarmDetails(alarmDetails)
                         .build()
                 );
@@ -535,6 +546,15 @@ public class XiaomiScheduleService extends AbstractXiaomiService {
         }
     }
 
+    private boolean hasWatchAlarmAt(final int time) {
+        for (final Alarm watchAlarm : watchAlarms.values()) {
+            if (watchAlarm.getHour() * 60 + watchAlarm.getMinute() == time) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public void requestAlarms() {
         getSupport().sendCommand("get alarms", COMMAND_TYPE, CMD_ALARMS_GET);
     }
@@ -551,7 +571,7 @@ public class XiaomiScheduleService extends AbstractXiaomiService {
         for (final var alarm : alarms.getAlarmList()) {
             final nodomain.freeyourgadget.gadgetbridge.entities.Alarm gbAlarm = new nodomain.freeyourgadget.gadgetbridge.entities.Alarm();
             gbAlarm.setUnused(false); // If the band sent it, it's not unused
-            gbAlarm.setPosition(alarm.getId() - 1); // band id starts at 1
+            gbAlarm.setPosition(alarm.getId() - getCoordinator().getFirstAlarmId());
             gbAlarm.setEnabled(alarm.getAlarmDetails().getEnabled());
             gbAlarm.setSmartWakeup(alarm.getAlarmDetails().getSmart() == ALARM_SMART);
             gbAlarm.setHour(alarm.getAlarmDetails().getTime().getHour());
