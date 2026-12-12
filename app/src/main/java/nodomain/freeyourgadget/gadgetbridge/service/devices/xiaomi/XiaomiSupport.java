@@ -65,6 +65,7 @@ import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.services.Abst
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.services.XiaomiCalendarService;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.services.XiaomiDataUploadService;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.services.XiaomiHealthService;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.services.XiaomiLocationService;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.services.XiaomiMusicService;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.services.XiaomiNotificationService;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.services.XiaomiPhonebookService;
@@ -91,6 +92,7 @@ public class XiaomiSupport extends AbstractBluetoothDeviceSupport {
     private final XiaomiDataUploadService dataUploadService = new XiaomiDataUploadService(this);
     private final XiaomiPhonebookService phonebookService = new XiaomiPhonebookService(this);
     private final XiaomiRpkService rpkService = new XiaomiRpkService(this);
+    private final XiaomiLocationService locationService = new XiaomiLocationService(this);
 
 
     private String cachedFirmwareVersion = null;
@@ -136,6 +138,7 @@ public class XiaomiSupport extends AbstractBluetoothDeviceSupport {
         put(XiaomiDataUploadService.COMMAND_TYPE, dataUploadService);
         put(XiaomiPhonebookService.COMMAND_TYPE, phonebookService);
         put(XiaomiRpkService.COMMAND_TYPE, rpkService);
+        put(XiaomiLocationService.COMMAND_TYPE, locationService);
     }};
 
     @Override

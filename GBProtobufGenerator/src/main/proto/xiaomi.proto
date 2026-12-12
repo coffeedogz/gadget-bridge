@@ -11,6 +11,7 @@ import "xiaomi/wear_clock.proto";
 import "xiaomi/wear_common.proto";
 import "xiaomi/wear_contact.proto";
 import "xiaomi/wear_fitness.proto";
+import "xiaomi/wear_location.proto";
 import "xiaomi/wear_mass.proto";
 import "xiaomi/wear_media.proto";
 import "xiaomi/wear_notification.proto";
@@ -34,6 +35,7 @@ message Command {
   optional Weather weather = 12;
   optional Schedule schedule = 19;
   optional Rpk rpk = 22;
+  optional LocationInfo locationInfo = 18;
 
   // command type 21
   optional Phonebook phonebook = 23;

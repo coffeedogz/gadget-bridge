@@ -1,0 +1,16 @@
+syntax = "proto2";
+package xiaomi;
+option java_package = "nodomain.freeyourgadget.gadgetbridge.proto.xiaomi";
+option java_multiple_files = true;
+
+message LocationInfo {
+  // 16, 2 | 16, 3 request, with the fields zeroed
+  optional PhoneLocation phoneLocation = 3;
+}
+
+message PhoneLocation {
+  optional uint32 timestamp = 1; // seconds
+  optional double longitude = 2;
+  optional double latitude = 3;
+  optional double altitude = 4;
+}
