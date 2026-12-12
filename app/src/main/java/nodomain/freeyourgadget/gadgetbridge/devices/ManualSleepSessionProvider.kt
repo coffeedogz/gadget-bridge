@@ -113,6 +113,9 @@ class ManualSleepSessionProvider(
             GBApplication.getDeviceSpecificSharedPrefs(device.address).edit()
                 .putString(PREF_MANUAL_SLEEP_CORRECTIONS, array.toString())
                 .apply()
+            // The HRV summaries are computed over the sleep: clear them directly, since the cache invalidation on new
+            // data only covers the days around the latest HRV sample
+            ComputedHrvSummarySampleProvider.clearCache(device.address)
             // The dashboard, the home screen widgets and the Health Connect sync only reload on new data
             val intent = Intent(GBApplication.ACTION_NEW_DATA).putExtra(GBDevice.EXTRA_DEVICE, device)
             LocalBroadcastManager.getInstance(GBApplication.getContext()).sendBroadcast(intent)
