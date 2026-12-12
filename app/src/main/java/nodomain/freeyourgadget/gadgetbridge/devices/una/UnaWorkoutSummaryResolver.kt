@@ -79,7 +79,7 @@ internal object UnaWorkoutSummaryResolver : FitWorkoutSummaryInputs.Resolver {
         val recordHeartRates = selected.mapNotNull { it.heartRate }.filter { it in 1..254 }
         val physiologicalHeartRate = if (sessions.size == 1) {
             records.filterIsInstance<FitPhysiologicalMetrics>().lastOrNull()?.averageHeartRate
-                ?.toDouble()?.takeIf { it.isFinite() && it > 0 }
+                ?.takeIf { it in 1..254 }?.toDouble()
         } else null
         val heartRate = session?.avgHeartRate?.takeIf { it in 1..254 }?.toDouble()
             ?: physiologicalHeartRate

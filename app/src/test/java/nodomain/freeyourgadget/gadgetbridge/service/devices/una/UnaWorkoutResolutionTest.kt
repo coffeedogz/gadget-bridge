@@ -18,6 +18,7 @@ package nodomain.freeyourgadget.gadgetbridge.service.devices.una
 
 import nodomain.freeyourgadget.gadgetbridge.devices.garmin.GarminWorkoutParser
 import nodomain.freeyourgadget.gadgetbridge.devices.una.UnaWorkoutParser
+import nodomain.freeyourgadget.gadgetbridge.devices.una.UnaWorkoutSummaryResolver
 import nodomain.freeyourgadget.gadgetbridge.entities.BaseActivitySummary
 import nodomain.freeyourgadget.gadgetbridge.model.ActivityKind
 import nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryData
@@ -28,6 +29,7 @@ import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.FitWorkou
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.RecordData
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.AbstractFitRecord
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.AbstractFitSession
+import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitPhysiologicalMetrics
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitSession
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitSet
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitTimeInZone
@@ -40,6 +42,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import org.mockito.Mockito.doReturn
+import org.mockito.Mockito.mock
 import java.util.Date
 
 class UnaWorkoutResolutionTest : TestBase() {
@@ -76,6 +80,26 @@ class UnaWorkoutResolutionTest : TestBase() {
         assertEquals(100.0, ActivitySummaryData.fromJson(summary.summaryData).getNumber(ActivitySummaryEntries.HR_AVG, -1).toDouble(), 0.01)
         assertEquals(10.0, ActivitySummaryData.fromJson(summary.summaryData).getNumber(ActivitySummaryEntries.DISTANCE_METERS, -1).toDouble(), 0.01)
         assertEquals(100.0, parser().parseWorkout(summary, true, true).data.getNumber(ActivitySummaryEntries.HR_AVG, -1).toDouble(), 0.01)
+    }
+
+    @Test
+    fun physiologicalHeartRateAcceptsValidBoundsAndFallsBackForInvalidValues() {
+        val messages = FitFile.parseIncoming(FitFile(listOf(
+            AbstractFitRecord.Builder().setTimestamp(start).setHeartRate(120).build(),
+            session(start, 10).build(),
+        )).outgoingMessage).records
+        val primarySession = messages.filterIsInstance<FitSession>().single()
+        // Exercise resolver validation independently of the FIT decoder's invalid-value handling.
+        val metrics = mock(FitPhysiologicalMetrics::class.java)
+        for ((rate, expected) in listOf(
+            null to 120.0, 0 to 120.0, 1 to 1.0, 254 to 254.0, 255 to 120.0, 256 to 120.0,
+        )) {
+            doReturn(rate).`when`(metrics).averageHeartRate
+            val resolved = UnaWorkoutSummaryResolver.resolve(
+                messages + metrics, primarySession, ActivityKind.RUNNING, start * 1000, (start + 10) * 1000,
+            )!!
+            assertEquals("Physiological HR: $rate", expected, resolved.averageHeartRate()!!, 0.01)
+        }
     }
 
     @Test
