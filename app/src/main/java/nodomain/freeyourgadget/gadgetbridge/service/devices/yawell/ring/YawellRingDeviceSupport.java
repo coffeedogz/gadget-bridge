@@ -25,6 +25,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
 
 import androidx.annotation.NonNull;
 
@@ -75,6 +76,7 @@ import nodomain.freeyourgadget.gadgetbridge.service.btle.TransactionBuilder;
 import nodomain.freeyourgadget.gadgetbridge.service.btle.profiles.IntentListener;
 import nodomain.freeyourgadget.gadgetbridge.service.btle.profiles.deviceinfo.DeviceInfo;
 import nodomain.freeyourgadget.gadgetbridge.service.btle.profiles.deviceinfo.DeviceInfoProfile;
+import nodomain.freeyourgadget.gadgetbridge.util.AndroidUtils;
 import nodomain.freeyourgadget.gadgetbridge.util.DateTimeUtils;
 import nodomain.freeyourgadget.gadgetbridge.util.GB;
 import nodomain.freeyourgadget.gadgetbridge.util.Prefs;
@@ -96,6 +98,9 @@ public class YawellRingDeviceSupport extends AbstractBTLESingleDeviceSupport {
     private static long currentButtonPressTime = 0;
     private static long currentButtonTimerActivationTime = 0;
     private Timer buttonActionTimer = null;
+    private PowerManager.WakeLock buttonWakeLock = null;
+    /** Whether the find phone alert is running, so that a button event stops it. */
+    private volatile boolean findPhoneActive = false;
 
     // The ring sometimes never answers a history request. Without a timeout the device stays
     // busy forever, and ServiceDeviceSupport then drops every call and notification.
@@ -131,6 +136,7 @@ public class YawellRingDeviceSupport extends AbstractBTLESingleDeviceSupport {
     public void dispose() {
         synchronized (ConnectionMonitor) {
             backgroundTasksHandler.removeCallbacksAndMessages(null);
+            releaseButtonWakeLock();
 
             LOG.info("Stopping live activity timeout scheduler");
             if (liveActivityContext.getRealtimeStepsScheduler() != null) {
@@ -794,6 +800,15 @@ public class YawellRingDeviceSupport extends AbstractBTLESingleDeviceSupport {
             return;
         }
 
+        if (findPhoneActive) {
+            // The phone is ringing: the button stops it, like the "found" button, instead of running an action
+            LOG.info("Button event while finding the phone, stopping it");
+            final GBDeviceEventFindPhone stopEvent = new GBDeviceEventFindPhone();
+            stopEvent.event = GBDeviceEventFindPhone.Event.STOP;
+            evaluateGBDeviceEvent(stopEvent);
+            return;
+        }
+
         int buttonPressMaxDelay = prefs.getInt(YawellRingConstants.PREF_BUTTON_ACTION_PRESS_MAX_INTERVAL, 2000);
         int requiredButtonPressCount = prefs.getInt(YawellRingConstants.PREF_BUTTON_ACTION_PRESS_COUNT, 0);
 
@@ -814,6 +829,9 @@ public class YawellRingDeviceSupport extends AbstractBTLESingleDeviceSupport {
             if (currentButtonPressCount == requiredButtonPressCount) {
                 currentButtonTimerActivationTime = currentButtonPressTime;
                 LOG.info("Activating button timer");
+                // Keep the CPU awake until the action runs: with the phone locked, the timer would otherwise only
+                // fire at the next wake-up, which can be a minute or more later
+                acquireButtonWakeLock(buttonPressMaxDelay + 1000L);
                 buttonActionTimer = new Timer("Button Action Timer");
                 buttonActionTimer.schedule(new TimerTask() {
                     @Override
@@ -854,6 +872,24 @@ public class YawellRingDeviceSupport extends AbstractBTLESingleDeviceSupport {
         currentButtonActionId = 0;
         currentButtonPressCount = 0;
         currentButtonPressTime = System.currentTimeMillis();
+        releaseButtonWakeLock();
+    }
+
+    private synchronized void acquireButtonWakeLock(final long timeout) {
+        releaseButtonWakeLock();
+        buttonWakeLock = AndroidUtils.acquirePartialWakeLock(getContext(), "yawell_button_action", timeout);
+    }
+
+    private synchronized void releaseButtonWakeLock() {
+        if (buttonWakeLock != null && buttonWakeLock.isHeld()) {
+            buttonWakeLock.release();
+        }
+        buttonWakeLock = null;
+    }
+
+    @Override
+    public void onFindPhone(final boolean start) {
+        findPhoneActive = start;
     }
 
     private void executeButtonAction(String buttonKey) {
