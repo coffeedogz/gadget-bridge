@@ -67,7 +67,9 @@ public final class XiaomiPreferences {
     }
 
     public static String prefFromHourMin(final WearCommon.HourMinute hourMinute) {
-        return String.format(Locale.ROOT, "%02d:%02d", hourMinute.getHour(), hourMinute.getMinute());
+        // The Redmi Watch 6 Active reports times such as 01:60
+        final int minutes = (hourMinute.getHour() * 60 + hourMinute.getMinute()) % (24 * 60);
+        return String.format(Locale.ROOT, "%02d:%02d", minutes / 60, minutes % 60);
     }
 
     public static WearCommon.HourMinute prefToHourMin(final Date date) {
