@@ -81,4 +81,50 @@ public class XiaomiSppV2SendWindowTest {
         Assert.assertEquals(-1, window.getOldestUnacked());
         Assert.assertEquals(0, window.nextSequenceNumber());
     }
+
+    @Test
+    public void capacityIsUnlimitedWithoutLimit() throws InterruptedException {
+        final XiaomiSppV2SendWindow window = new XiaomiSppV2SendWindow();
+        send(window, 50);
+        Assert.assertTrue(window.awaitCapacity(0));
+    }
+
+    @Test
+    public void capacityTimesOutWhenWindowIsFull() throws InterruptedException {
+        final XiaomiSppV2SendWindow window = new XiaomiSppV2SendWindow();
+        window.setLimit(3);
+        send(window, 2);
+        Assert.assertTrue(window.awaitCapacity(0));
+        send(window, 1);
+        Assert.assertFalse(window.awaitCapacity(10));
+    }
+
+    @Test
+    public void ackFreesCapacity() throws InterruptedException {
+        final XiaomiSppV2SendWindow window = new XiaomiSppV2SendWindow();
+        window.setLimit(3);
+        send(window, 3);
+
+        final Thread acker = new Thread(() -> {
+            try {
+                Thread.sleep(50);
+            } catch (final InterruptedException ignored) {
+            }
+            window.onAck(0);
+        });
+        acker.start();
+
+        Assert.assertTrue(window.awaitCapacity(5_000));
+        acker.join();
+    }
+
+    @Test
+    public void clearRemovesLimit() throws InterruptedException {
+        final XiaomiSppV2SendWindow window = new XiaomiSppV2SendWindow();
+        window.setLimit(1);
+        send(window, 1);
+        window.clear();
+        send(window, 5);
+        Assert.assertTrue(window.awaitCapacity(0));
+    }
 }

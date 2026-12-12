@@ -55,6 +55,8 @@ public class XiaomiSppProtocolV2 extends AbstractXiaomiSppProtocol {
 
     /// Same value as the send timeout announced in the session config.
     static final long RESEND_TIMEOUT_MILLIS = 10_000L;
+    /// How long a data packet waits for room in the watch's window before it is sent anyway.
+    static final long WINDOW_WAIT_TIMEOUT_MILLIS = 2_000L;
     /// Resend timeouts in a row without any ack before the link is considered dead.
     static final int MAX_TIMEOUTS_WITHOUT_ACK = 3;
 
@@ -178,8 +180,11 @@ public class XiaomiSppProtocolV2 extends AbstractXiaomiSppProtocol {
         } else if (decodedPacket != null) {
             switch (decodedPacket.getPacketType()) {
                 case PACKET_TYPE_SESSION_CONFIG:
-                    // TODO handle device's session config
-                    LOG.info("Received session config, opcode={}", ((XiaomiSppPacketV2.SessionConfigPacket)decodedPacket).getOpCode());
+                    final XiaomiSppPacketV2.SessionConfigPacket sessionConfig = (XiaomiSppPacketV2.SessionConfigPacket) decodedPacket;
+                    LOG.info("Received session config, opcode={}, txWin={}", sessionConfig.getOpCode(), sessionConfig.getTxWin());
+                    if (sessionConfig.getTxWin() > 0) {
+                        sendWindow.setLimit(sessionConfig.getTxWin());
+                    }
                     support.getAuthService().startEncryptedHandshake();
                     break;
                 case PACKET_TYPE_DATA:
@@ -314,6 +319,14 @@ public class XiaomiSppProtocolV2 extends AbstractXiaomiSppProtocol {
                 .getPacketPayloadBytes(support.getAuthService());
 
         return new FunctionAction(socket -> {
+            try {
+                if (!sendWindow.awaitCapacity(WINDOW_WAIT_TIMEOUT_MILLIS)) {
+                    LOG.warn("watch window still full after {} ms, sending anyway", WINDOW_WAIT_TIMEOUT_MILLIS);
+                }
+            } catch (final InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return false;
+            }
             final int sequenceNumber = sendWindow.nextSequenceNumber();
             final byte[] frame = XiaomiSppPacketV2.encodeFrame(PACKET_TYPE_DATA, sequenceNumber, packetPayload);
             sendWindow.onSent(sequenceNumber, frame);

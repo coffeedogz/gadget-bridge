@@ -127,6 +127,7 @@ public abstract class XiaomiSppPacketV2 {
 
         public static class Builder extends XiaomiSppPacketV2.Builder<Builder> {
             private int opCode = -1;
+            private int txWin = -1;
 
             public Builder() {
                 setPacketType(PACKET_TYPE_SESSION_CONFIG);
@@ -137,6 +138,11 @@ public abstract class XiaomiSppPacketV2 {
                 return this;
             }
 
+            public Builder setTxWin(final int txWin) {
+                this.txWin = txWin;
+                return this;
+            }
+
             @Override
             public XiaomiSppPacketV2 build() {
                 return new SessionConfigPacket(this);
@@ -144,14 +150,24 @@ public abstract class XiaomiSppPacketV2 {
         }
 
         private final int opCode;
+        private final int txWin;
 
         protected SessionConfigPacket(final Builder builder) {
             super(builder.packetType, builder.packetNumber);
             this.opCode = builder.opCode;
+            this.txWin = builder.txWin;
         }
 
         public int getOpCode() {
             return this.opCode;
+        }
+
+        /**
+         * @return the number of data packets the peer accepts without acking them, or -1 if the
+         * peer did not announce it
+         */
+        public int getTxWin() {
+            return this.txWin;
         }
 
         @Override
@@ -192,6 +208,7 @@ public abstract class XiaomiSppPacketV2 {
             }
 
             final int opCode = buffer.get() & 0xff;
+            int txWin = -1;
 
             switch (opCode) {
                 case OPCODE_START_SESSION_REQUEST:
@@ -236,7 +253,8 @@ public abstract class XiaomiSppPacketV2 {
                                     break;
                                 }
 
-                                LOG.debug("received tx win: {}", buffer.getShort() & 0xffff);
+                                txWin = buffer.getShort() & 0xffff;
+                                LOG.debug("received tx win: {}", txWin);
                                 break;
                             }
                             case KEY_SEND_TIMEOUT: {
@@ -275,6 +293,7 @@ public abstract class XiaomiSppPacketV2 {
             return new Builder()
                     .setSequenceNumber(sequenceNumber)
                     .setOpCode(opCode)
+                    .setTxWin(txWin)
                     .build();
         }
     }

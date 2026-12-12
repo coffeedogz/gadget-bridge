@@ -41,6 +41,33 @@ final class XiaomiSppV2SendWindow {
 
     private final ArrayDeque<Frame> unacked = new ArrayDeque<>();
     private int nextSequenceNumber = 0;
+    /// Most frames the peer accepts unacked, 0 if it did not say
+    private int limit = 0;
+
+    /**
+     * Limits the frames in flight to what the peer announced in its session config.
+     */
+    synchronized void setLimit(final int limit) {
+        this.limit = Math.max(0, Math.min(limit, MAX_TRACKED_FRAMES));
+        notifyAll();
+    }
+
+    /**
+     * Waits until fewer frames than the limit are unacked.
+     *
+     * @return false if the wait timed out with the window still full
+     */
+    synchronized boolean awaitCapacity(final long timeoutMillis) throws InterruptedException {
+        final long deadline = System.currentTimeMillis() + timeoutMillis;
+        while (limit > 0 && unacked.size() >= limit) {
+            final long remaining = deadline - System.currentTimeMillis();
+            if (remaining <= 0) {
+                return false;
+            }
+            wait(remaining);
+        }
+        return true;
+    }
 
     synchronized int nextSequenceNumber() {
         final int sequenceNumber = nextSequenceNumber;
@@ -80,6 +107,7 @@ final class XiaomiSppV2SendWindow {
             frame = unacked.removeFirst();
             released++;
         } while (frame.sequenceNumber != sequenceNumber);
+        notifyAll();
         return released;
     }
 
@@ -109,5 +137,7 @@ final class XiaomiSppV2SendWindow {
     synchronized void clear() {
         unacked.clear();
         nextSequenceNumber = 0;
+        limit = 0;
+        notifyAll();
     }
 }

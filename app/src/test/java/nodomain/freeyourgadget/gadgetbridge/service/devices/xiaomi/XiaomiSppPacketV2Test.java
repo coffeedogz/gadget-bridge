@@ -63,6 +63,23 @@ public class XiaomiSppPacketV2Test extends TestBase {
     }
 
     @Test
+    public void decodesSessionConfigTxWin() {
+        // Captured from a Redmi Watch 6 Active: start session response announcing a window of 3.
+        final byte[] captured = new byte[]{
+                (byte) 0xa5, (byte) 0xa5, 0x02, 0x00, 0x16, 0x00, 0x05, 0x52,
+                0x02, 0x01, 0x03, 0x00, 0x03, 0x02, 0x0d, 0x02, 0x02, 0x00, 0x00, (byte) 0x80,
+                0x03, 0x02, 0x00, 0x03, 0x00, 0x04, 0x02, 0x00, 0x70, 0x17,
+        };
+
+        final XiaomiSppPacketV2 packet = XiaomiSppPacketV2.decode(captured);
+
+        Assert.assertTrue(packet instanceof XiaomiSppPacketV2.SessionConfigPacket);
+        final XiaomiSppPacketV2.SessionConfigPacket sessionConfig = (XiaomiSppPacketV2.SessionConfigPacket) packet;
+        Assert.assertEquals(XiaomiSppPacketV2.SessionConfigPacket.OPCODE_START_SESSION_RESPONSE, sessionConfig.getOpCode());
+        Assert.assertEquals(3, sessionConfig.getTxWin());
+    }
+
+    @Test
     public void rejectsShortBuffer() {
         Assert.assertNull(XiaomiSppPacketV2.decode(new byte[]{(byte) 0xa5, (byte) 0xa5, 0x01}));
     }
