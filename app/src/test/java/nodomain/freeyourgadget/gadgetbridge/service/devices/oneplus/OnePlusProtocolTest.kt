@@ -3,6 +3,8 @@ package nodomain.freeyourgadget.gadgetbridge.service.devices.oneplus
 import nodomain.freeyourgadget.gadgetbridge.service.devices.oneplus.OnePlusProtocol.Proto
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OnePlusProtocolTest {
@@ -89,9 +91,100 @@ class OnePlusProtocolTest {
         val p = Proto.decode(OnePlusWeather.airPressure(1013.25f))
         assertEquals(100000L, Proto.long(p, 1))
         assertEquals(java.lang.Float.floatToIntBits(1013.25f).toLong(), Proto.long(p, 2))
-        val a = Proto.decode(OnePlusWeather.agpsUnavailable(3))
+        val a = Proto.decode(OnePlusAgps.unavailable(3))
         assertEquals(100001L, Proto.long(a, 1))
         assertEquals(3L, Proto.long(a, 6))
+    }
+
+    @Test
+    fun agpsRequestAndFileInfo() {
+        // 25.5 captured from the watch (12-05): model AG3335, format "$GL", combo 9 (GPS+GLONASS), time unit 3600
+        val r = OnePlusAgps.parseRequest(hex("0a06414733333335120324474c180930901c"))
+        assertEquals("AG3335", r.model)
+        assertEquals("\$GL", r.format)
+        assertEquals(9L, r.combo)
+        assertEquals("agps-uri-4", OnePlusAgps.uri(9))
+        assertEquals("agps-uri-5", OnePlusAgps.uri(2))
+        assertEquals("agps-uri-6", OnePlusAgps.uri(4))
+
+        assertTrue(OnePlusAgps.matches(9, "EPO_GR_3.DAT"))
+        assertTrue(OnePlusAgps.matches(9, "epo_gr_3_1.dat"))
+        assertTrue(OnePlusAgps.matches(2, "EPO_BDS_3.DAT"))
+        assertTrue(OnePlusAgps.matches(4, "EPO_GAL_7.DAT"))
+        assertFalse(OnePlusAgps.matches(9, "EPO_GAL_7.DAT"))
+        assertFalse(OnePlusAgps.matches(4, "EPO_GR_3.DAT"))
+        assertFalse(OnePlusAgps.matches(2, "EPO_BDS_3.DAT.bak"))
+        assertFalse(OnePlusAgps.matches(10, "EPO_GR_3.DAT"))
+
+        val info = Proto.decode(OnePlusAgps.fileInfo(9, listOf("EPO_GR_3.DAT" to 1000)))
+        assertEquals(100000L, Proto.long(info, 1))
+        assertEquals(1000L, Proto.long(info, 2))
+        assertEquals(9L, Proto.long(info, 6))
+        val file = Proto.decode(Proto.bytes(info, 5)!!)
+        assertEquals("EPO_GR_3.DAT", Proto.string(file, 1))
+        assertEquals(1000L, Proto.long(file, 2))
+    }
+
+    @Test
+    fun agpsDownloadedFileCheck() {
+        assertEquals(listOf("EPO_GR_3_1.DAT", "EPO_GR_3_2.DAT"), OnePlusAgps.remoteNames(9, mediatek = true))
+        assertEquals(listOf("EPO_BDS_3.DAT"), OnePlusAgps.remoteNames(2, mediatek = true))
+        assertEquals(listOf("EPO_GR_3.DAT"), OnePlusAgps.remoteNames(9, mediatek = false))
+        assertEquals(listOf("EPO_GAL_7.DAT"), OnePlusAgps.remoteNames(4, mediatek = false))
+        assertEquals("EPO_GR_3.DAT", OnePlusAgps.localName(9))
+        assertTrue(OnePlusAgps.matches(9, OnePlusAgps.localName(9)!!))
+        assertTrue(OnePlusAgps.matches(2, OnePlusAgps.localName(2)!!))
+        assertTrue(OnePlusAgps.matches(4, OnePlusAgps.localName(4)!!))
+
+        // MediaTek's EPO_GR_3_1.DAT of 2026-12-07: 672 records of 72 bytes, first record at GPS hour 0x064698
+        val gr = ByteArray(48384)
+        hex("984606").copyInto(gr)
+        val start = 1796601600L // 2026-12-07 00:00 UTC
+        assertEquals(start, OnePlusAgps.gpsStart(gr))
+        assertTrue(OnePlusAgps.isPlausible(9, gr, start + 3600))
+        assertTrue(OnePlusAgps.isPlausible(9, gr, start + 3 * 86400))
+        assertFalse(OnePlusAgps.isPlausible(9, gr, start + 5 * 86400)) // too old
+        assertFalse(OnePlusAgps.isPlausible(9, gr, start - 2 * 86400)) // from the future
+        assertFalse(OnePlusAgps.isPlausible(9, gr.copyOf(48383), start)) // not whole records
+
+        val page = "<html><body>403 Forbidden</body></html>".padEnd(2000).toByteArray()
+        assertFalse(OnePlusAgps.isPlausible(2, page, start))
+        assertFalse(OnePlusAgps.isPlausible(4, ByteArray(100), start))
+        assertTrue(OnePlusAgps.isPlausible(2, ByteArray(30312).also { it[0] = 1 }, start))
+    }
+
+    /** MediaTek's two 3-day GPS+GLONASS files joined into Zepp's 6-day file (as compared on 2026-12-10). */
+    @Test
+    fun agpsJoinParts() {
+        val part1 = ByteArray(48384).also { hex("e04606").copyInto(it) } // 2026-12-10 00:00 UTC
+        val part2 = ByteArray(48384).also { hex("284706").copyInto(it) } // 72 hours later
+        assertEquals(OnePlusAgps.gpsStart(part1) + 3 * 86400, OnePlusAgps.gpsStart(part2))
+        val joined = OnePlusAgps.joinParts(9, listOf(part1, part2))
+        assertEquals(96768, joined.size)
+        assertEquals(OnePlusAgps.gpsStart(part1), OnePlusAgps.gpsStart(joined))
+        // a second part that does not follow (here: the same days again) is left out
+        assertEquals(48384, OnePlusAgps.joinParts(9, listOf(part1, part1)).size)
+        assertEquals(48384, OnePlusAgps.joinParts(9, listOf(part1)).size)
+        assertEquals(30312, OnePlusAgps.joinParts(2, listOf(ByteArray(30312))).size)
+    }
+
+    /** A Zepp OS EPO zip holds the three files, possibly in a folder. */
+    @Test
+    fun agpsFromZip() {
+        val bytes = java.io.ByteArrayOutputStream()
+        java.util.zip.ZipOutputStream(bytes).use { z ->
+            for ((name, content) in listOf("readme.txt" to "x", "epo/EPO_GAL_7.DAT" to "gal", "EPO_GR_3.DAT" to "gr")) {
+                z.putNextEntry(java.util.zip.ZipEntry(name))
+                z.write(content.toByteArray())
+                z.closeEntry()
+            }
+        }
+        val zip = bytes.toByteArray()
+        val gal = OnePlusAgps.fromZip(4, zip.inputStream())!!
+        assertEquals("EPO_GAL_7.DAT", gal.first)
+        assertEquals("gal", String(gal.second))
+        assertEquals("gr", String(OnePlusAgps.fromZip(9, zip.inputStream())!!.second))
+        assertEquals(null, OnePlusAgps.fromZip(2, zip.inputStream()))
     }
 
     @Test

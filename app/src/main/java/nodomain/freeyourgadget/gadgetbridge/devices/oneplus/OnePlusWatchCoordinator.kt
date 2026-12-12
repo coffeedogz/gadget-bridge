@@ -18,7 +18,9 @@ package nodomain.freeyourgadget.gadgetbridge.devices.oneplus
 
 import android.app.Activity
 import android.companion.AssociationRequest
+import android.content.Intent
 import android.os.Bundle
+import android.text.InputType
 import nodomain.freeyourgadget.gadgetbridge.GBApplication
 import nodomain.freeyourgadget.gadgetbridge.R
 import nodomain.freeyourgadget.gadgetbridge.activities.appmanager.AppManagerActivity
@@ -176,6 +178,73 @@ class OnePlusWatchCoordinator : AbstractBLClassicDeviceCoordinator() {
             )
         }
         screen(
+            key = "oneplus_agps",
+            title = R.string.oneplus_agps_title,
+            icon = R.drawable.ic_gps_edit,
+        ) {
+            info(
+                key = "oneplus_agps_help",
+                summary = R.string.oneplus_agps_help,
+                iconSpaceReserved = false,
+                connectedOnly = false,
+            )
+            folderPicker(
+                key = PREF_AGPS_FOLDER,
+                title = R.string.oneplus_agps_folder_title,
+                icon = R.drawable.ic_folder,
+                connectedOnly = false,
+                // The picker keeps read access only; automatic download also needs to write into the folder.
+                onPicked = { context, _, uri ->
+                    try {
+                        context.contentResolver.takePersistableUriPermission(
+                            uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                        )
+                    } catch (e: SecurityException) {
+                        LOG.warn("GPS assist folder {}: no write access", uri, e)
+                    }
+                },
+            )
+            switchSetting(
+                key = PREF_AGPS_DOWNLOAD,
+                title = R.string.oneplus_agps_download_title,
+                summary = R.string.oneplus_agps_download_summary,
+                icon = R.drawable.ic_download,
+                connectedOnly = false,
+            )
+            list(
+                key = PREF_AGPS_SOURCE_KIND,
+                title = R.string.oneplus_agps_source_kind_title,
+                icon = R.drawable.ic_link,
+                entries = listOf(
+                    ListEntry.Res(AGPS_SOURCE_MEDIATEK, R.string.oneplus_agps_source_mediatek),
+                    ListEntry.Res(AGPS_SOURCE_CUSTOM, R.string.oneplus_agps_source_custom),
+                ),
+                defaultValue = AGPS_SOURCE_MEDIATEK,
+                dependency = PREF_AGPS_DOWNLOAD,
+                connectedOnly = false,
+            )
+            info(
+                key = "oneplus_agps_source_mediatek_note",
+                summary = R.string.oneplus_agps_source_mediatek_note,
+                iconSpaceReserved = false,
+                connectedOnly = false,
+                visibleWhen = { prefs -> prefs.getString(PREF_AGPS_SOURCE_KIND, AGPS_SOURCE_MEDIATEK) == AGPS_SOURCE_MEDIATEK },
+            )
+            text(
+                key = PREF_AGPS_SOURCE,
+                title = R.string.oneplus_agps_source_title,
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI,
+                dependency = PREF_AGPS_DOWNLOAD,
+                connectedOnly = false,
+                visibleWhen = { prefs -> prefs.getString(PREF_AGPS_SOURCE_KIND, AGPS_SOURCE_MEDIATEK) == AGPS_SOURCE_CUSTOM },
+                summaryProvider = { context, prefs ->
+                    val base = prefs.getString(PREF_AGPS_SOURCE, "").trim().trimEnd('/')
+                    if (base.isEmpty()) context.getString(R.string.oneplus_agps_source_unset)
+                    else context.getString(R.string.oneplus_agps_source_summary, base)
+                },
+            )
+        }
+        screen(
             key = "oneplus_media",
             title = R.string.oneplus_media_title,
             icon = R.drawable.ic_music_note,
@@ -243,10 +312,26 @@ class OnePlusWatchCoordinator : AbstractBLClassicDeviceCoordinator() {
     }
 
     companion object {
+        private val LOG = org.slf4j.LoggerFactory.getLogger(OnePlusWatchCoordinator::class.java)
+
         /** Heart-rate monitoring mode: how the watch measures and how often Gadgetbridge pulls the history. */
         const val PREF_HR_MONITORING = "oneplus_hr_monitoring"
         /** Package names of the media apps the watch shows and controls; empty = Gadgetbridge's choice (last played). */
         const val PREF_MEDIA_APPS = "oneplus_media_apps"
+
+        /** Tree uri of the folder holding the GPS assist (Airoha EPO) files. */
+        const val PREF_AGPS_FOLDER = "oneplus_agps_folder"
+
+        /** Download missing or day-old GPS assist files into the folder when the watch asks. */
+        const val PREF_AGPS_DOWNLOAD = "oneplus_agps_download"
+
+        /** Where GPS assist files are downloaded from: [AGPS_SOURCE_MEDIATEK] or [AGPS_SOURCE_CUSTOM]. */
+        const val PREF_AGPS_SOURCE_KIND = "oneplus_agps_source_kind"
+        const val AGPS_SOURCE_MEDIATEK = "mediatek"
+        const val AGPS_SOURCE_CUSTOM = "custom"
+
+        /** Base address of a custom download source (it serves EPO_GR_3.DAT, EPO_BDS_3.DAT, EPO_GAL_7.DAT). */
+        const val PREF_AGPS_SOURCE = "oneplus_agps_source"
         /** Watch model and SKU from the watch-face service (13.1); they pick the edition's face catalog. */
         const val PREF_WF_MODEL = "oneplus_wf_model"
         const val PREF_WF_SKU = "oneplus_wf_sku"

@@ -7,7 +7,7 @@ the Wear OS "OnePlus Watch 2".
 
 - Driver sources: `devices/oneplus/` (coordinator, activity sample provider, sleep sessions) and
   `service/devices/oneplus/` (protocol, device support, this file)
-- Tests: `OnePlusProtocolTest` (real captured frames), `OnePlusWorkoutTest`, `OnePlusMusicTest`, `OnePlusNavigationTest`,
+- Tests: `OnePlusProtocolTest` (real captured frames, including a GPS assist request), `OnePlusWorkoutTest`, `OnePlusMusicTest`, `OnePlusNavigationTest`,
   `OnePlusFileUploadTest`, `OnePlusWatchfaceTest`, `OnePlusWatchfaceCatalogTest`, `OnePlusWatchfacePackageTest`,
   `OnePlusPhotoFaceTest`, and the advertised-name case (`OnePlus Watch 0A22`) in `BluetoothNameTest`
 - The protocol was reverse engineered; the facts needed to maintain the driver are summarised in *Protocol* below.
@@ -66,7 +66,24 @@ Weather and altitude
   from Gadgetbridge's weather data, and pushes new weather. Air pressure requests (`4.14`) are answered with the
   sea-level pressure from the weather data. Without weather data, `9.1`, `9.2` and `4.14` are not answered and `9.5`
   is answered with "no location".
-- GPS assist requests (`25.5`) are answered with "no files" (`25.6`), so the watch falls back to a normal GPS fix.
+- **GPS assist**: the watch's GNSS chip is an Airoha AG3335. It asks (`25.5`, after connecting and then about
+  hourly) for one kind of Airoha EPO file at a time: GPS+GLONASS (combo 9), BeiDou (2), Galileo (4). If the folder
+  chosen in device settings → GPS assist holds a matching `EPO_GR_*.DAT`, `EPO_BDS_*.DAT` or `EPO_GAL_*.DAT`, or a zip
+  holding one (the Zepp OS EPO zip, e.g. from the AGPS Helper app; Zepp watches use Airoha chips too), the newest is
+  sent: the file list (`25.6`), then the file over file transfer (uri `agps-uri-<4|5|6>`, service id 25), then an
+  empty `25.7` ("all sent", as the old OnePlus Health app does; without it the watch asks again a few minutes later).
+  Otherwise the answer is "no files" and the watch falls back to a normal GPS fix. The watch confirms each file with
+  `25.8 {1 {1 name, 2 status}}` (status 1 seen for all three).
+  With "Download automatically" on, a file that is missing or more than a day old is first downloaded into the folder
+  through Gadgetbridge's Internet Helper (off by default), from MediaTek's public server (no account, updated daily)
+  or a custom address serving the three files under their folder names. Data that does not look like an EPO file is
+  not saved, a failed download is retried after an hour at the earliest, and after 30 s the watch gets the existing
+  file.
+  Zepp's EPO zip (fetched with a Zepp account) holds MediaTek's public files: `EPO_BDS_3.DAT` and `EPO_GAL_7.DAT`
+  byte-identical, `EPO_GR_3.DAT` = MediaTek's `EPO_GR_3_1.DAT` + `EPO_GR_3_2.DAT` (6 days; compared on 2026-12-10).
+  The MediaTek download joins the two parts the same way, so it gives Zepp's files without an account. Zepp sends
+  them to its own Airoha-based watches; this watch accepts them, but whether they shorten its time to a GPS fix is not
+  established yet (1:25 to 6:57 to the first GPS point over six workouts, with and without files).
 
 Media and navigation
 - **Music**: now-playing info (`8.3`, `8.9`, `8.6`) and play/pause, previous, next and volume from the watch
@@ -114,7 +131,7 @@ is CRC-16/XMODEM over all preceding bytes including `AA`. Timestamps are Unix se
 | 9 | weather | `1` city list, `2` weather of a city, `5` location |
 | 11 | first-time setup | the watch repeats an empty `12` while it waits |
 | 13 | watch faces | `1` device info, `2`/`3` face list, `4` set current / add / delete / change style, `5` photo album, `15`/`16` space check, `17` install result |
-| 25 | GPS assist | `5` request, `6` reply |
+| 25 | GPS assist | `5` request, `6` file list, `7` all files sent, `8` result per file from the watch (logged) |
 
 History (service 5): the query `{1 from, 2 to}` is answered with `{1 packet count, 2 start}`; each packet is then asked
 for with `{1 index, 2 start}` on the next command. The watch only answers packets that hold data.

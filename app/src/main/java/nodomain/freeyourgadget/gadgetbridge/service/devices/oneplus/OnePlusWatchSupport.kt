@@ -24,6 +24,8 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
+import androidx.documentfile.provider.DocumentFile
+import nodomain.freeyourgadget.gadgetbridge.GBApplication
 import nodomain.freeyourgadget.gadgetbridge.R
 import nodomain.freeyourgadget.gadgetbridge.database.DBHelper
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventAppInfo
@@ -58,8 +60,10 @@ import nodomain.freeyourgadget.gadgetbridge.service.btbr.AbstractBTBRDeviceSuppo
 import nodomain.freeyourgadget.gadgetbridge.service.btbr.TransactionBuilder
 import nodomain.freeyourgadget.gadgetbridge.service.devices.oneplus.OnePlusProtocol.Proto
 import nodomain.freeyourgadget.gadgetbridge.util.GB
+import nodomain.freeyourgadget.gadgetbridge.util.InternetUtils
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
+import java.io.File
 import java.util.TimeZone
 import java.util.UUID
 
@@ -85,6 +89,7 @@ class OnePlusWatchSupport : AbstractBTBRDeviceSupport(LOG, BUFFER_SIZE) {
         deframer.reset()
         openDataChannel()
         fileTransfer.reset()
+        agpsSending = false
         resetWorkoutSync()
         oobeStarted = false
         builder.write(*OnePlusProtocol.HELLO)
@@ -193,12 +198,13 @@ class OnePlusWatchSupport : AbstractBTBRDeviceSupport(LOG, BUFFER_SIZE) {
     }
 
     /**
-     * Sends a file to the watch (a watch-face package or a photo-face picture) and resends a chunk the watch did not
+     * Sends a file to the watch (a watch-face package, a photo-face picture or a GPS assist file) and resends a chunk the watch did not
      * answer. [progress] gets the percentage sent; [done] the final state on the main thread (0: the watch has the file).
      * Returns false if another upload is running.
      */
-    private fun upload(data: ByteArray, uri: String, name: String, progress: (Int) -> Unit, done: (Long) -> Unit): Boolean {
-        val started = fileTransfer.upload(data, uri, name, OnePlusWatchface.SERVICE, object : OnePlusFileTransfer.UploadListener {
+    private fun upload(data: ByteArray, uri: String, name: String, progress: (Int) -> Unit,
+                       serviceId: Int = OnePlusWatchface.SERVICE, done: (Long) -> Unit): Boolean {
+        val started = fileTransfer.upload(data, uri, name, serviceId, object : OnePlusFileTransfer.UploadListener {
             override fun onProgress(sent: Int, total: Int) {
                 armChunkRetry()
                 progress((sent * 100L / total).toInt())
@@ -327,7 +333,7 @@ class OnePlusWatchSupport : AbstractBTBRDeviceSupport(LOG, BUFFER_SIZE) {
                         installLastPercent = percent
                         GB.updateInstallNotification(context.getString(R.string.oneplus_wf_upload_progress, face.name, percent), true, percent, context)
                     }
-                }, ::onUploadDone)
+                }, done = ::onUploadDone)
                 if (!started) finishInstall(false, context.getString(R.string.oneplus_wf_busy))
             }
             OnePlusWatchface.ASK_LOW_BATTERY -> finishInstall(false, context.getString(R.string.oneplus_wf_low_battery))
@@ -991,15 +997,231 @@ class OnePlusWatchSupport : AbstractBTBRDeviceSupport(LOG, BUFFER_SIZE) {
     }
 
     /**
-     * 25.5: the watch asks for satellite assist (AGPS) files, which would have to come from an online service.
-     * Gadgetbridge does not fetch them, so the request is answered with "failed" (25.6,
-     * error 100001) and the watch falls back to a normal, slower, GPS fix.
+     * 25.5: the watch asks for one kind of GPS assist (Airoha EPO) file. If the folder chosen in the device settings
+     * holds a matching file, the file list (25.6) goes out, then the file over file transfer (see [OnePlusAgps]);
+     * otherwise the answer is "no files" and the watch falls back to a normal, slower GPS fix. 25.8 (the watch's
+     * result) is logged.
      */
     private fun handleAgps(msg: OnePlusProtocol.Message) {
         LOG.info("AGPS message from watch: 25.{} body={}", msg.command, hex(msg.body))
-        if (msg.command != OnePlusWeather.CMD_AGPS_REQUEST) return
-        val combo = Proto.long(Proto.decode(msg.body), 3) ?: 0L
-        send("agps unavailable", OnePlusProtocol.SERVICE_LOCATION, OnePlusWeather.CMD_AGPS_INFO, OnePlusWeather.agpsUnavailable(combo))
+        if (msg.command != OnePlusAgps.CMD_REQUEST) return
+        val request = OnePlusAgps.parseRequest(msg.body)
+        val combo = request.combo
+        if (agpsSending) {
+            LOG.info("AGPS: {} requested while another file is being sent, answering no files", OnePlusAgps.label(combo))
+            sendAgpsUnavailable(combo)
+            return
+        }
+        agpsSending = true
+        Thread({
+            val files = try {
+                readAgpsFiles(combo)
+            } catch (e: Exception) {
+                LOG.warn("AGPS: failed to read the files for {}", OnePlusAgps.label(combo), e)
+                emptyList()
+            }
+            handler.post { sendAgps(combo, files) }
+        }, "oneplus-agps").start()
+    }
+
+    /** The files in the GPS assist folder that belong to [combo], with their contents. Runs off the main thread. */
+    private fun readAgpsFiles(combo: Long): List<Pair<String, ByteArray>> {
+        val folderUri = devicePrefs.getString(OnePlusWatchCoordinator.PREF_AGPS_FOLDER, "")
+        if (folderUri.isNullOrEmpty()) {
+            LOG.info("AGPS: no folder chosen in the device settings")
+            return emptyList()
+        }
+        val folder = DocumentFile.fromTreeUri(context, Uri.parse(folderUri))
+        if (folder == null || !folder.isDirectory) {
+            LOG.warn("AGPS: folder {} cannot be opened", folderUri)
+            return emptyList()
+        }
+        try {
+            downloadAgpsFile(combo, folder)
+        } catch (e: Exception) {
+            LOG.warn("AGPS: downloading the {} file failed", OnePlusAgps.label(combo), e)
+        }
+        // Several files of one kind (plain or in a zip): send only the newest.
+        for (file in agpsCandidates(folder, combo)) {
+            val isZip = file.name!!.endsWith(".zip", ignoreCase = true)
+            val (name, data) = try {
+                context.contentResolver.openInputStream(file.uri)?.use { input ->
+                    if (isZip) OnePlusAgps.fromZip(combo, input) else file.name!! to input.readBytes()
+                }
+            } catch (e: Exception) {
+                LOG.warn("AGPS: cannot read {}", file.name, e)
+                null
+            } ?: continue
+            if (data.isEmpty()) continue
+            val dataStart = if (combo == OnePlusAgps.COMBO_GPS_GLONASS && data.size >= 3) {
+                ", data from " + java.util.Date(OnePlusAgps.gpsStart(data) * 1000)
+            } else ""
+            LOG.info("AGPS: {} file {}{} ({} bytes, modified {}{})", OnePlusAgps.label(combo), name,
+                if (isZip) " from " + file.name else "", data.size, java.util.Date(file.lastModified()), dataStart)
+            return listOf(name to data)
+        }
+        LOG.info("AGPS: no {} file (EPO_*.DAT, or a zip holding one) in the folder", OnePlusAgps.label(combo))
+        return emptyList()
+    }
+
+    /** Plain files of [combo] and zip files in [folder], newest first. Zips are only checked for the file when read. */
+    private fun agpsCandidates(folder: DocumentFile, combo: Long): List<DocumentFile> =
+        folder.listFiles().filter {
+            val name = it.name
+            it.isFile && name != null && (OnePlusAgps.matches(combo, name) || name.endsWith(".zip", ignoreCase = true))
+        }.sortedByDescending { it.lastModified() }
+
+    /** Time of the last download attempt per combo, so a failing server is tried at most once an hour. */
+    private val agpsDownloadAttempts = HashMap<Long, Long>()
+
+    /**
+     * With "Download automatically" on, replaces [combo]'s file in [folder] when it is missing or more than a day old.
+     * The download goes through Gadgetbridge's internet access (the Internet Helper app) and gives up after
+     * [AGPS_DOWNLOAD_TIMEOUT_MS], so the watch still gets an answer. Data that does not look like an EPO file is not
+     * saved. Runs off the main thread.
+     */
+    private fun downloadAgpsFile(combo: Long, folder: DocumentFile) {
+        val prefs = devicePrefs
+        if (!prefs.getBoolean(OnePlusWatchCoordinator.PREF_AGPS_DOWNLOAD, false)) return
+        val mediatek = prefs.getString(OnePlusWatchCoordinator.PREF_AGPS_SOURCE_KIND,
+            OnePlusWatchCoordinator.AGPS_SOURCE_MEDIATEK) != OnePlusWatchCoordinator.AGPS_SOURCE_CUSTOM
+        var base = if (mediatek) OnePlusAgps.MEDIATEK_BASE
+            else prefs.getString(OnePlusWatchCoordinator.PREF_AGPS_SOURCE, "").trim()
+        if (base.isEmpty()) {
+            LOG.info("AGPS: no custom download address set")
+            return
+        }
+        if (!base.endsWith("/")) base += "/"
+        val remoteNames = OnePlusAgps.remoteNames(combo, mediatek)
+        val localName = OnePlusAgps.localName(combo) ?: return
+        if (remoteNames.isEmpty()) return
+        val now = System.currentTimeMillis()
+        val existing = agpsCandidates(folder, combo).firstOrNull()
+        if (existing != null && now - existing.lastModified() < AGPS_MAX_AGE_MS) return
+        synchronized(agpsDownloadAttempts) {
+            val last = agpsDownloadAttempts[combo]
+            if (last != null && now - last < AGPS_RETRY_MS) return
+            agpsDownloadAttempts[combo] = now
+        }
+        if (!GBApplication.hasInternetAccess()) {
+            LOG.warn("AGPS: cannot download the {} file: {}", OnePlusAgps.label(combo),
+                InternetUtils.noInternetAccessReason(context))
+            return
+        }
+        val parts = ArrayList<ByteArray>()
+        for (remoteName in remoteNames) {
+            val url = Uri.parse(base + remoteName)
+            val part = downloadAgpsPart(url) ?: break
+            // later parts start days ahead; joinParts checks that they follow the first one
+            if (parts.isEmpty() && !OnePlusAgps.isPlausible(combo, part, now / 1000)) {
+                LOG.warn("AGPS: {} ({} bytes) does not look like an EPO file, not used", url, part.size)
+                break
+            }
+            parts.add(part)
+        }
+        // the first part is enough: later parts only add days
+        if (parts.isEmpty()) return
+        val bytes = OnePlusAgps.joinParts(combo, parts)
+        try {
+            val target = folder.findFile(localName) ?: folder.createFile("application/octet-stream", localName)
+            if (target == null) {
+                LOG.warn("AGPS: cannot create {} in the folder", localName)
+                return
+            }
+            val out = context.contentResolver.openOutputStream(target.uri, "wt")
+            if (out == null) {
+                LOG.warn("AGPS: cannot write {}", target.name)
+                return
+            }
+            out.use { it.write(bytes) }
+        } catch (e: SecurityException) {
+            // Folders picked before automatic download existed only have read access.
+            LOG.warn("AGPS: no write access to the folder; choose it again in the device settings ({})", e.message)
+            return
+        }
+        LOG.info("AGPS: saved {} ({} bytes) as {}", remoteNames.joinToString(" + "), bytes.size, localName)
+    }
+
+    /**
+     * Downloads [url] through Gadgetbridge's internet access (the Internet Helper app). That call has no timeout of
+     * its own: it runs in a thread and is given up after [AGPS_DOWNLOAD_TIMEOUT_MS]. Null if it failed.
+     */
+    private fun downloadAgpsPart(url: Uri): ByteArray? {
+        LOG.info("AGPS: downloading {}", url)
+        val tmp = File.createTempFile("agps-", ".dat", context.cacheDir)
+        var data: ByteArray? = null
+        val download = Thread({
+            try {
+                InternetUtils.downloadBinaryFile(url, tmp, onError = { reason -> LOG.warn("AGPS: download failed: {}", reason) }) {
+                    data = it.readBytes()
+                }
+            } finally {
+                tmp.delete()
+            }
+        }, "oneplus-agps-download")
+        download.start()
+        download.join(AGPS_DOWNLOAD_TIMEOUT_MS)
+        if (download.isAlive) {
+            LOG.warn("AGPS: download of {} did not finish within {} s", url, AGPS_DOWNLOAD_TIMEOUT_MS / 1000)
+            return null
+        }
+        return data
+    }
+
+    private fun sendAgps(combo: Long, files: List<Pair<String, ByteArray>>) {
+        if (files.isEmpty() || !device.isInitialized) {
+            agpsSending = false
+            if (device.isInitialized) sendAgpsUnavailable(combo)
+            return
+        }
+        if (fileTransfer.isUploading) {
+            LOG.info("AGPS: another upload is running, answering no files for {}", OnePlusAgps.label(combo))
+            agpsSending = false
+            sendAgpsUnavailable(combo)
+            return
+        }
+        send("agps file info", OnePlusAgps.SERVICE, OnePlusAgps.CMD_INFO,
+            OnePlusAgps.fileInfo(combo, files.map { it.first to it.second.size }))
+        handler.postDelayed(agpsTimeout, AGPS_TIMEOUT_MS)
+        handler.postDelayed({ sendAgpsFile(combo, files, 0) }, OnePlusAgps.SEND_DELAY_MS)
+    }
+
+    private fun sendAgpsFile(combo: Long, files: List<Pair<String, ByteArray>>, index: Int) {
+        if (index >= files.size || !device.isInitialized || !agpsSending) {
+            handler.removeCallbacks(agpsTimeout)
+            if (index >= files.size && device.isInitialized && agpsSending) {
+                LOG.info("AGPS: all {} files sent", OnePlusAgps.label(combo))
+                send("agps complete", OnePlusAgps.SERVICE, OnePlusAgps.CMD_COMPLETE, ByteArray(0))
+            }
+            agpsSending = false
+            return
+        }
+        val (name, data) = files[index]
+        val started = upload(data, OnePlusAgps.uri(combo), name, { }, OnePlusAgps.SERVICE) { state ->
+            LOG.info("AGPS: sending {} ended with state {}", name, state)
+            if (state == 0L) sendAgpsFile(combo, files, index + 1) else {
+                handler.removeCallbacks(agpsTimeout)
+                agpsSending = false
+            }
+        }
+        if (!started) {
+            LOG.warn("AGPS: could not start sending {}", name)
+            handler.removeCallbacks(agpsTimeout)
+            agpsSending = false
+        }
+    }
+
+    private var agpsSending = false
+
+    /** Gives up on a GPS assist file the watch stopped taking, so later requests are answered again. */
+    private val agpsTimeout = Runnable {
+        LOG.warn("AGPS: sending timed out")
+        if (fileTransfer.isUploading) fileTransfer.abortUpload(OnePlusFileTransfer.STATE_DISCONNECTED)
+        agpsSending = false
+    }
+
+    private fun sendAgpsUnavailable(combo: Long) {
+        send("agps unavailable", OnePlusAgps.SERVICE, OnePlusAgps.CMD_INFO, OnePlusAgps.unavailable(combo))
     }
 
     // ---------------------------------------------------------------- notifications
@@ -1510,6 +1732,13 @@ class OnePlusWatchSupport : AbstractBTBRDeviceSupport(LOG, BUFFER_SIZE) {
         private const val NAVIGATION_END_DELAY_MS = 30_000L
         private const val WATCHFACE_INSTALL_TIMEOUT_MS = 30_000L
         private const val WATCHFACE_CHUNK_TIMEOUT_MS = 5_000L
+        /** Longest a GPS assist file may take to send (a few hundred kB). */
+        private const val AGPS_TIMEOUT_MS = 120_000L
+        /** A GPS assist file older than this is downloaded again (the server updates them daily). */
+        private const val AGPS_MAX_AGE_MS = 24 * 3600_000L
+        /** Shortest time between two download attempts of the same file. */
+        private const val AGPS_RETRY_MS = 3600_000L
+        private const val AGPS_DOWNLOAD_TIMEOUT_MS = 30_000L
         private const val WATCHFACE_CHUNK_RETRIES = 3
         /** How long the watch may take to answer a workout list request (4.1). */
         private const val WORKOUT_LIST_TIMEOUT_MS = 15_000L

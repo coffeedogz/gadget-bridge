@@ -6977,6 +6977,18 @@ The result is the average of all the measurements.</string>
     </plurals>
     <string name="oneplus_wf_delete_builtin">%s is built into the watch and cannot be removed</string>
     <string name="oneplus_wf_delete_current">%s is the current watch face. Switch to another face before removing it.</string>
+    <string name="oneplus_agps_title">GPS assist</string>
+    <string name="oneplus_agps_help">Satellite assist files can give the watch a faster GPS fix. The watch asks for them about once an hour and Gadgetbridge sends them from the folder chosen here: EPO_GR_3.DAT (GPS and GLONASS), EPO_BDS_3.DAT (BeiDou) and EPO_GAL_7.DAT (Galileo), or a Zepp OS EPO zip holding them (for example from the AGPS Helper app); the newest one is sent. They cover only a few days, so turn on automatic download or keep the folder up to date yourself.</string>
+    <string name="oneplus_agps_download_title">Download automatically</string>
+    <string name="oneplus_agps_download_summary">When the watch asks and a file is missing or more than a day old, download a fresh one into the folder. Needs the Gadgetbridge Internet Helper app. Choose the folder again if it was chosen before this was turned on, so Gadgetbridge may write to it.</string>
+    <string name="oneplus_agps_source_title">Custom address</string>
+    <string name="oneplus_agps_source_summary">%1$s/EPO_GR_3.DAT, %1$s/EPO_BDS_3.DAT and %1$s/EPO_GAL_7.DAT</string>
+    <string name="oneplus_agps_source_unset">Not set: nothing is downloaded</string>
+    <string name="oneplus_agps_source_kind_title">Download source</string>
+    <string name="oneplus_agps_source_mediatek">MediaTek public server (same files as Zepp)</string>
+    <string name="oneplus_agps_source_custom">Custom address</string>
+    <string name="oneplus_agps_source_mediatek_note">The same EPO files Zepp sends to its watches, which also use Airoha GPS chips; no account needed. GPS and GLONASS are joined from two 3-day files into 6 days, as in Zepp\'s download. The watch accepts them; whether they make its GPS fix faster is not confirmed yet.</string>
+    <string name="oneplus_agps_folder_title">Folder with the EPO files</string>
     <string name="oneplus_hr_monitoring_off">Off (watch default, no extra syncing)</string>
     <string name="oneplus_hr_monitoring_smart">Smart: sync every 10 minutes</string>
     <string name="oneplus_hr_monitoring_realtime">Continuous: sync every minute (more battery use)</string>
