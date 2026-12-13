@@ -105,6 +105,19 @@ public class SleepAsAndroidSenderSensorsTest extends TestBase {
     }
 
     @Test
+    public void aTimedPauseKeepsTheSensorRequest() {
+        // As Sleep as Android does with a delayed start: tracking starts together with a timed
+        // pause, and when the pause ends, it starts tracking again with the heart rate extra alone.
+        sender.startTracking(trackingExtras(true, true));
+        sender.pauseTracking(60_000L);
+
+        sender.startTracking(trackingExtras(true, false));
+
+        Assert.assertTrue(sender.isHeartRateRequested());
+        Assert.assertTrue(sender.isOximetryRequested());
+    }
+
+    @Test
     public void aNewSessionStartsFromItsOwnRequest() {
         sender.startTracking(trackingExtras(true, true));
         sender.stopTracking();

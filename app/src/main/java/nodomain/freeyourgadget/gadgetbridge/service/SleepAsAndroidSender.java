@@ -154,9 +154,9 @@ public class SleepAsAndroidSender {
      * signals them by the presence of the extras, so an absent extra means the user turned that
      * sensor off and the device should not power it up.
      * <p>
-     * Sleep as Android also repeats START_TRACKING as its own watchdog, and that repeat carries
-     * the heart rate extra alone, so a session keeps every sensor it has been asked for until it
-     * is stopped.
+     * Sleep as Android also repeats START_TRACKING as its own watchdog, and when a pause ends, and
+     * that repeat carries the heart rate extra alone, so a session keeps every sensor it has been
+     * asked for until it is stopped. A pause does not end the session.
      */
     public void startTracking(@Nullable final Bundle extras) {
         final boolean heartRate = extras != null && extras.containsKey("DO_HR_MONITORING");
@@ -175,7 +175,7 @@ public class SleepAsAndroidSender {
     public void startTracking() {
         if (!isDeviceDefault()) return;
 
-        stopTracking();
+        resetTracking();
 
         accDataScheduler = Executors.newSingleThreadScheduledExecutor();
         accDataScheduler.scheduleWithFixedDelay(new Runnable() {
@@ -194,18 +194,27 @@ public class SleepAsAndroidSender {
     }
 
     /**
-     * Stop tracking.
+     * Stop tracking. This ends the session, and a pause along with it, so that a timed pause does
+     * not resume tracking after the session was stopped.
+     */
+    public void stopTracking() {
+        if (trackingPauseScheduler != null) {
+            trackingPauseScheduler.shutdownNow();
+            trackingPauseScheduler = null;
+        }
+        trackingPaused = false;
+        resetTracking();
+    }
+
+    /**
+     * Stop the schedulers and drop the collected data, as before a restart or once the session ends.
      * <p>
      * The schedulers are shut down before anything else is considered: a session interrupted by a
      * dropped link is stopped while the device no longer counts as the provider, and a timer left
      * running then outlives the session that started it.
      */
-    public void stopTracking() {
-        if (accDataScheduler != null) {
-            accDataScheduler.shutdownNow();
-            accDataScheduler = null;
-        }
-        enableSpo2AutoFetch(false);
+    private void resetTracking() {
+        stopSchedulers();
 
         if (!trackingOngoing) return;
 
@@ -223,6 +232,14 @@ public class SleepAsAndroidSender {
         }
         this.lastHrDataMs = 0;
         this.lastRawDataMs = 0;
+    }
+
+    private void stopSchedulers() {
+        if (accDataScheduler != null) {
+            accDataScheduler.shutdownNow();
+            accDataScheduler = null;
+        }
+        enableSpo2AutoFetch(false);
     }
 
     /**
@@ -325,12 +342,13 @@ public class SleepAsAndroidSender {
     }
 
     /**
-     * Pause tracking
+     * Pause tracking. The session goes on, with the sensors it asked for; no data is sent until
+     * the pause ends.
      */
     private void pauseTracking() {
         if (!isDeviceDefault() && trackingPaused) return;
         trackingPaused = true;
-        stopTracking();
+        stopSchedulers();
     }
 
     /**
@@ -369,9 +387,8 @@ public class SleepAsAndroidSender {
 
     /**
      * Whether a tracking session is running on this device: it is the Sleep as Android device, and
-     * tracking was started and not stopped. It stays true while Sleep as Android has suspended
-     * tracking (SET_SUSPENDED), but not during a timed pause (SET_PAUSE), which stops tracking
-     * until the pause ends.
+     * tracking was started and not stopped. It stays true while Sleep as Android has paused
+     * tracking (SET_PAUSE or SET_SUSPENDED).
      */
     public boolean isTrackingOngoing() {
         return isDeviceDefault() && trackingOngoing;

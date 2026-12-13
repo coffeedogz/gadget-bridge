@@ -195,18 +195,63 @@ public class SleepAsAndroidSenderSessionTest extends TestBase {
     }
 
     @Test
-    public void aTimedPauseIsNotOngoingUntilItEnds() throws InterruptedException {
+    public void aTimedPauseIsStillOngoingButTakesNoSamples() {
+        // The device keeps its sensors registered during a pause, so a reconnect restores them.
         sender.startTracking(trackingExtras(false));
 
-        sender.pauseTracking(1_000L);
-        Assert.assertFalse(sender.isTrackingOngoing());
+        sender.pauseTracking(60_000L);
 
-        // The pause ends on its own scheduler, which also keeps it from outliving the test.
+        Assert.assertTrue(sender.isTrackingOngoing());
+        Assert.assertFalse(sender.acceptsAccelSamples());
+    }
+
+    @Test
+    public void aTimedPauseEndsOnItsOwn() throws InterruptedException {
+        sender.startTracking(trackingExtras(false));
+
+        sender.pauseTracking(500L);
+        Assert.assertFalse(sender.acceptsAccelSamples());
+
+        // The pause ends on its own scheduler.
         final long deadline = System.currentTimeMillis() + 10_000L;
-        while (!sender.isTrackingOngoing() && System.currentTimeMillis() < deadline) {
+        while (!sender.acceptsAccelSamples() && System.currentTimeMillis() < deadline) {
             Thread.sleep(50L);
         }
-        Assert.assertTrue(sender.isTrackingOngoing());
+        Assert.assertTrue(sender.acceptsAccelSamples());
+    }
+
+    @Test
+    public void aTimedPauseCanBeEndedEarly() {
+        sender.startTracking(trackingExtras(false));
+        sender.pauseTracking(60_000L);
+
+        // Sleep as Android ends a pause with a SET_PAUSE without a timestamp.
+        sender.pauseTracking(0L);
+
+        Assert.assertTrue(sender.acceptsAccelSamples());
+    }
+
+    @Test
+    public void stoppingDuringATimedPauseKeepsTheSessionStopped() throws InterruptedException {
+        sender.startTracking(trackingExtras(false));
+        sender.pauseTracking(200L);
+
+        sender.stopTracking();
+        // Longer than the pause, whose end must not start tracking again.
+        Thread.sleep(1_000L);
+
+        Assert.assertFalse(sender.isTrackingOngoing());
+    }
+
+    @Test
+    public void aNewSessionIsNotPausedByTheLastOne() {
+        sender.startTracking(trackingExtras(false));
+        sender.pauseTracking(true);
+        sender.stopTracking();
+
+        sender.startTracking(trackingExtras(false));
+
+        Assert.assertTrue(sender.acceptsAccelSamples());
     }
 
     @Test
