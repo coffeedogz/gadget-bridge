@@ -1348,9 +1348,21 @@ public class RealmeWatchSProSupport extends AbstractBTLESingleDeviceSupport {
                 handleBindAuthResponse(incoming);
                 break;
             case TouchGuiConstants.CMD_CALL:
-                LOG.debug("Call response: key={}", incoming.key);
+                // Watch S Pro pushes button presses on CMD_EVENT (0x07), but
+                // accept the same ids on CMD_CALL as well in case another
+                // firmware reuses that channel. Status echoes are only logged.
+                if (looksLikeCallControlEvent(incoming.payload)) {
+                    LOG.info("Call control on CMD_CALL: key={}, payload={}",
+                            incoming.key, GB.hexdump(incoming.payload));
+                    handleCallEvent(incoming);
+                } else {
+                    LOG.debug("Call response: key={}, payload={}",
+                            incoming.key, GB.hexdump(incoming.payload));
+                }
                 break;
             case TouchGuiConstants.CMD_EVENT:
+                LOG.info("Call event packet: key={}, payload={}",
+                        incoming.key, GB.hexdump(incoming.payload));
                 handleCallEvent(incoming);
                 break;
             case TouchGuiConstants.CMD_HEALTH:
@@ -1371,8 +1383,19 @@ public class RealmeWatchSProSupport extends AbstractBTLESingleDeviceSupport {
      * (answer/refuse/silence). The vendor SDK registers a listener for command
      * 0x07 key 0x01 and reads the event id from the first payload byte.
      */
+    private boolean looksLikeCallControlEvent(final byte[] payload) {
+        if (payload == null || payload.length < 1) {
+            return false;
+        }
+        final int event = payload[0] & 0xFF;
+        return event == TouchGuiConstants.CALL_EVENT_ANSWER
+                || event == TouchGuiConstants.CALL_EVENT_REFUSE
+                || event == TouchGuiConstants.CALL_EVENT_SILENT;
+    }
+
     private void handleCallEvent(final TouchGuiPacket.Incoming incoming) {
-        if (incoming.key != TouchGuiConstants.KEY_CALL_EVENT || incoming.payload.length < 1) {
+        if (incoming.payload.length < 1) {
+            LOG.info("Call event without payload: key={}, raw={}", incoming.key, GB.hexdump(incoming.payload));
             return;
         }
         final int event = incoming.payload[0] & 0xFF;
@@ -1387,11 +1410,21 @@ public class RealmeWatchSProSupport extends AbstractBTLESingleDeviceSupport {
             case TouchGuiConstants.CALL_EVENT_SILENT:
                 callEvent = GBDeviceEventCallControl.Event.IGNORE;
                 break;
+            case 0x01:
+            case 0x02:
+            case 0x03:
+                // Observed on Watch S Pro as call status echoes after sending
+                // call commands, not as user button presses. Mapping them to a
+                // call control event rejected incoming calls immediately.
+                LOG.info("Ignoring call status echo from watch: key={}, event={}, raw={}",
+                        incoming.key, event, GB.hexdump(incoming.payload));
+                return;
             default:
-                LOG.debug("Unknown call event from watch: {}", event);
+                LOG.info("Unknown call event from watch: key={}, event={}, raw={}",
+                        incoming.key, event, GB.hexdump(incoming.payload));
                 return;
         }
-        LOG.info("Call event from watch: {} -> {}", event, callEvent);
+        LOG.info("Call event from watch: key={}, event={} -> {}", incoming.key, event, callEvent);
         evaluateGBDeviceEvent(new GBDeviceEventCallControl(callEvent));
     }
 
