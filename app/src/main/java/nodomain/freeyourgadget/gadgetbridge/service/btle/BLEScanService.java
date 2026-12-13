@@ -40,6 +40,7 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Parcel;
+import android.os.SystemClock;
 import android.util.Pair;
 
 import androidx.annotation.RequiresApi;
@@ -52,7 +53,9 @@ import androidx.localbroadcastmanager.content.LocalBroadcastManager;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.List;
 
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
@@ -76,18 +79,28 @@ public class BLEScanService extends Service {
 
     // 5 minutes scan restart interval
     private final int DELAY_SCAN_RESTART = 5 * 60 * 1000;
+    // Restart requests often come in bursts, for example once per device state change.
+    private static final long SCAN_RESTART_COALESCE_MILLIS = 500;
+    // Android silently ignores an app's scans beyond 5 started within 30 seconds.
+    private static final int MAX_SCAN_STARTS = 5;
+    private static final long SCAN_START_WINDOW_MILLIS = 30_000;
+    private static final long SCAN_START_WINDOW_MARGIN_MILLIS = 500;
 
     private LocalBroadcastManager localBroadcastManager;
     private NotificationManager notificationManager;
     private BluetoothManager bluetoothManager;
     private BluetoothLeScanner scanner;
     private final Handler scanRestartHandler = new Handler();
+    private final Deque<Long> scanStartTimes = new ArrayDeque<>();
+    private boolean pendingRestartApplyFilters = true;
+    private boolean pendingRestartForced = false;
+    private final Runnable pendingRestartRunnable = () -> restartScanNow(pendingRestartApplyFilters, pendingRestartForced);
     private final Runnable scanRestartRunnable = new Runnable() {
         @Override
         public void run() {
             LOG.debug("restarting scan...");
             try {
-                restartScan(true);
+                restartScan(true, true);
             } catch (Exception e) {
                 LOG.error("error during scheduled scan restart", e);
             }
@@ -151,6 +164,8 @@ public class BLEScanService extends Service {
             super.onScanFailed(errorCode);
 
             LOG.error("onScanFailed: " + errorCode);
+            // Not scanning after all: the next restart must not be skipped as a duplicate.
+            currentState = ScanningState.NOT_SCANNING;
 
             updateNotification(getString(R.string.error_scan_failed, errorCode));
         }
@@ -192,6 +207,7 @@ public class BLEScanService extends Service {
     @Override
     public void onDestroy() {
         scanRestartHandler.removeCallbacks(scanRestartRunnable);
+        scanRestartHandler.removeCallbacks(pendingRestartRunnable);
         super.onDestroy();
         unregisterReceivers();
     }
@@ -313,12 +329,15 @@ public class BLEScanService extends Service {
             }
             if (GBApplication.ACTION_QUIT.equals(intent.getAction())) {
                 LOG.debug("stopping scan service...");
+                // A restart still pending would start the scan again.
+                scanRestartHandler.removeCallbacks(pendingRestartRunnable);
+                scanRestartHandler.removeCallbacks(scanRestartRunnable);
                 if (currentState.isDoingAnyScan()) {
                     if (ActivityCompat.checkSelfPermission(getApplicationContext(), Manifest.permission.BLUETOOTH_SCAN) != PackageManager.PERMISSION_GRANTED) {
                         // Permission may have been revoked while the service was running.
                         LOG.error("No BLUETOOTH_SCAN permission");
                     } else {
-                        scanner.stopScan(scanCallback);
+                        stopScan();
                     }
                 }
                 stopSelf();
@@ -339,7 +358,8 @@ public class BLEScanService extends Service {
                     updateNotification(getString(R.string.waiting_for_bluetooth));
                     break;
                 case BluetoothAdapter.STATE_ON:
-                    restartScan(true);
+                    // The scan stopped with Bluetooth, even if the state says otherwise.
+                    restartScan(true, true);
                     break;
             }
         }
@@ -377,8 +397,50 @@ public class BLEScanService extends Service {
         return ActivityCompat.checkSelfPermission(getApplicationContext(), Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED;
     }
 
+    /**
+     * Restarts the scan shortly, once for a burst of requests, unless it already scans with
+     * the same filters.
+     */
+    private void restartScan(final boolean applyFilters) {
+        restartScan(applyFilters, false);
+    }
+
+    /**
+     * Restarts the scan shortly, once for a burst of requests.
+     *
+     * @param forced whether to restart it even if it already scans with the same filters
+     */
+    private void restartScan(final boolean applyFilters, final boolean forced) {
+        pendingRestartApplyFilters = applyFilters;
+        pendingRestartForced |= forced;
+        scanRestartHandler.removeCallbacks(pendingRestartRunnable);
+        scanRestartHandler.postDelayed(pendingRestartRunnable, SCAN_RESTART_COALESCE_MILLIS);
+    }
+
+    @SuppressLint("MissingPermission") // only called once the permission was checked
+    private void stopScan() {
+        if (currentState.isDoingAnyScan()) {
+            scanner.stopScan(scanCallback);
+        }
+        currentState = ScanningState.NOT_SCANNING;
+    }
+
+    /**
+     * Returns how long to wait before Android lets this app start another scan, or 0.
+     */
+    private long getScanStartDelay() {
+        final long now = SystemClock.elapsedRealtime();
+        while (!scanStartTimes.isEmpty() && now - scanStartTimes.peekFirst() >= SCAN_START_WINDOW_MILLIS) {
+            scanStartTimes.pollFirst();
+        }
+        if (scanStartTimes.size() < MAX_SCAN_STARTS) {
+            return 0;
+        }
+        return SCAN_START_WINDOW_MILLIS - (now - scanStartTimes.peekFirst()) + SCAN_START_WINDOW_MARGIN_MILLIS;
+    }
+
     @SuppressLint("MissingPermission") // linter does not recognize the usage of hasBluetoothPermission
-    private void restartScan(boolean applyFilters) {
+    private void restartScanNow(final boolean applyFilters, final boolean forced) {
         if (!hasBluetoothPermission()) {
             // this should never happen
             LOG.error("No BLUETOOTH_SCAN permission");
@@ -399,12 +461,9 @@ public class BLEScanService extends Service {
             LOG.debug("Bluetooth adapter state off");
             return;
         }
-        if (currentState.isDoingAnyScan()) {
-            if (hasBluetoothPermission()) {
-                scanner.stopScan(scanCallback);
-            }
-        }
-        reconnectFilters.clear();
+        // Only replace the current filters once the scan is replaced: while it is throttled,
+        // the current scan keeps running and its results must still map to their devices.
+        final List<Pair<ScanFilter, String>> newReconnectFilters = new ArrayList<>();
         int scannedDeviceCount = 0;
         int devicesWithoutFilters = 0;
         // GBDevice equality is by address: the service's devices go first, so that a
@@ -424,15 +483,15 @@ public class BLEScanService extends Service {
             }
             scannedDeviceCount++;
             for (ScanFilter filter : filters) {
-                reconnectFilters.add(Pair.create(filter, device.getAddress()));
+                newReconnectFilters.add(Pair.create(filter, device.getAddress()));
             }
         }
 
         ArrayList<ScanFilter> scanFilters = null;
 
         if (applyFilters) {
-            scanFilters = new ArrayList<>(reconnectFilters.size());
-            for (Pair<ScanFilter, String> reconnectFilter : reconnectFilters) {
+            scanFilters = new ArrayList<>(newReconnectFilters.size());
+            for (Pair<ScanFilter, String> reconnectFilter : newReconnectFilters) {
                 scanFilters.add(reconnectFilter.first);
             }
 
@@ -444,7 +503,10 @@ public class BLEScanService extends Service {
                 } else {
                     LOG.debug("restartScan: stopping BLE scan, no devices");
                 }
-                currentState = ScanningState.NOT_SCANNING;
+                pendingRestartForced = false;
+                stopScan();
+                reconnectFilters.clear();
+                reconnectFilters.addAll(newReconnectFilters);
                 updateNotification(false, 0);
                 return;
             }
@@ -459,7 +521,30 @@ public class BLEScanService extends Service {
             scanSettingsBuilder.setLegacy(false);
         }
 
+        if (!forced && applyFilters && currentState == ScanningState.SCANNING_WITH_FILTERS
+                && newReconnectFilters.equals(reconnectFilters)) {
+            // Restarting would only use up one of the few scans Android allows.
+            LOG.debug("restartScan: already scanning for {} devices with the same filters", scannedDeviceCount);
+            pendingRestartForced = false;
+            return;
+        }
+
+        final long scanStartDelay = getScanStartDelay();
+        if (scanStartDelay > 0) {
+            // Started now, the scan would silently not run until the next restart. Keep the
+            // current one meanwhile, it may still find some of the devices.
+            LOG.debug("restartScan: started too many scans recently, retrying in {} ms", scanStartDelay);
+            scanRestartHandler.removeCallbacks(pendingRestartRunnable);
+            scanRestartHandler.postDelayed(pendingRestartRunnable, scanStartDelay);
+            return;
+        }
+
+        pendingRestartForced = false;
+        stopScan();
+        reconnectFilters.clear();
+        reconnectFilters.addAll(newReconnectFilters);
         scanner.startScan(scanFilters, scanSettingsBuilder.build(), scanCallback);
+        scanStartTimes.addLast(SystemClock.elapsedRealtime());
         if (applyFilters) {
             LOG.debug("restartScan: started scan for {} devices with {} filters", scannedDeviceCount, scanFilters.size());
             updateNotification(true, scannedDeviceCount);
