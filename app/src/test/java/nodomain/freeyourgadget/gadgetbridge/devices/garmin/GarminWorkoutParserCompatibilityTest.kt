@@ -32,7 +32,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 
-/** Goldens captured from the unmodified parser at a9eeb91131, before this PR's shared changes. */
+/** Checks Garmin and iGPSport imports and details against fixed compatibility snapshots. */
 class GarminWorkoutParserCompatibilityTest : TestBase() {
     @get:Rule val temporaryFolder = TemporaryFolder()
 
