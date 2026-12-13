@@ -650,6 +650,16 @@ public class ProtocolBufferHandler implements MessageHandler {
     private boolean processProtobufSettingsService(final GdiRealtimeSettings.RealtimeSettingsService settingsService) {
         boolean processed = false;
 
+        // Answers to the Sleep as Android watch alarm are still broadcast below: the realtime
+        // settings screen ignores answers for screens it is not showing.
+        if (deviceSupport.onRealtimeSettingsResponse(settingsService)) {
+            processed = true;
+        }
+        if (settingsService.hasStartUpDataResponse()) {
+            processed = true;
+            deviceSupport.onRealtimeSettingsStarted();
+        }
+
         if (settingsService.hasCompositionResponse()) {
             processed = true;
             final Intent intent = new Intent(GarminRealtimeSettingsFragment.ACTION_SCREEN_DEFINITION);

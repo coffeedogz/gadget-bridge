@@ -5451,6 +5451,11 @@ The result is the average of all the measurements.</string>
     <string name="toggle_debug_mode">Toggle debug mode</string>
     <string name="share_debug_info">Share debug info</string>
     <string name="realtime_settings">Realtime settings</string>
+    <string name="pref_garmin_saa_alarm_title">Sleep as Android alarm</string>
+    <string name="pref_garmin_saa_alarm_find_device">Find my watch (vibration and tone)</string>
+    <string name="pref_garmin_saa_alarm_vibration">Wake-up alarm, vibration</string>
+    <string name="pref_garmin_saa_alarm_tone_and_vibration">Wake-up alarm, tone and vibration</string>
+    <string name="pref_garmin_saa_alarm_tone">Wake-up alarm, tone</string>
     <string name="unsupported">Unsupported</string>
     <string name="min_val">Minimum: %d</string>
     <string name="max_val">Maximum: %d</string>

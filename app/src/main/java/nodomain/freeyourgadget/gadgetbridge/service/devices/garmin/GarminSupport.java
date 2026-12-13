@@ -31,6 +31,8 @@ import android.graphics.BitmapFactory;
 import android.location.Location;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
@@ -56,6 +58,7 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -223,6 +226,35 @@ public class GarminSupport extends AbstractBTLESingleDeviceSupport implements IC
 
     private SleepAsAndroidSender sleepAsAndroidSender;
     private ScheduledExecutorService saaAlarmScheduler;
+    private final GarminSleepAsAndroidWatchAlarm saaWatchAlarm = new GarminSleepAsAndroidWatchAlarm(
+            new GarminSleepAsAndroidWatchAlarm.Host() {
+                @Override
+                public void sendRealtimeSettings(final String taskName, final GdiRealtimeSettings.RealtimeSettingsService request) {
+                    sendProtobufRequest(taskName, Smart.newBuilder().setRealtimeSettingsService(request).build());
+                }
+
+                @Override
+                public int getAlarmTime() {
+                    return getDevicePrefs().getInt(
+                            GarminPreferences.PREF_GARMIN_SAA_ALARM_TIME, GarminSleepAsAndroidWatchAlarm.NO_ALARM);
+                }
+
+                @Override
+                public void setAlarmTime(final int timeOfDay) {
+                    getDevicePrefs().getPreferences().edit()
+                            .putInt(GarminPreferences.PREF_GARMIN_SAA_ALARM_TIME, timeOfDay)
+                            .apply();
+                }
+
+                @Override
+                public void onStartAlarmFailed(final int delayMs) {
+                    LOG.info("Falling back to find device for the Sleep as Android alarm");
+                    scheduleSleepAsAndroidAlarmVibration(delayMs);
+                }
+            },
+            new Handler(Looper.getMainLooper()),
+            Clock.systemDefaultZone()
+    );
 
     private GBProgressNotification transferNotification;
 
@@ -294,6 +326,7 @@ public class GarminSupport extends AbstractBTLESingleDeviceSupport implements IC
                 sleepAsAndroidSender.stopTracking();
             }
             stopSleepAsAndroidSchedulers();
+            saaWatchAlarm.dispose();
             if (communicator != null) {
                 communicator.dispose();
             }
@@ -1457,16 +1490,38 @@ public class GarminSupport extends AbstractBTLESingleDeviceSupport implements IC
                 onNotification(spec);
                 break;
             }
-            case SleepAsAndroidAction.UPDATE_ALARM:
-                // Most Garmin devices do not support alarms, so we do not schedule anything on the
-                // watch - the alarm is triggered by START_ALARM, using find device to vibrate.
-                LOG.debug("Ignoring SaA alarm update for {}", new Date(extras.getLong("TIMESTAMP")));
+            case SleepAsAndroidAction.UPDATE_ALARM: {
+                final long timestamp = extras.getLong("TIMESTAMP");
+                final int sound = getSleepAsAndroidWatchAlarmSound();
+                if (sound < 0) {
+                    // Without a watch alarm, the alarm is triggered by START_ALARM, using find
+                    // device to vibrate. Remove the watch alarm in case it was used before.
+                    LOG.debug("Ignoring SaA alarm update for {}", new Date(timestamp));
+                    saaWatchAlarm.onNoAlarm();
+                    break;
+                }
+                setSleepAsAndroidWatchAlarmTarget(timestamp);
+                saaWatchAlarm.onUpdateAlarm(timestamp, sound);
                 break;
-            case SleepAsAndroidAction.START_ALARM:
-                scheduleSleepAsAndroidAlarmVibration(extras.getInt("DELAY", 60000));
+            }
+            case SleepAsAndroidAction.START_ALARM: {
+                final int delay = extras.getInt("DELAY", 60000);
+                final int sound = getSleepAsAndroidWatchAlarmSound();
+                if (sound < 0 || delay == -1) {
+                    scheduleSleepAsAndroidAlarmVibration(delay);
+                    break;
+                }
+                cancelSleepAsAndroidAlarmVibration();
+                // Remember when the watch rings now, so that a reconnect does not set it back to
+                // the time of the last UPDATE_ALARM and ring it a second time.
+                setSleepAsAndroidWatchAlarmTarget(saaWatchAlarm.onStartAlarm(delay, sound));
                 break;
+            }
             case SleepAsAndroidAction.STOP_ALARM:
                 cancelSleepAsAndroidAlarmVibration();
+                // Deleting the watch alarm also stops its vibration.
+                setSleepAsAndroidWatchAlarmTarget(0);
+                saaWatchAlarm.onStopAlarm();
                 break;
             default:
                 LOG.warn("Received unsupported SaA action: {}", action);
@@ -1522,6 +1577,64 @@ public class GarminSupport extends AbstractBTLESingleDeviceSupport implements IC
             saaAlarmScheduler.shutdownNow();
             saaAlarmScheduler = null;
         }
+    }
+
+    /**
+     * The sound of the watch alarm that rings the Sleep as Android alarm, as one of the
+     * {@code GarminSleepAsAndroidWatchAlarm.SOUND_} indexes, or -1 if Sleep as Android rings the
+     * watch with find device.
+     */
+    private int getSleepAsAndroidWatchAlarmSound() {
+        if (!getCoordinator().supports(getDevice(), GarminCapability.REALTIME_SETTINGS)) {
+            return -1;
+        }
+        final String value = getDevicePrefs().getString(
+                GarminPreferences.PREF_GARMIN_SAA_ALARM, GarminPreferences.SAA_ALARM_FIND_DEVICE);
+        switch (value) {
+            case GarminPreferences.SAA_ALARM_VIBRATION:
+                return GarminSleepAsAndroidWatchAlarm.SOUND_VIBRATION;
+            case GarminPreferences.SAA_ALARM_TONE_AND_VIBRATION:
+                return GarminSleepAsAndroidWatchAlarm.SOUND_TONE_AND_VIBRATION;
+            case GarminPreferences.SAA_ALARM_TONE:
+                return GarminSleepAsAndroidWatchAlarm.SOUND_TONE;
+            default:
+                return -1;
+        }
+    }
+
+    /**
+     * Sleep as Android sends UPDATE_ALARM only once, so the time it asked for is kept to be set
+     * again when the watch was not connected at that moment.
+     */
+    private void setSleepAsAndroidWatchAlarmTarget(final long timestamp) {
+        getDevicePrefs().getPreferences().edit()
+                .putLong(GarminPreferences.PREF_GARMIN_SAA_ALARM_TARGET, timestamp)
+                .apply();
+    }
+
+    /**
+     * The watch has answered the start of a realtime settings session, so its alarms can be
+     * edited: set the watch alarm to the time Sleep as Android asked for last if that is still
+     * ahead and this watch is still the Sleep as Android device, and otherwise delete it unless it
+     * rings, in case it was left behind while the watch was away.
+     */
+    void onRealtimeSettingsStarted() {
+        final int sound = getSleepAsAndroidWatchAlarmSound();
+        final long target = getDevicePrefs().getLong(GarminPreferences.PREF_GARMIN_SAA_ALARM_TARGET, 0L);
+        if (sound >= 0 && target > System.currentTimeMillis()
+                && sleepAsAndroidSender != null && sleepAsAndroidSender.isDeviceDefault()) {
+            LOG.debug("Setting the Sleep as Android watch alarm again for {}", new Date(target));
+            saaWatchAlarm.onUpdateAlarm(target, sound);
+        } else {
+            saaWatchAlarm.onNoAlarm();
+        }
+    }
+
+    /**
+     * @return whether the message answered a request for the Sleep as Android watch alarm
+     */
+    boolean onRealtimeSettingsResponse(final GdiRealtimeSettings.RealtimeSettingsService message) {
+        return saaWatchAlarm.onRealtimeSettings(message);
     }
 
     @Override

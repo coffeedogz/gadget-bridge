@@ -21,6 +21,16 @@ public class GarminPreferences {
     public static final String PREF_GARMIN_LEGACY_SYNC_FLUSH = "garmin_legacy_sync_flush";
     public static final String PREF_GARMIN_HYDRATION_SUPPORTED = "garmin_hydration_supported";
     public static final String PREF_GARMIN_ECG_SUPPORTED = "garmin_ecg_supported";
+    /** How Sleep as Android rings the watch: with find device, or with a wake-up alarm of the watch and its sound. */
+    public static final String PREF_GARMIN_SAA_ALARM = "garmin_sleepasandroid_alarm";
+    public static final String SAA_ALARM_FIND_DEVICE = "find_device";
+    public static final String SAA_ALARM_VIBRATION = "vibration";
+    public static final String SAA_ALARM_TONE_AND_VIBRATION = "tone_and_vibration";
+    public static final String SAA_ALARM_TONE = "tone";
+    /** The time Sleep as Android last asked the watch alarm to ring at, 0 if none. */
+    public static final String PREF_GARMIN_SAA_ALARM_TARGET = "garmin_sleepasandroid_alarm_target";
+    /** The time of day, in seconds, of the wake-up alarm Gadgetbridge set on the watch, -1 if none. */
+    public static final String PREF_GARMIN_SAA_ALARM_TIME = "garmin_sleepasandroid_alarm_time";
 
     public static String agpsStatus(final String url) {
         return String.format(GarminPreferences.PREF_GARMIN_AGPS_STATUS, CheckSums.md5(url));

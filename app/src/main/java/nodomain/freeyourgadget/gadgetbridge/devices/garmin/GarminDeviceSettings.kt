@@ -13,6 +13,7 @@ import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSett
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSpecificSettingsScreen
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.DeviceSettingsScope
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.DeviceSettingsSpec
+import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.ListEntry
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.deviceSettings
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.components.enumList
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.components.fetchUnknownFiles
@@ -141,6 +142,10 @@ fun garminDeviceSettings(
         )
     }
 
+    if (coordinator.supports(device, GarminCapability.REALTIME_SETTINGS) && coordinator.supportsSleepAsAndroid(device)) {
+        garminSleepAsAndroid()
+    }
+
     DeviceSpecificSettingsScreen.DEVELOPER.screen {
         filePicker(
             key = DeviceSettingsPreferenceConst.PREF_IMPORT_ACTIVITY_FILES,
@@ -202,6 +207,32 @@ fun garminDeviceSettings(
             summary = R.string.feature_exploresync_summary,
             icon = R.drawable.ic_bolt,
             defaultValue = false,
+            connectedOnly = false,
+        )
+    }
+}
+
+/**
+ * How Sleep as Android rings the watch: with find device, which always plays a tone too, or with a
+ * wake-up alarm Gadgetbridge creates on the watch, with the chosen sound, and deletes again.
+ */
+private fun DeviceSettingsScope.garminSleepAsAndroid() {
+    screen(
+        key = "pref_screen_garmin_sleepasandroid",
+        title = R.string.sleepasandroid_settings,
+        icon = R.drawable.ic_activity_sleep,
+    ) {
+        list(
+            key = GarminPreferences.PREF_GARMIN_SAA_ALARM,
+            title = R.string.pref_garmin_saa_alarm_title,
+            icon = R.drawable.ic_access_alarms,
+            entries = listOf(
+                ListEntry.Res(GarminPreferences.SAA_ALARM_FIND_DEVICE, R.string.pref_garmin_saa_alarm_find_device),
+                ListEntry.Res(GarminPreferences.SAA_ALARM_VIBRATION, R.string.pref_garmin_saa_alarm_vibration),
+                ListEntry.Res(GarminPreferences.SAA_ALARM_TONE_AND_VIBRATION, R.string.pref_garmin_saa_alarm_tone_and_vibration),
+                ListEntry.Res(GarminPreferences.SAA_ALARM_TONE, R.string.pref_garmin_saa_alarm_tone),
+            ),
+            defaultValue = GarminPreferences.SAA_ALARM_FIND_DEVICE,
             connectedOnly = false,
         )
     }
