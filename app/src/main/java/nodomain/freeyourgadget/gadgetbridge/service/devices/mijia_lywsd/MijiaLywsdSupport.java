@@ -90,9 +90,9 @@ public class MijiaLywsdSupport extends AbstractBTLESingleDeviceSupport {
 
     public MijiaLywsdSupport() {
         super(LOG);
-        addSupportedService(GattService.UUID_SERVICE_GENERIC_ACCESS);
-        addSupportedService(GattService.UUID_SERVICE_GENERIC_ATTRIBUTE);
-        addSupportedService(GattService.UUID_SERVICE_DEVICE_INFORMATION);
+        addSupportedService(GattService.SERVICE_GAP.uuid);
+        addSupportedService(GattService.SERVICE_GATT.uuid);
+        addSupportedService(GattService.SERVICE_DEVICE_INFORMATION.uuid);
         addSupportedService(MijiaLywsdSupport.UUID_BASE_SERVICE);
         deviceInfoProfile = new DeviceInfoProfile<>(this);
         deviceInfoProfile.addListener(mListener);
@@ -124,7 +124,7 @@ public class MijiaLywsdSupport extends AbstractBTLESingleDeviceSupport {
     }
 
     protected AbstractMijiaLywsdCoordinator getCoordinator() {
-        return (AbstractMijiaLywsdCoordinator) gbDevice.getDeviceCoordinator();
+        return (AbstractMijiaLywsdCoordinator) getDevice().getDeviceCoordinator();
     }
 
     private void setTime(TransactionBuilder builder) {
@@ -481,7 +481,7 @@ public class MijiaLywsdSupport extends AbstractBTLESingleDeviceSupport {
 
     @Override
     public void onSendConfiguration(String config) {
-        SharedPreferences prefs = GBApplication.getDeviceSpecificSharedPrefs(gbDevice.getAddress());
+        SharedPreferences prefs = GBApplication.getDeviceSpecificSharedPrefs(getDevice().getAddress());
 
         try {
             TransactionBuilder builder = performInitialized("Sending configuration for option: " + config);

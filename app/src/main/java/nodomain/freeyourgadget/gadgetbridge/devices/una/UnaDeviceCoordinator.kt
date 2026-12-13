@@ -16,9 +16,8 @@
     along with this program.  If not, see <https://www.gnu.org/licenses/>. */
 package nodomain.freeyourgadget.gadgetbridge.devices.una
 
+import android.content.Context
 import androidx.core.content.edit
-import de.greenrobot.dao.AbstractDao
-import de.greenrobot.dao.Property
 import nodomain.freeyourgadget.gadgetbridge.GBApplication
 import nodomain.freeyourgadget.gadgetbridge.R
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSettingsPreferenceConst
@@ -27,10 +26,11 @@ import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator
 import nodomain.freeyourgadget.gadgetbridge.devices.SampleProvider
 import nodomain.freeyourgadget.gadgetbridge.entities.AbstractActivitySample
 import nodomain.freeyourgadget.gadgetbridge.entities.DaoSession
-import nodomain.freeyourgadget.gadgetbridge.entities.UnaDailySampleDao
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDeviceCandidate
+import nodomain.freeyourgadget.gadgetbridge.model.ActivityTrackProvider
 import nodomain.freeyourgadget.gadgetbridge.model.DeviceType
+import nodomain.freeyourgadget.gadgetbridge.model.FitActivityTrackProvider
 import nodomain.freeyourgadget.gadgetbridge.service.DeviceSupport
 import nodomain.freeyourgadget.gadgetbridge.service.devices.una.UnaDeviceSupport
 import nodomain.freeyourgadget.gadgetbridge.util.GBPrefs
@@ -47,8 +47,8 @@ class UnaDeviceCoordinator : AbstractBLEDeviceCoordinator() {
     override fun getDeviceKind(device: GBDevice): DeviceCoordinator.DeviceKind =
         DeviceCoordinator.DeviceKind.WATCH
 
-    override fun getDeviceSupportClass(device: GBDevice): Class<out DeviceSupport> =
-        UnaDeviceSupport::class.java
+    override fun createDeviceSupport(device: GBDevice): DeviceSupport =
+        UnaDeviceSupport()
 
     override fun getDeviceNameResource(): Int = R.string.devicetype_una_watch
 
@@ -71,6 +71,9 @@ class UnaDeviceCoordinator : AbstractBLEDeviceCoordinator() {
 
     override fun supportsRecordedActivities(device: GBDevice): Boolean = true
 
+    override fun getActivityTrackProvider(device: GBDevice, context: Context): ActivityTrackProvider =
+        FitActivityTrackProvider()
+
     // One aggregate sample per day for steps and floors, which have no per-minute source on this
     // firmware, plus a real per-minute heart rate timeline.
     override fun supportsActivityTracking(device: GBDevice): Boolean = true
@@ -84,11 +87,5 @@ class UnaDeviceCoordinator : AbstractBLEDeviceCoordinator() {
     override fun getSampleProvider(device: GBDevice, session: DaoSession): SampleProvider<out AbstractActivitySample> =
         UnaDailySampleProvider(device, session)
 
-    override fun getAllDeviceDao(session: DaoSession): MutableMap<AbstractDao<*, *>, Property> {
-        return object : HashMap<AbstractDao<*, *>, Property>() {
-            init {
-                put(session.unaDailySampleDao, UnaDailySampleDao.Properties.DeviceId)
-            }
-        }
-    }
+    override fun supportsAppNotifications(device: GBDevice): Boolean = true
 }

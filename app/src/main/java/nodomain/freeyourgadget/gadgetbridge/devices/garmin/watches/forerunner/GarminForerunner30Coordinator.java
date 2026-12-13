@@ -67,7 +67,7 @@ public class GarminForerunner30Coordinator extends GarminWatchCoordinator {
     }
 
     @Override
-    public boolean supportsMusicInfo(@NonNull final GBDevice device) {
+    public boolean supportsTrainingStatus(@NonNull final GBDevice device) {
         return false;
     }
 }

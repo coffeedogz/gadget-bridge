@@ -42,14 +42,16 @@ public class HuaweiFreebuds6Coordinator extends HuaweiFreebudsCoordinator {
     public Set<HuaweiHeadphonesCapabilities> getCapabilities() {
         return new HashSet<>(Arrays.asList(
                 HuaweiHeadphonesCapabilities.InEarDetection,
+                HuaweiHeadphonesCapabilities.AudioModes,
+                HuaweiHeadphonesCapabilities.OpenFitNoiseCancellationModes,
                 HuaweiHeadphonesCapabilities.BetterAudioQuality
         ));
     }
 
     @NonNull
     @Override
-    public Class<? extends DeviceSupport> getDeviceSupportClass(final GBDevice device) {
-        return HuaweiFreebudsSupport.class;
+    public DeviceSupport createDeviceSupport(final GBDevice device) {
+        return new HuaweiFreebudsSupport();
     }
 
     @Override

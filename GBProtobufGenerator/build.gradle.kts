@@ -1,26 +1,10 @@
 plugins {
-    id("java-library")
-    id("idea")
-    id("eclipse")
+    id("gadgetbridge.jvm.common")
     alias(libs.plugins.protobuf)
-}
-
-java {
-    toolchain {
-        languageVersion = JavaLanguageVersion.of(21)
-    }
 }
 
 dependencies {
     implementation(libs.protobuf.lite)
-}
-
-sourceSets {
-    main {
-        proto {
-            srcDir("main/src/proto")
-        }
-    }
 }
 
 protobuf {
@@ -29,8 +13,10 @@ protobuf {
     }
 
     generateProtoTasks {
-        all().forEach {
-            it.builtins.findByName("java")?.option("lite")
+        all().forEach { task ->
+            task.builtins {
+                findByName("java")?.option("lite")
+            }
         }
     }
 }

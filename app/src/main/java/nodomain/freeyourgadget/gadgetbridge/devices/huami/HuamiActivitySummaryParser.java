@@ -19,6 +19,8 @@ package nodomain.freeyourgadget.gadgetbridge.devices.huami;
 
 import static nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries.*;
 
+import androidx.annotation.Nullable;
+
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -37,6 +39,7 @@ import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.GBException;
 import nodomain.freeyourgadget.gadgetbridge.activities.workouts.charts.DefaultWorkoutCharts;
 import nodomain.freeyourgadget.gadgetbridge.entities.BaseActivitySummary;
+import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.model.ActivityKind;
 import nodomain.freeyourgadget.gadgetbridge.model.ActivityPoint;
 import nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryData;
@@ -49,21 +52,30 @@ import nodomain.freeyourgadget.gadgetbridge.service.devices.huami.AbstractHuamiA
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huami.HuamiActivityDetailsParser;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huami.HuamiSportsActivityType;
 import nodomain.freeyourgadget.gadgetbridge.util.FileUtils;
+import nodomain.freeyourgadget.gadgetbridge.util.elevation.ElevationTiles;
 
 public class HuamiActivitySummaryParser implements ActivitySummaryParser {
 
     private static final Logger LOG = LoggerFactory.getLogger(HuamiActivitySummaryParser.class);
     protected ActivitySummaryData summaryData = new ActivitySummaryData();
     protected final List<WorkoutChart> charts = new ArrayList<>();
+    @Nullable
+    private final GBDevice gbDevice;
+
+    public HuamiActivitySummaryParser(@Nullable final GBDevice gbDevice) {
+        this.gbDevice = gbDevice;
+    }
 
     @Override
     public BaseActivitySummary parseBinaryData(BaseActivitySummary summary, final boolean forDetails) {
         // FIXME Do not use this
-        return parseWorkout(summary, forDetails).getSummary();
+        return parseWorkout(summary, forDetails, forDetails).getSummary();
     }
 
     @Override
-    public Workout parseWorkout(final BaseActivitySummary summary, final boolean forDetails) {
+    public Workout parseWorkout(final BaseActivitySummary summary,
+                                final boolean forDetails,
+                                final boolean includeCharts) {
         Date startTime = summary.getStartTime();
         if (startTime == null) {
             LOG.error("Due to a bug, we can only parse the summary when startTime is already set");
@@ -90,7 +102,7 @@ public class HuamiActivitySummaryParser implements ActivitySummaryParser {
                 final AbstractHuamiActivityDetailsParser detailsParser = getDetailsParser(summary);
                 final ActivityTrack activityTrack = detailsParser.parse(detailsBytes);
 
-                enrichWithDetails(summary, activityTrack);
+                enrichWithDetails(summary, activityTrack, includeCharts);
             } catch (final Exception e) {
                 LOG.error("Failed enrich workout with details", e);
             }
@@ -437,15 +449,23 @@ public class HuamiActivitySummaryParser implements ActivitySummaryParser {
         }
     }
 
-    protected void enrichWithDetails(final BaseActivitySummary summary, final ActivityTrack activityTrack) throws IOException, GBException {
+    protected void enrichWithDetails(final BaseActivitySummary summary,
+                                     final ActivityTrack activityTrack,
+                                     final boolean includeCharts) throws IOException, GBException {
         final List<ActivityPoint> allPoints = activityTrack.getAllPoints();
         if (!allPoints.isEmpty()) {
-            charts.addAll(DefaultWorkoutCharts.buildDefaultCharts(
+            // Altitude from imported elevation tiles replaces what the device recorded
+            if (ElevationTiles.correct(GBApplication.getContext(), gbDevice, ActivityKind.fromCode(summary.getActivityKind()), allPoints)) {
+                ElevationTiles.applyToSummary(summaryData, allPoints);
+            }
+            if (includeCharts) {
+                charts.addAll(DefaultWorkoutCharts.buildDefaultCharts(
                     GBApplication.getContext(),
                     allPoints,
                     ActivityKind.fromCode(summary.getActivityKind()),
                     summaryData
-            ));
+                ));
+            }
         }
     }
 }

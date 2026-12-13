@@ -22,7 +22,6 @@ import org.slf4j.LoggerFactory;
 
 import java.text.NumberFormat;
 
-import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.R;
 
 public class GaugeDrawer {
@@ -156,9 +155,14 @@ public class GaugeDrawer {
         Ring(final ImageView gaugeBar, final Shape shape) {
             this.shape = shape;
             final ViewGroup.LayoutParams params = gaugeBar.getLayoutParams();
-            final int size = params != null && params.width > 0
-                ? params.width
-                : Math.round(RING_DEFAULT_SIZE_DP * gaugeBar.getResources().getDisplayMetrics().density);
+            final int size;
+            if (params != null && params.width > 0) {
+                size = params.width;
+            } else if (gaugeBar.getWidth() > 0) {
+                size = gaugeBar.getWidth();
+            } else {
+                size = Math.round(RING_DEFAULT_SIZE_DP * gaugeBar.getResources().getDisplayMetrics().density);
+            }
             scale = size / RING_DESIGN_SIZE;
             center = size / 2f;
             radius = RING_RADIUS * scale;
@@ -263,8 +267,8 @@ public class GaugeDrawer {
                                                   String text,
                                                   String lowerText,
                                                   Context context) {
-        int TEXT_COLOR = GBApplication.getTextColor(context);
-        int SUBTEXT_COLOR = GBApplication.getSecondaryTextColor(context);
+        int TEXT_COLOR = MaterialColors.getColor(context, R.attr.textColorPrimary, Color.BLACK);
+        int SUBTEXT_COLOR = MaterialColors.getColor(context, R.attr.textColorSecondary, Color.GRAY);
         int height = width;
         int barMargin = (int) Math.ceil(barWidth / 2f);
 
@@ -352,8 +356,8 @@ public class GaugeDrawer {
                                          int value,
                                          int maxValue,
                                          Context context) {
-        int TEXT_COLOR = GBApplication.getTextColor(context);
-        int SUB_TEXT_COLOR = GBApplication.getSecondaryTextColor(context);
+        int TEXT_COLOR = MaterialColors.getColor(context, R.attr.textColorPrimary, Color.BLACK);
+        int SUB_TEXT_COLOR = MaterialColors.getColor(context, R.attr.textColorSecondary, Color.GRAY);
         int height = width;
         int barMargin = (int) Math.ceil(barWidth / 2f);
         float filledFactor = (float) value / maxValue;

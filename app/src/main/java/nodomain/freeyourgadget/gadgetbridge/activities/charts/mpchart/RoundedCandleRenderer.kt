@@ -9,6 +9,7 @@ import com.github.mikephil.charting.interfaces.dataprovider.CandleDataProvider
 import com.github.mikephil.charting.interfaces.datasets.ICandleDataSet
 import com.github.mikephil.charting.renderer.CandleStickChartRenderer
 import com.github.mikephil.charting.renderer.CombinedChartRenderer
+import com.github.mikephil.charting.renderer.LineChartRenderer
 import com.github.mikephil.charting.utils.Utils
 import com.github.mikephil.charting.utils.ViewPortHandler
 
@@ -67,6 +68,8 @@ internal class RoundedCandleRenderer(
     ) : CombinedChartRenderer(chart, animator, viewPortHandler) {
         private val clip = RectF()
 
+        var drawBehindData: ((Canvas) -> Unit)? = null
+
         /**
          * Clips the data to the content width, and to the content height plus half a line width, so that a line
          * on the axis minimum or maximum is fully drawn.
@@ -77,6 +80,7 @@ internal class RoundedCandleRenderer(
             clip.inset(0f, -margin)
             val restoreCount = c.save()
             c.clipRect(clip)
+            drawBehindData?.invoke(c)
             super.drawData(c)
             c.restoreToCount(restoreCount)
         }
@@ -87,6 +91,8 @@ internal class RoundedCandleRenderer(
             for (i in subRenderers.indices) {
                 if (subRenderers[i] is CandleStickChartRenderer) {
                     subRenderers[i] = RoundedCandleRenderer(chart, animator, viewPortHandler)
+                } else if (subRenderers[i] is LineChartRenderer) {
+                    subRenderers[i] = SpanLineRenderer(chart, animator, viewPortHandler)
                 }
             }
         }

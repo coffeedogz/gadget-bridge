@@ -102,7 +102,7 @@ public class RealmeBudsAir6ProCoordinator extends OppoHeadphonesCoordinator {
     }
 
     @Override
-    public boolean supportsLdac(@NonNull GBDevice device) {
+    public boolean supportsHiResCodec(@NonNull GBDevice device) {
         return true;
     }
 
@@ -118,6 +118,11 @@ public class RealmeBudsAir6ProCoordinator extends OppoHeadphonesCoordinator {
 
     @Override
     public boolean supportsAnc(@NonNull GBDevice device) {
+        return true;
+    }
+
+    @Override
+    public boolean supportsAncLevel(@NonNull GBDevice device) {
         return true;
     }
 

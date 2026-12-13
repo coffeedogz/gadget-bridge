@@ -1,13 +1,10 @@
+import tasks.BaseGeneratorTask
+
 plugins {
+    id("gadgetbridge.jvm.common")
+    alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.serialization)
     application
-    java
-
-}
-
-java {
-    toolchain {
-        languageVersion = JavaLanguageVersion.of(21)
-    }
 }
 
 application {
@@ -15,32 +12,53 @@ application {
 }
 
 dependencies {
-    implementation(libs.json)
-    implementation(libs.gson)
+    implementation(libs.kotlinx.serialization.json)
 }
 
-tasks.register<JavaExec>("genFit") {
-    inputs.dir("src")
-    outputs.dir(project.rootProject.file("app/build/generated/sources/fit"))
+val genFit = tasks.register<BaseGeneratorTask>("genFit") {
+    description = "Generate FitMessage source files from JSON"
+
+    val fitProfileJson = file("src/main/resources/fit_profile.json")
+
+    inputDirectory.convention(layout.projectDirectory.dir("../app/src/main/java/nodomain/freeyourgadget/gadgetbridge/service/devices/garmin/fit"))
+    generatedSourceDirectory.set(layout.buildDirectory.dir("generated/sources/fit"))
+
+    inputs.file(fitProfileJson)
 
     mainClass = application.mainClass
-    args(project.file("src/main/resources/fit_profile.json").absolutePath)
-    args(project.rootProject.file("app/build/generated/sources/fit/nodomain/freeyourgadget/gadgetbridge/service/devices/garmin/fit/").absolutePath)
-    args(project.rootProject.file("app/src/main/java/nodomain/freeyourgadget/gadgetbridge/service/devices/garmin/fit/").absolutePath)
-    classpath = sourceSets.main.get().runtimeClasspath
-    if (gradle.startParameter.logLevel <= LogLevel.INFO) {
-        jvmArgs("-Dverbose=true")
+    argumentProviders.add(CommandLineArgumentProvider {
+        listOf(
+            fitProfileJson.absolutePath,
+            generatedSourceDirectory.get().dir("nodomain/freeyourgadget/gadgetbridge/service/devices/garmin/fit").asFile.absolutePath,
+            inputDirectory.get().asFile.absolutePath
+        )
+    })
+    classpath(sourceSets.named("main").map { it.runtimeClasspath })
+}
+
+val generatedFit = configurations.create("generatedFit") {
+    isCanBeConsumed = true
+    isCanBeResolved = false
+}
+
+artifacts {
+    add("generatedFit", layout.buildDirectory.dir("generated/sources/fit")) {
+        builtBy(genFit)
     }
 }
 
 tasks.register<JavaExec>("formatFitProfileJson") {
-    inputs.dir("src")
-    outputs.dir("src/main/resources")
+    description = "Reformat the JSON specification"
+
+    val profileFile = file("src/main/resources/fit_profile.json")
+
+    inputs.file(profileFile)
+    outputs.file(profileFile)
 
     mainClass = "nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.codegen.FormatFitProfileJson"
-    args(project.file("src/main/resources/fit_profile.json").absolutePath)
-    classpath = sourceSets.main.get().runtimeClasspath
-    if (gradle.startParameter.logLevel <= LogLevel.INFO) {
-        jvmArgs("-Dverbose=true")
-    }
+    args(profileFile.absolutePath)
+    classpath(sourceSets.named("main").map { it.runtimeClasspath })
+
+    val verboseP = providers.gradleProperty("verboseLogLevel").map { it.toBoolean() }.orElse(false)
+    jvmArguments.addAll(verboseP.map { if (it) listOf("-Dverbose=true") else emptyList() })
 }

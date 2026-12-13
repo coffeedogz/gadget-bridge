@@ -16,8 +16,13 @@
     along with this program.  If not, see <https://www.gnu.org/licenses/>. */
 package nodomain.freeyourgadget.gadgetbridge.util.backup;
 
+import androidx.annotation.NonNull;
+
 import java.util.Date;
 
+import nodomain.freeyourgadget.gadgetbridge.util.gson.GsonSerialized;
+
+@GsonSerialized
 public class ZipBackupMetadata {
     private final String appId;
     private final String appVersionName;
@@ -56,5 +61,17 @@ public class ZipBackupMetadata {
 
     public Date getBackupDate() {
         return backupDate;
+    }
+
+    @NonNull
+    @Override
+    public String toString() {
+        return "ZipBackupMetadata{" +
+            "appId='" + appId + '\'' +
+            ", appVersionName='" + appVersionName + '\'' +
+            ", appVersionCode=" + appVersionCode +
+            ", backupVersion=" + backupVersion +
+            ", backupDate=" + backupDate +
+            '}';
     }
 }

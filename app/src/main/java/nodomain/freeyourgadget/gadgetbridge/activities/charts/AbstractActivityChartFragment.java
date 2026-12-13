@@ -20,10 +20,8 @@ import static nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries.
 
 import android.graphics.Color;
 import android.text.format.DateFormat;
-import android.util.TypedValue;
 
 import androidx.annotation.Nullable;
-import androidx.core.content.ContextCompat;
 
 import com.github.mikephil.charting.components.YAxis;
 import com.github.mikephil.charting.data.Entry;
@@ -37,21 +35,21 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Calendar;
 import java.util.Date;
-import java.util.GregorianCalendar;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.TimeUnit;
 
 import de.greenrobot.dao.query.QueryBuilder;
 import kotlin.jvm.functions.Function1;
 
-import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.R;
 import nodomain.freeyourgadget.gadgetbridge.activities.HeartRateUtils;
+import nodomain.freeyourgadget.gadgetbridge.activities.charts.mpchart.ChartDataBuilder;
 import nodomain.freeyourgadget.gadgetbridge.activities.charts.mpchart.ChartSelection;
-import nodomain.freeyourgadget.gadgetbridge.activities.charts.sleep.SleepDetailsView;
 import nodomain.freeyourgadget.gadgetbridge.activities.charts.sleep.SleepStagesChartData;
 import nodomain.freeyourgadget.gadgetbridge.activities.charts.spec.ChartSpec;
+import nodomain.freeyourgadget.gadgetbridge.activities.charts.spec.ChartTheme;
 import nodomain.freeyourgadget.gadgetbridge.activities.workouts.WorkoutValueFormatter;
 import nodomain.freeyourgadget.gadgetbridge.database.DBHandler;
 import nodomain.freeyourgadget.gadgetbridge.database.DBHelper;
@@ -65,7 +63,7 @@ import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.model.ActivityKind;
 import nodomain.freeyourgadget.gadgetbridge.model.ActivitySample;
 import nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryParser;
-import nodomain.freeyourgadget.gadgetbridge.util.Prefs;
+import nodomain.freeyourgadget.gadgetbridge.util.DateTimeUtils;
 
 public abstract class AbstractActivityChartFragment<D extends ChartsData> extends AbstractChartFragment<D> {
     private static final Logger LOG = LoggerFactory.getLogger(AbstractActivityChartFragment.class);
@@ -123,30 +121,18 @@ public abstract class AbstractActivityChartFragment<D extends ChartsData> extend
 
     @Override
     protected void init() {
-        Prefs prefs = GBApplication.getPrefs();
-        TypedValue runningColor = new TypedValue();
-        BACKGROUND_COLOR = GBApplication.getBackgroundColor(getContext());
-        DESCRIPTION_COLOR = GBApplication.getTextColor(getContext());
-        CHART_TEXT_COLOR = GBApplication.getSecondaryTextColor(getContext());
-        if (prefs.getBoolean("chart_heartrate_color", false)) {
-            HEARTRATE_COLOR = ContextCompat.getColor(getContext(), R.color.chart_heartrate_alternative);
-        } else {
-            HEARTRATE_COLOR = ContextCompat.getColor(getContext(), R.color.chart_heartrate);
-        }
-        HEARTRATE_FILL_COLOR = ContextCompat.getColor(getContext(), R.color.chart_heartrate_fill);
-
-        getContext().getTheme().resolveAttribute(R.attr.chart_activity, runningColor, true);
-        AK_ACTIVITY_COLOR = runningColor.data;
-        getContext().getTheme().resolveAttribute(R.attr.chart_deep_sleep, runningColor, true);
-        AK_DEEP_SLEEP_COLOR = runningColor.data;
-        getContext().getTheme().resolveAttribute(R.attr.chart_light_sleep, runningColor, true);
-        AK_LIGHT_SLEEP_COLOR = runningColor.data;
-        getContext().getTheme().resolveAttribute(R.attr.chart_rem_sleep, runningColor, true);
-        AK_REM_SLEEP_COLOR = runningColor.data;
-        getContext().getTheme().resolveAttribute(R.attr.chart_awake_sleep, runningColor, true);
-        AK_AWAKE_SLEEP_COLOR = runningColor.data;
-        getContext().getTheme().resolveAttribute(R.attr.chart_not_worn, runningColor, true);
-        AK_NOT_WORN_COLOR = runningColor.data;
+        final ChartTheme chartTheme = ChartTheme.from(requireContext());
+        BACKGROUND_COLOR = chartTheme.getBackgroundColor();
+        DESCRIPTION_COLOR = chartTheme.getTextColor();
+        CHART_TEXT_COLOR = chartTheme.getSecondaryTextColor();
+        HEARTRATE_COLOR = chartTheme.getHeartRateColor();
+        HEARTRATE_FILL_COLOR = chartTheme.getHeartRateFillColor();
+        AK_ACTIVITY_COLOR = chartTheme.getActivityColor();
+        AK_DEEP_SLEEP_COLOR = chartTheme.getDeepSleepColor();
+        AK_LIGHT_SLEEP_COLOR = chartTheme.getLightSleepColor();
+        AK_REM_SLEEP_COLOR = chartTheme.getRemSleepColor();
+        AK_AWAKE_SLEEP_COLOR = chartTheme.getAwakeSleepColor();
+        AK_NOT_WORN_COLOR = chartTheme.getNotWornColor();
 
         HEARTRATE_LABEL = getContext().getString(R.string.charts_legend_heartrate);
         HEARTRATE_AVERAGE_LABEL = getContext().getString(R.string.charts_legend_heartrate_average);
@@ -339,30 +325,39 @@ public abstract class AbstractActivityChartFragment<D extends ChartsData> extend
         };
     }
 
-    public List<SleepDetailsView.SleepDetail> prepareStages(List<? extends ActivitySample> samples) {
-        List<SleepDetailsView.SleepDetail> result = new ArrayList<>();
-        if (samples.isEmpty()) {
-            return result;
+    /**
+     * Deep, light, REM and awake sleep as rows of a hypnogram.
+     */
+    protected ChartSpec hypnogramSpec(final StageSamples samples) {
+        final ActivityConfig[] configs = stageConfigs();
+        final int[] colors = new int[getIndexOfActivity(ActivityKind.AWAKE_SLEEP) + 1];
+        for (int i = 0; i < colors.length; i++) {
+            colors[i] = configs[i].color;
         }
-        int currentType = getIndexOfActivity(samples.get(0).getKind());
-        long timestamp = samples.get(0).getTimestamp() * 1000L;
-        int duration = 0;
-        int color = getColorFor(samples.get(0).getKind());
+        return SleepStagesChartData.hypnogramSpec(samples.seconds, samples.stages, colors);
+    }
 
-        for (ActivitySample sample : samples) {
-            int value = getIndexOfActivity(sample.getKind());
-            if (value != currentType) {
-                result.add(new SleepDetailsView.SleepDetail(currentType, duration, timestamp, color));
-                currentType = value;
-                timestamp = sample.getTimestamp() * 1000L;
-                duration = 0;
-                color = getColorFor(sample.getKind());
-            }
-            duration++;
+    /**
+     * Tooltip for a time on a sleep chart: the stage then, with its stretch for {@code showStretch}, and the overlay value.
+     */
+    protected Function1<Double, ChartSelection> sleepSelection(final StageSamples samples, final boolean showStretch,
+                                                               final SleepStagesChartData.Overlay overlay) {
+        final ActivityConfig[] configs = stageConfigs();
+        final String[] labels = new String[configs.length];
+        final int[] colors = new int[configs.length];
+        for (int i = 0; i < configs.length; i++) {
+            labels[i] = configs[i].label;
+            colors[i] = configs[i].color;
         }
-
-        result.add(new SleepDetailsView.SleepDetail(currentType, duration, timestamp, color));
-        return result;
+        labels[getIndexOfActivity(ActivityKind.DEEP_SLEEP)] = getString(R.string.sleep_colored_stats_deep);
+        labels[getIndexOfActivity(ActivityKind.LIGHT_SLEEP)] = getString(R.string.sleep_colored_stats_light);
+        labels[getIndexOfActivity(ActivityKind.REM_SLEEP)] = getString(R.string.sleep_colored_stats_rem);
+        final java.text.DateFormat timeFormat = DateFormat.getTimeFormat(requireContext());
+        return SleepStagesChartData.selection(
+                samples.seconds, samples.stages, labels, colors, showStretch, overlay,
+                time -> timeFormat.format(new Date(time * 1000L)),
+                duration -> DateTimeUtils.formatDurationHoursMinutes(duration, TimeUnit.SECONDS)
+        );
     }
 
     protected int getIndexOfActivity(ActivityKind kind) {
@@ -378,7 +373,7 @@ public abstract class AbstractActivityChartFragment<D extends ChartsData> extend
 
     protected LineDataSet createHeartrateSet(List<Entry> values, String label) {
         LineDataSet set1 = new LineDataSet(values, label);
-        set1.setLineWidth(2.2f);
+        set1.setLineWidth(ChartDataBuilder.LINE_WIDTH_DP);
         set1.setColor(HEARTRATE_COLOR);
         set1.setMode(LineDataSet.Mode.HORIZONTAL_BEZIER);
         set1.setCubicIntensity(0.1f);
@@ -443,30 +438,6 @@ public abstract class AbstractActivityChartFragment<D extends ChartsData> extend
         int tsStart = getTSStart();
         int tsEnd = getTSEnd();
         return getSamplesHighRes(db, device, tsStart, tsEnd);
-    }
-
-    protected List<? extends ActivitySample> getSamplesofSleep(DBHandler db, GBDevice device) {
-        final String chartSleepRangeMode = GBApplication.getPrefs().getString("chart_sleep_range_mode", "18:00");
-        final int SLEEP_HOUR_LIMIT = "18:00".equals(chartSleepRangeMode) ? 18 : 12;
-
-        int tsStart = getTSStart();
-        Calendar day = GregorianCalendar.getInstance();
-        day.setTimeInMillis(tsStart * 1000L);
-        day.set(Calendar.HOUR_OF_DAY, SLEEP_HOUR_LIMIT);
-        day.set(Calendar.MINUTE, 0);
-        day.set(Calendar.SECOND, 0);
-        tsStart = toTimestamp(day.getTime());
-
-        int tsEnd = getTSEnd();
-        day.setTimeInMillis(tsEnd * 1000L);
-        day.set(Calendar.HOUR_OF_DAY, SLEEP_HOUR_LIMIT);
-        day.set(Calendar.MINUTE, 0);
-        day.set(Calendar.SECOND, 0);
-        tsEnd = toTimestamp(day.getTime());
-
-        List<ActivitySample> samples = (List<ActivitySample>) getSamples(db, device, tsStart, tsEnd);
-        ensureStartAndEndSamples(samples, tsStart, tsEnd);
-        return samples;
     }
 
     protected void ensureStartAndEndSamples(List<ActivitySample> samples, int tsStart, int tsEnd) {

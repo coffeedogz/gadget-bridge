@@ -85,12 +85,12 @@ public class GarminForerunner220Coordinator extends GarminWatchCoordinator {
     }
 
     @Override
-    public boolean supportsMusicInfo(@NonNull final GBDevice device) {
+    public boolean supportsCalendarEvents(@NonNull final GBDevice device) {
         return false;
     }
 
     @Override
-    public boolean supportsCalendarEvents(@NonNull final GBDevice device) {
+    public boolean supportsTrainingStatus(@NonNull final GBDevice device) {
         return false;
     }
 }

@@ -164,24 +164,17 @@ object WorkoutTemplateRepository {
         try {
             GBApplication.acquireDB().use { db ->
                 val session = db.daoSession
-                deleteSteps(session, id)
-                session.workoutTemplateDao.deleteByKey(id)
+                db.database.beginTransaction()
+                try {
+                    deleteSteps(session, id)
+                    session.workoutTemplateDao.deleteByKey(id)
+                    db.database.setTransactionSuccessful()
+                } finally {
+                    db.database.endTransaction()
+                }
             }
         } catch (e: Exception) {
             LOG.error("Failed to delete workout template {}", id, e)
-        }
-    }
-
-    /**
-     * Deletes every template of the device with [deviceId], with their steps.
-     */
-    fun deleteByDevice(session: DaoSession, deviceId: Long) {
-        val rows = session.workoutTemplateDao.queryBuilder()
-            .where(WorkoutTemplateDao.Properties.DeviceId.eq(deviceId))
-            .list()
-        for (row in rows) {
-            deleteSteps(session, row.id!!)
-            session.workoutTemplateDao.delete(row)
         }
     }
 

@@ -15,11 +15,14 @@ import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.entities.BaseActivitySummary;
 import nodomain.freeyourgadget.gadgetbridge.export.ActivityTrackExporter;
 import nodomain.freeyourgadget.gadgetbridge.export.GPXExporter;
+import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.model.ActivityKind;
 import nodomain.freeyourgadget.gadgetbridge.model.ActivityPoint;
+import nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryData;
 import nodomain.freeyourgadget.gadgetbridge.model.ActivityTrack;
 import nodomain.freeyourgadget.gadgetbridge.model.ActivityTrackProvider;
 import nodomain.freeyourgadget.gadgetbridge.model.GpxActivityTrackProvider;
+import nodomain.freeyourgadget.gadgetbridge.util.elevation.ElevationTiles;
 
 public final class ActivitySummaryUtils {
     private static final Logger LOG = LoggerFactory.getLogger(ActivitySummaryUtils.class);
@@ -39,21 +42,46 @@ public final class ActivitySummaryUtils {
         return FileUtils.makeValidFileName(isoDate + "-" + kindLabel);
     }
 
+    /**
+     * Gets the {@link ActivitySummaryData} of a workout. Uses the stored JSON if present, else re-processes the raw
+     * binary data using the summary parser for the device.
+     */
     @Nullable
-    public static File getShareableGpxFile(final ActivityTrackProvider activityTrackProvider, final BaseActivitySummary summary) {
+    public static ActivitySummaryData getSummaryData(final Context context,
+                                                     final GBDevice gbDevice,
+                                                     final BaseActivitySummary summary) {
+        try {
+            final String summaryJson = summary.getSummaryData();
+            if (summaryJson != null) {
+                return ActivitySummaryData.fromJson(summaryJson);
+            }
+            return gbDevice.getDeviceCoordinator()
+                .getActivitySummaryParser(gbDevice, context)
+                .parseWorkout(summary, true, false)
+                .getData();
+        } catch (final Exception e) {
+            LOG.warn("Failed to get summary data for summary {}", summary.getId(), e);
+            return null;
+        }
+    }
+
+    @Nullable
+    public static File getShareableGpxFile(final ActivityTrackProvider activityTrackProvider,
+                                           @Nullable final GBDevice device,
+                                           final BaseActivitySummary summary) {
         if (activityTrackProvider == null) {
             return null;
         }
 
-        if (activityTrackProvider instanceof GpxActivityTrackProvider) {
-            // Avoid re-processing what already is a gpx file
+        if (activityTrackProvider instanceof GpxActivityTrackProvider && !ElevationTiles.isActive(GBApplication.getContext(), device)) {
+            // Avoid re-processing what already is a gpx file, unless elevation tiles may correct it
             final String gpxTrack = summary.getGpxTrack();
             if (gpxTrack != null) {
                 return FileUtils.tryFixPath(new File(gpxTrack));
             }
         }
 
-        final ActivityTrack activityTrack = resolveExportableTrack(activityTrackProvider, summary);
+        final ActivityTrack activityTrack = resolveExportableTrack(activityTrackProvider, device, summary);
         if (activityTrack == null) {
             return null;
         }
@@ -81,16 +109,24 @@ public final class ActivitySummaryUtils {
      */
     @Nullable
     public static ActivityTrack resolveExportableTrack(@Nullable final ActivityTrackProvider activityTrackProvider,
+                                                       @Nullable final GBDevice device,
                                                        final BaseActivitySummary summary) {
         final ActivityTrack deviceTrack = activityTrackProvider != null
                 ? activityTrackProvider.getActivityTrack(summary)
                 : null;
+        final ActivityTrack track;
         if (hasLocation(deviceTrack) || activityTrackProvider instanceof GpxActivityTrackProvider) {
-            return deviceTrack;
+            track = deviceTrack;
+        } else {
+            final ActivityTrack attachedTrack = new GpxActivityTrackProvider().getActivityTrack(summary);
+            track = hasLocation(attachedTrack) ? attachedTrack : deviceTrack;
         }
 
-        final ActivityTrack attachedTrack = new GpxActivityTrackProvider().getActivityTrack(summary);
-        return hasLocation(attachedTrack) ? attachedTrack : deviceTrack;
+        if (track != null) {
+            // Altitude from imported elevation tiles replaces what the device recorded
+            ElevationTiles.correct(GBApplication.getContext(), device, ActivityKind.fromCode(summary.getActivityKind()), track);
+        }
+        return track;
     }
 
     /** Whether {@code track} holds at least one point with a position. */

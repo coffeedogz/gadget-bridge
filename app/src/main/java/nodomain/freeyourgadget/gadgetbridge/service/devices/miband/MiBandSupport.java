@@ -85,7 +85,6 @@ import nodomain.freeyourgadget.gadgetbridge.service.btle.profiles.alertnotificat
 import nodomain.freeyourgadget.gadgetbridge.service.devices.common.SimpleNotification;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.miband.operations.FetchActivityOperation;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.miband.operations.UpdateFirmwareOperation;
-import nodomain.freeyourgadget.gadgetbridge.service.serial.GBDeviceProtocol;
 import nodomain.freeyourgadget.gadgetbridge.util.AlarmUtils;
 import nodomain.freeyourgadget.gadgetbridge.util.DateTimeUtils;
 import nodomain.freeyourgadget.gadgetbridge.util.GB;
@@ -132,11 +131,11 @@ public class MiBandSupport extends AbstractBTLESingleDeviceSupport {
 
     public MiBandSupport() {
         super(LOG);
-        addSupportedService(GattService.UUID_SERVICE_GENERIC_ACCESS);
-        addSupportedService(GattService.UUID_SERVICE_GENERIC_ATTRIBUTE);
+        addSupportedService(GattService.SERVICE_GAP.uuid);
+        addSupportedService(GattService.SERVICE_GATT.uuid);
         addSupportedService(MiBandService.UUID_SERVICE_MIBAND_SERVICE);
         addSupportedService(MiBandService.UUID_SERVICE_HEART_RATE);
-        addSupportedService(GattService.UUID_SERVICE_IMMEDIATE_ALERT);
+        addSupportedService(GattService.SERVICE_IMMEDIATE_ALERT.uuid);
     }
 
     @Override
@@ -321,7 +320,7 @@ public class MiBandSupport extends AbstractBTLESingleDeviceSupport {
     private MiBandSupport requestDeviceInfo(TransactionBuilder builder) {
         LOG.debug("Requesting Device Info!");
         builder.read(MiBandService.UUID_CHARACTERISTIC_DEVICE_INFO);
-        builder.read(GattCharacteristic.UUID_CHARACTERISTIC_DEVICE_NAME);
+        builder.read(GattCharacteristic.CHARACTERISTIC_DEVICE_NAME.uuid);
         return this;
     }
 
@@ -329,7 +328,7 @@ public class MiBandSupport extends AbstractBTLESingleDeviceSupport {
         LOG.debug("Requesting HR Info!");
         BluetoothGattCharacteristic HRInfo = getCharacteristic(MiBandService.UUID_CHAR_HEART_RATE_MEASUREMENT);
         builder.read(HRInfo);
-        BluetoothGattCharacteristic HR_Point = getCharacteristic(GattCharacteristic.UUID_CHARACTERISTIC_HEART_RATE_CONTROL_POINT);
+        BluetoothGattCharacteristic HR_Point = getCharacteristic(GattCharacteristic.CHARACTERISTIC_HEART_RATE_CONTROL_POINT);
         builder.read(HR_Point);
         return this;
     }
@@ -363,7 +362,7 @@ public class MiBandSupport extends AbstractBTLESingleDeviceSupport {
 // Unfortunately this extra pairing causes problems when bonding is not used/does not work
 // so we only do this when configured to keep data on the device
 
-        Prefs prefs = GBApplication.getDevicePrefs(gbDevice);
+        Prefs prefs = GBApplication.getDevicePrefs(getDevice());
         if (prefs.getBoolean("keep_activity_data_on_device", false)) {
             LOG.info("Attempting to pair MI device...");
             BluetoothGattCharacteristic characteristic = getCharacteristic(MiBandService.UUID_CHARACTERISTIC_PAIR);
@@ -601,7 +600,7 @@ public class MiBandSupport extends AbstractBTLESingleDeviceSupport {
         Calendar now = GregorianCalendar.getInstance();
         Date date = now.getTime();
         LOG.info("Sending current time to Mi Band: " + DateTimeUtils.formatDate(date) + " (" + date.toGMTString() + ")");
-        byte[] nowBytes = MiBandDateConverter.calendarToRawBytes(now, gbDevice.getAddress());
+        byte[] nowBytes = MiBandDateConverter.calendarToRawBytes(now, getDevice().getAddress());
         byte[] time = new byte[]{
                 nowBytes[0],
                 nowBytes[1],
@@ -831,7 +830,7 @@ public class MiBandSupport extends AbstractBTLESingleDeviceSupport {
         if (MiBandService.UUID_CHARACTERISTIC_DEVICE_INFO.equals(characteristicUUID)) {
             handleDeviceInfo(value, status);
             return true;
-        } else if (GattCharacteristic.UUID_CHARACTERISTIC_DEVICE_NAME.equals(characteristicUUID)) {
+        } else if (GattCharacteristic.CHARACTERISTIC_DEVICE_NAME.uuid.equals(characteristicUUID)) {
             handleDeviceName(value, status);
             return true;
         } else if (MiBandService.UUID_CHARACTERISTIC_BATTERY.equals(characteristicUUID)) {
@@ -869,7 +868,7 @@ public class MiBandSupport extends AbstractBTLESingleDeviceSupport {
 
     public void logDate(byte[] value, int status) {
         if (status == BluetoothGatt.GATT_SUCCESS) {
-            GregorianCalendar calendar = MiBandDateConverter.rawBytesToCalendar(value, gbDevice.getAddress());
+            GregorianCalendar calendar = MiBandDateConverter.rawBytesToCalendar(value, getDevice().getAddress());
             LOG.info("Got Mi Band Date: " + DateTimeUtils.formatDateTime(calendar.getTime()));
         } else {
             logMessageContent(value);
@@ -943,7 +942,7 @@ public class MiBandSupport extends AbstractBTLESingleDeviceSupport {
                         Device device = DBHelper.getDevice(getDevice(), session);
                         User user = DBHelper.getUser(session);
                         int ts = (int) (System.currentTimeMillis() / 1000);
-                        MiBandSampleProvider provider = new MiBandSampleProvider(gbDevice, session);
+                        MiBandSampleProvider provider = new MiBandSampleProvider(getDevice(), session);
                         MiBandActivitySample sample = createActivitySample(device, user, ts, provider);
                         sample.setHeartRate(getHeartrateBpm());
                         sample.setRawIntensity(ActivitySample.NOT_MEASURED);
@@ -1059,7 +1058,7 @@ public class MiBandSupport extends AbstractBTLESingleDeviceSupport {
      * @param characteristic
      */
     private void queueAlarm(Alarm alarm, TransactionBuilder builder, BluetoothGattCharacteristic characteristic) {
-        byte[] alarmCalBytes = MiBandDateConverter.calendarToRawBytes(AlarmUtils.toCalendar(alarm), gbDevice.getAddress());
+        byte[] alarmCalBytes = MiBandDateConverter.calendarToRawBytes(AlarmUtils.toCalendar(alarm), getDevice().getAddress());
 
         byte[] alarmMessage = new byte[]{
                 MiBandService.COMMAND_SET_TIMER,
@@ -1097,7 +1096,7 @@ public class MiBandSupport extends AbstractBTLESingleDeviceSupport {
             BatteryInfo info = new BatteryInfo(value);
             batteryCmd.level = ((short) info.getLevelInPercent());
             batteryCmd.state = info.getState();
-            batteryCmd.lastChargeTime = info.getLastChargeTime(gbDevice.getAddress());
+            batteryCmd.lastChargeTime = info.getLastChargeTime(getDevice().getAddress());
             batteryCmd.numCharges = info.getNumCharges();
             handleGBDeviceEvent(batteryCmd);
         }
@@ -1148,7 +1147,7 @@ public class MiBandSupport extends AbstractBTLESingleDeviceSupport {
             TransactionBuilder builder = performInitialized("Send upcoming events");
             BluetoothGattCharacteristic characteristic = getCharacteristic(MiBandService.UUID_CHARACTERISTIC_CONTROL_POINT);
 
-            Prefs prefs = new Prefs(GBApplication.getDeviceSpecificSharedPrefs(gbDevice.getAddress()));
+            Prefs prefs = new Prefs(GBApplication.getDeviceSpecificSharedPrefs(getDevice().getAddress()));
             int availableSlots = prefs.getInt(DeviceSettingsPreferenceConst.PREF_RESERVER_ALARMS_CALENDAR, 0);
             if (availableSlots >3) {
                 availableSlots = 3;

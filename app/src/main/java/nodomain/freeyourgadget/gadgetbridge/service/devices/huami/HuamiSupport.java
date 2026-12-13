@@ -38,7 +38,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.localbroadcastmanager.content.LocalBroadcastManager;
 
-import net.e175.klaus.solarpositioning.DeltaT;
 import net.e175.klaus.solarpositioning.SolarEvents;
 
 import org.apache.commons.lang3.ArrayUtils;
@@ -69,8 +68,6 @@ import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
-import java.nio.ByteOrder;
-import java.nio.ByteBuffer;
 
 import lineageos.weather.util.TemperatureUtils;
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
@@ -171,7 +168,6 @@ import nodomain.freeyourgadget.gadgetbridge.service.devices.huami.operations.ini
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huami.operations.update.UpdateFirmwareOperation;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.miband.NotificationStrategy;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.miband.RealtimeSamplesSupport;
-import nodomain.freeyourgadget.gadgetbridge.service.serial.GBDeviceProtocol;
 import nodomain.freeyourgadget.gadgetbridge.util.AlarmUtils;
 import nodomain.freeyourgadget.gadgetbridge.util.GB;
 import nodomain.freeyourgadget.gadgetbridge.util.NotificationUtils;
@@ -276,7 +272,7 @@ import static nodomain.freeyourgadget.gadgetbridge.model.ActivityUser.PREF_USER_
 import static nodomain.freeyourgadget.gadgetbridge.model.ActivityUser.PREF_USER_HEIGHT_CM;
 import static nodomain.freeyourgadget.gadgetbridge.model.ActivityUser.PREF_USER_NAME;
 import static nodomain.freeyourgadget.gadgetbridge.model.ActivityUser.PREF_USER_WEIGHT_KG;
-import static nodomain.freeyourgadget.gadgetbridge.service.btle.GattCharacteristic.UUID_CHARACTERISTIC_ALERT_LEVEL;
+import static nodomain.freeyourgadget.gadgetbridge.service.btle.GattCharacteristic.CHARACTERISTIC_ALERT_LEVEL;
 
 public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
         implements Huami2021Handler, HuamiFetcher.HuamiFetchSupport {
@@ -345,12 +341,12 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
 
     public HuamiSupport(Logger logger) {
         super(logger);
-        addSupportedService(GattService.UUID_SERVICE_GENERIC_ACCESS);
-        addSupportedService(GattService.UUID_SERVICE_GENERIC_ATTRIBUTE);
-        addSupportedService(GattService.UUID_SERVICE_HEART_RATE);
-        addSupportedService(GattService.UUID_SERVICE_IMMEDIATE_ALERT);
-        addSupportedService(GattService.UUID_SERVICE_DEVICE_INFORMATION);
-        addSupportedService(GattService.UUID_SERVICE_ALERT_NOTIFICATION);
+        addSupportedService(GattService.SERVICE_GAP.uuid);
+        addSupportedService(GattService.SERVICE_GATT.uuid);
+        addSupportedService(GattService.SERVICE_HEART_RATE.uuid);
+        addSupportedService(GattService.SERVICE_IMMEDIATE_ALERT.uuid);
+        addSupportedService(GattService.SERVICE_DEVICE_INFORMATION.uuid);
+        addSupportedService(GattService.SERVICE_ALERT_NOTIFICATION.uuid);
 
         addSupportedService(MiBandService.UUID_SERVICE_MIBAND_SERVICE);
         addSupportedService(MiBandService.UUID_SERVICE_MIBAND2_SERVICE);
@@ -438,7 +434,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
             } else {
                 new InitOperation(authenticate, authFlags, cryptFlags, this, builder).perform();
             }
-            characteristicHRControlPoint = getCharacteristic(GattCharacteristic.UUID_CHARACTERISTIC_HEART_RATE_CONTROL_POINT);
+            characteristicHRControlPoint = getCharacteristic(GattCharacteristic.CHARACTERISTIC_HEART_RATE_CONTROL_POINT.uuid);
             characteristicChunked = getCharacteristic(HuamiService.UUID_CHARACTERISTIC_CHUNKEDTRANSFER);
         } catch (IOException e) {
             GB.toast(getContext(), "Initializing Huami device failed", Toast.LENGTH_SHORT, GB.ERROR, e);
@@ -527,7 +523,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
     public void setCurrentTime(TransactionBuilder builder) {
         final Calendar now = createCalendar();
         byte[] bytes = getTimeBytes(now, TimeUnit.SECONDS);
-        builder.write(GattCharacteristic.UUID_CHARACTERISTIC_CURRENT_TIME, bytes);
+        builder.write(GattCharacteristic.CHARACTERISTIC_CURRENT_TIME.uuid, bytes);
     }
 
     /**
@@ -580,7 +576,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
 
     @Override
     public HuamiDevicePrefs getDevicePrefs() {
-        return new HuamiDevicePrefs(GBApplication.getDeviceSpecificSharedPrefs(gbDevice.getAddress()), gbDevice);
+        return new HuamiDevicePrefs(GBApplication.getDeviceSpecificSharedPrefs(getDevice().getAddress()), getDevice());
     }
 
     @Override
@@ -598,14 +594,14 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
     }
 
     public NotificationStrategy getNotificationStrategy() {
-        String firmwareVersion = gbDevice.getFirmwareVersion();
+        String firmwareVersion = getDevice().getFirmwareVersion();
         if (firmwareVersion != null) {
             Version ver = new Version(firmwareVersion);
             if (MiBandConst.MI2_FW_VERSION_MIN_TEXT_NOTIFICATIONS.compareTo(ver) > 0) {
                 return new Mi2NotificationStrategy(this);
             }
         }
-        if (GBApplication.getDeviceSpecificSharedPrefs(gbDevice.getAddress()).getBoolean(MiBandConst.PREF_MI2_ENABLE_TEXT_NOTIFICATIONS, true)) {
+        if (GBApplication.getDeviceSpecificSharedPrefs(getDevice().getAddress()).getBoolean(MiBandConst.PREF_MI2_ENABLE_TEXT_NOTIFICATIONS, true)) {
             return new Mi2TextNotificationStrategy(this);
         }
         return new Mi2NotificationStrategy(this);
@@ -718,7 +714,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
         BluetoothGattCharacteristic characteristic = getCharacteristic(HuamiService.UUID_CHARACTERISTIC_8_USER_SETTINGS);
         if (characteristic != null) {
             builder.notify(characteristic, true);
-            int location = MiBandCoordinator.getWearLocation(gbDevice.getAddress());
+            int location = MiBandCoordinator.getWearLocation(getDevice().getAddress());
             switch (location) {
                 case 0: // left hand
                     builder.write(characteristic, HuamiService.WEAR_LOCATION_LEFT_WRIST);
@@ -757,8 +753,8 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
     }
 
     private void setPassword(final TransactionBuilder builder) {
-        final boolean passwordEnabled = HuamiCoordinator.getPasswordEnabled(gbDevice.getAddress());
-        final String password = HuamiCoordinator.getPassword(gbDevice.getAddress());
+        final boolean passwordEnabled = HuamiCoordinator.getPasswordEnabled(getDevice().getAddress());
+        final String password = HuamiCoordinator.getPassword(getDevice().getAddress());
 
         LOG.info("Setting password: {}, {}", passwordEnabled, password);
 
@@ -790,7 +786,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
      * @param builder
      */
     protected void setHeartrateSleepSupport(TransactionBuilder builder) {
-        final boolean enableHrSleepSupport = MiBandCoordinator.getHeartrateSleepSupport(gbDevice.getAddress());
+        final boolean enableHrSleepSupport = MiBandCoordinator.getHeartrateSleepSupport(getDevice().getAddress());
         if (characteristicHRControlPoint != null) {
             builder.notify(characteristicHRControlPoint, true);
             if (enableHrSleepSupport) {
@@ -805,14 +801,14 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
     }
 
     protected void setHeartrateActivityMonitoring(TransactionBuilder builder) {
-        final boolean enableHrActivityMonitoring = HuamiCoordinator.getHeartrateActivityMonitoring(gbDevice.getAddress());
+        final boolean enableHrActivityMonitoring = HuamiCoordinator.getHeartrateActivityMonitoring(getDevice().getAddress());
         final byte[] cmd = {ENDPOINT_DISPLAY, 0x22, 0x00, (byte) (enableHrActivityMonitoring ? 0x01 : 0x00)};
         writeToConfiguration(builder, cmd);
     }
 
     protected void setHeartrateAlert(TransactionBuilder builder) {
-        final boolean enableHrAlert = HuamiCoordinator.getHeartrateAlert(gbDevice.getAddress());
-        final int hrAlertThreshold = HuamiCoordinator.getHeartrateAlertHighThreshold(gbDevice.getAddress());
+        final boolean enableHrAlert = HuamiCoordinator.getHeartrateAlert(getDevice().getAddress());
+        final int hrAlertThreshold = HuamiCoordinator.getHeartrateAlertHighThreshold(getDevice().getAddress());
 
         final byte[] cmd = {
                 ENDPOINT_DISPLAY,
@@ -827,7 +823,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
     }
 
     protected void setHeartrateStressMonitoring(TransactionBuilder builder) {
-        final boolean enableHrStressMonitoring = HuamiCoordinator.getHeartrateStressMonitoring(gbDevice.getAddress());
+        final boolean enableHrStressMonitoring = HuamiCoordinator.getHeartrateStressMonitoring(getDevice().getAddress());
         LOG.info("Setting heart rate stress monitoring to {}", enableHrStressMonitoring);
         final byte[] cmd = new byte[] {(byte) 0xfe, 0x06, 0x00, (byte) (enableHrStressMonitoring ? 0x01 : 0x00)};
         writeToConfiguration(builder, cmd);
@@ -879,8 +875,8 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
 
     @Override
     public void onSetAlarms(ArrayList<? extends Alarm> alarms) {
-        final DeviceCoordinator coordinator = gbDevice.getDeviceCoordinator();
-        int maxAlarms = coordinator.getAlarmSlotCount(gbDevice);
+        final DeviceCoordinator coordinator = getDevice().getDeviceCoordinator();
+        int maxAlarms = coordinator.getAlarmSlotCount(getDevice());
 
         try {
             TransactionBuilder builder = performInitialized("Set alarm");
@@ -1074,14 +1070,14 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
     }
 
     private void sendReminders(final TransactionBuilder builder) {
-        final List<? extends Reminder> reminders = DBHelper.getReminders(gbDevice);
+        final List<? extends Reminder> reminders = DBHelper.getReminders(getDevice());
         sendReminders(builder, reminders);
     }
 
     private void sendReminders(final TransactionBuilder builder, final List<? extends Reminder> reminders) {
-        final DeviceCoordinator coordinator = gbDevice.getDeviceCoordinator();
+        final DeviceCoordinator coordinator = getDevice().getDeviceCoordinator();
 
-        int reservedSlots = GBApplication.getDevicePrefs(gbDevice).getReservedReminderCalendarSlots();
+        int reservedSlots = GBApplication.getDevicePrefs(getDevice()).getReservedReminderCalendarSlots();
         LOG.info("On Set Reminders. Reminders: {}, Reserved slots: {}", reminders.size(), reservedSlots);
 
         // Send the reminders, skipping the reserved slots for calendar events
@@ -1106,7 +1102,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
             return;
         }
 
-        final DeviceCoordinator coordinator = gbDevice.getDeviceCoordinator();
+        final DeviceCoordinator coordinator = getDevice().getDeviceCoordinator();
         final int reminderSlotCount = coordinator.getReminderSlotCount(getDevice());
 
         if (position + 1 > reminderSlotCount) {
@@ -1180,12 +1176,12 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
     }
 
     private void setWorldClocks(final TransactionBuilder builder) {
-        final List<? extends WorldClock> clocks = DBHelper.getWorldClocks(gbDevice);
+        final List<? extends WorldClock> clocks = DBHelper.getWorldClocks(getDevice());
         sendWorldClocks(builder, clocks);
     }
 
     private void sendWorldClocks(final TransactionBuilder builder, final List<? extends WorldClock> clocks) {
-        final DeviceCoordinator coordinator = gbDevice.getDeviceCoordinator();
+        final DeviceCoordinator coordinator = getDevice().getDeviceCoordinator();
         if (coordinator.getWorldClocksSlotCount() == 0) {
             return;
         }
@@ -1193,7 +1189,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
         writeToChunked2021(
                 builder,
                 ZeppOsWorldClocksService.ENDPOINT,
-                ZeppOsWorldClocksService.encodeWorldClocks(clocks, coordinator, gbDevice),
+                ZeppOsWorldClocksService.encodeWorldClocks(clocks, coordinator, getDevice()),
                 false
         );
     }
@@ -1242,7 +1238,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
     public void onSetCallState(CallSpec callSpec) {
         if (callSpec.getCommand() == CallSpec.CALL_INCOMING) {
             telephoneRinging = true;
-            StopNotificationAction abortAction = new StopNotificationAction(getCharacteristic(UUID_CHARACTERISTIC_ALERT_LEVEL)) {
+            StopNotificationAction abortAction = new StopNotificationAction(getCharacteristic(CHARACTERISTIC_ALERT_LEVEL.uuid)) {
                 @Override
                 protected boolean shouldAbort() {
                     return !isTelephoneRinging();
@@ -1572,7 +1568,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
 
     protected void enableNotifyHeartRateMeasurements(boolean enable, TransactionBuilder builder) {
         if (heartRateNotifyEnabled != enable) {
-            BluetoothGattCharacteristic heartrateCharacteristic = getCharacteristic(GattCharacteristic.UUID_CHARACTERISTIC_HEART_RATE_MEASUREMENT);
+            BluetoothGattCharacteristic heartrateCharacteristic = getCharacteristic(GattCharacteristic.CHARACTERISTIC_HEART_RATE_MEASUREMENT.uuid);
             if (heartrateCharacteristic != null) {
                 builder.notify(heartrateCharacteristic, enable);
                 heartRateNotifyEnabled = enable;
@@ -1604,7 +1600,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
     }
 
     protected void sendFindDeviceCommand(boolean start) {
-        BluetoothGattCharacteristic characteristic = getCharacteristic(UUID_CHARACTERISTIC_ALERT_LEVEL);
+        BluetoothGattCharacteristic characteristic = getCharacteristic(CHARACTERISTIC_ALERT_LEVEL.uuid);
         try {
             TransactionBuilder builder = performInitialized("find huami");
             builder.write(characteristic, start ? new byte[] {3} : new byte[] {0});
@@ -1645,7 +1641,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
 
     // this could go though onion code with preferred notification, but I this should work on all huami devices
     private void vibrateOnce() {
-        BluetoothGattCharacteristic characteristic = getCharacteristic(UUID_CHARACTERISTIC_ALERT_LEVEL);
+        BluetoothGattCharacteristic characteristic = getCharacteristic(CHARACTERISTIC_ALERT_LEVEL.uuid);
         try {
             TransactionBuilder builder = performInitialized("Vibrate once");
             builder.write(characteristic,new byte[] {3});
@@ -1710,7 +1706,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
     }
 
     private void sendSystemBroadcastWithButtonId() {
-        Prefs prefs = new Prefs(GBApplication.getDeviceSpecificSharedPrefs(gbDevice.getAddress()));
+        Prefs prefs = new Prefs(GBApplication.getDeviceSpecificSharedPrefs(getDevice().getAddress()));
         String requiredButtonPressMessage = prefs.getString(HuamiConst.PREF_BUTTON_ACTION_BROADCAST,
                 this.getContext().getString(R.string.mi2_prefs_button_press_broadcast_default_value));
         Intent in = new Intent();
@@ -2033,7 +2029,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
     }
 
     private void handleLongButtonEvent(){
-        Prefs prefs = new Prefs(GBApplication.getDeviceSpecificSharedPrefs(gbDevice.getAddress()));
+        Prefs prefs = new Prefs(GBApplication.getDeviceSpecificSharedPrefs(getDevice().getAddress()));
 
         if (!prefs.getBoolean(HuamiConst.PREF_BUTTON_ACTION_ENABLE, false)) {
             return;
@@ -2049,7 +2045,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
     private void handleButtonEvent() {
 
         // If disabled we return from function immediately
-        Prefs prefs = new Prefs(GBApplication.getDeviceSpecificSharedPrefs(gbDevice.getAddress()));
+        Prefs prefs = new Prefs(GBApplication.getDeviceSpecificSharedPrefs(getDevice().getAddress()));
         if (!prefs.getBoolean(HuamiConst.PREF_BUTTON_ACTION_ENABLE, false)) {
             return;
         }
@@ -2106,7 +2102,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
         } else if (MiBandService.UUID_CHARACTERISTIC_REALTIME_STEPS.equals(characteristicUUID)) {
             handleRealtimeSteps(value);
             return true;
-        } else if (GattCharacteristic.UUID_CHARACTERISTIC_HEART_RATE_MEASUREMENT.equals(characteristicUUID)) {
+        } else if (GattCharacteristic.CHARACTERISTIC_HEART_RATE_MEASUREMENT.uuid.equals(characteristicUUID)) {
             handleHeartrate(value);
             return true;
         } else if (HuamiService.UUID_CHARACTERISTIC_AUTH.equals(characteristicUUID)) {
@@ -2155,13 +2151,13 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
         }
 
         UUID characteristicUUID = characteristic.getUuid();
-        if (GattCharacteristic.UUID_CHARACTERISTIC_DEVICE_NAME.equals(characteristicUUID)) {
+        if (GattCharacteristic.CHARACTERISTIC_DEVICE_NAME.uuid.equals(characteristicUUID)) {
             handleDeviceName(value, status);
             return true;
         } else if (HuamiService.UUID_CHARACTERISTIC_6_BATTERY_INFO.equals(characteristicUUID)) {
             handleBatteryInfo(value, status);
             return true;
-        } else if (GattCharacteristic.UUID_CHARACTERISTIC_HEART_RATE_MEASUREMENT.equals(characteristicUUID)) {
+        } else if (GattCharacteristic.CHARACTERISTIC_HEART_RATE_MEASUREMENT.uuid.equals(characteristicUUID)) {
             logHeartrate(value, status);
             return true;
         } else if (HuamiService.UUID_CHARACTERISTIC_7_REALTIME_STEPS.equals(characteristicUUID)) {
@@ -2252,7 +2248,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
             if (value[1] == COMMAND_GPS_VERSION) {
                 String gpsVersion = new String(value, 3, value.length - 3);
                 LOG.info("got gps version = " + gpsVersion);
-                gbDevice.setFirmwareVersion2(gpsVersion);
+                getDevice().setFirmwareVersion2(gpsVersion);
             } else if (value[1] == COMMAND_ALARMS) {
                 LOG.info("got alarms from watch");
                 decodeAndUpdateAlarmStatus(value, false);
@@ -2342,7 +2338,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
     }
 
     private void decodeAndUpdateAlarmStatus(byte[] response, boolean withTimes) {
-        List<nodomain.freeyourgadget.gadgetbridge.entities.Alarm> alarms = DBHelper.getAlarms(gbDevice);
+        List<nodomain.freeyourgadget.gadgetbridge.entities.Alarm> alarms = DBHelper.getAlarms(getDevice());
         int maxAlarms = 10;
 
         //FIXME: we can rather have a full struct here probably
@@ -2434,10 +2430,10 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
                     try (DBHandler handler = GBApplication.acquireDB()) {
                         DaoSession session = handler.getDaoSession();
 
-                        Device device = DBHelper.getDevice(gbDevice, session);
+                        Device device = DBHelper.getDevice(getDevice(), session);
                         User user = DBHelper.getUser(session);
                         int ts = (int) (System.currentTimeMillis() / 1000);
-                        MiBand2SampleProvider provider = new MiBand2SampleProvider(gbDevice, session);
+                        MiBand2SampleProvider provider = new MiBand2SampleProvider(getDevice(), session);
                         MiBandActivitySample sample = createActivitySample(device, user, ts, provider);
                         sample.setHeartRate(getHeartrateBpm());
 
@@ -2486,7 +2482,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
      * @param builder
      */
     protected void queueAlarm(Alarm alarm, TransactionBuilder builder) {
-        DeviceCoordinator coordinator = gbDevice.getDeviceCoordinator();
+        DeviceCoordinator coordinator = getDevice().getDeviceCoordinator();
 
         Calendar calendar = AlarmUtils.toCalendar(alarm);
 
@@ -2559,9 +2555,9 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
      * @param builder
      */
     private void sendCalendarEventsAsAlarms(TransactionBuilder builder) {
-        DeviceCoordinator coordinator = gbDevice.getDeviceCoordinator();
-        Prefs prefs = new Prefs(GBApplication.getDeviceSpecificSharedPrefs(gbDevice.getAddress()));
-        int maxAlarms = coordinator.getAlarmSlotCount(gbDevice);
+        DeviceCoordinator coordinator = getDevice().getDeviceCoordinator();
+        Prefs prefs = new Prefs(GBApplication.getDeviceSpecificSharedPrefs(getDevice().getAddress()));
+        int maxAlarms = coordinator.getAlarmSlotCount(getDevice());
         int availableSlots = Math.min(prefs.getInt(PREF_RESERVER_ALARMS_CALENDAR, 0), maxAlarms);
 
         if (availableSlots <= 0) {
@@ -2591,13 +2587,13 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
     }
 
     private void sendCalendarEventsAsReminders(TransactionBuilder builder) {
-        boolean syncCalendar = GBApplication.getDeviceSpecificSharedPrefs(gbDevice.getAddress()).getBoolean(PREF_SYNC_CALENDAR, false);
+        boolean syncCalendar = GBApplication.getDeviceSpecificSharedPrefs(getDevice().getAddress()).getBoolean(PREF_SYNC_CALENDAR, false);
         if (!syncCalendar) {
             return;
         }
-        final DeviceCoordinator coordinator = gbDevice.getDeviceCoordinator();
+        final DeviceCoordinator coordinator = getDevice().getDeviceCoordinator();
 
-        int availableSlots = GBApplication.getDevicePrefs(gbDevice).getReservedReminderCalendarSlots();
+        int availableSlots = GBApplication.getDevicePrefs(getDevice()).getReservedReminderCalendarSlots();
 
         CalendarManager upcomingEvents = new CalendarManager(getContext(), getDevice().getAddress());
         List<CalendarEvent> calendarEvents = upcomingEvents.getCalendarEventList();
@@ -2890,19 +2886,19 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
 
     @Override
     public void onSendWeather() {
-        final DeviceCoordinator coordinator = gbDevice.getDeviceCoordinator();
+        final DeviceCoordinator coordinator = getDevice().getDeviceCoordinator();
         if (!coordinator.supportsWeather(getDevice())) {
             return;
         }
 
-        if (gbDevice.getFirmwareVersion() == null) {
+        if (getDevice().getFirmwareVersion() == null) {
             LOG.warn("Device not initialized yet, so not sending weather info");
             return;
         }
         boolean supportsConditionString = true;
 
-        Version version = new Version(gbDevice.getFirmwareVersion());
-        if (gbDevice.getType() == DeviceType.AMAZFITBIP && version.compareTo(new Version("0.0.8.74")) < 0) {
+        Version version = new Version(getDevice().getFirmwareVersion());
+        if (getDevice().getType() == DeviceType.AMAZFITBIP && version.compareTo(new Version("0.0.8.74")) < 0) {
             supportsConditionString = false;
         }
 
@@ -3113,15 +3109,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
             float longitude = longlat[0];
             float latitude = longlat[1];
             if (longitude != 0 && latitude != 0) {
-                final ZonedDateTime dateTimeToday = ZonedDateTime.now();
-
-                final SolarEvents.Day solarDay = SolarEvents.spa().forDate(
-                        dateTimeToday.toLocalDate(),
-                        dateTimeToday.getZone(),
-                        latitude,
-                        longitude,
-                        DeltaT.estimate(dateTimeToday.toLocalDate())
-                );
+                final SolarEvents.Day solarDay = WeatherSpec.solarDay(ZonedDateTime.now(), latitude, longitude);
 
                 if (!solarDay.rises().isEmpty() && !solarDay.sets().isEmpty()) {
                     final ZonedDateTime sunrise = solarDay.rises().get(0);
@@ -3151,7 +3139,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
     }
 
     protected void setDateDisplay(TransactionBuilder builder) {
-        DateTimeDisplay dateTimeDisplay = HuamiCoordinator.getDateDisplay(getContext(), gbDevice.getAddress());
+        DateTimeDisplay dateTimeDisplay = HuamiCoordinator.getDateDisplay(getContext(), getDevice().getAddress());
         LOG.info("Setting date display to " + dateTimeDisplay);
         switch (dateTimeDisplay) {
             case TIME:
@@ -3164,7 +3152,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
     }
 
     protected void setDateFormat(TransactionBuilder builder) {
-        String dateFormat = GBApplication.getDeviceSpecificSharedPrefs(gbDevice.getAddress()).getString("dateformat", "MM/dd/yyyy");
+        String dateFormat = GBApplication.getDeviceSpecificSharedPrefs(getDevice().getAddress()).getString("dateformat", "MM/dd/yyyy");
         if (dateFormat == null) {
             return;
         }
@@ -3183,7 +3171,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
     }
 
     private void setTimeFormat(TransactionBuilder builder) {
-        String timeFormat = GBApplication.getDevicePrefs(gbDevice).getTimeFormat();
+        String timeFormat = GBApplication.getDevicePrefs(getDevice()).getTimeFormat();
 
         LOG.info("Setting time format to " + timeFormat);
         if (timeFormat.equals(DeviceSettingsPreferenceConst.PREF_TIMEFORMAT_24H)) {
@@ -3194,7 +3182,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
     }
 
     protected HuamiSupport setGoalNotification(TransactionBuilder builder) {
-        boolean enable = HuamiCoordinator.getGoalNotification(gbDevice.getAddress());
+        boolean enable = HuamiCoordinator.getGoalNotification(getDevice().getAddress());
         LOG.info("Setting goal notification to " + enable);
         if (enable) {
             writeToConfiguration(builder,HuamiService.COMMAND_ENABLE_GOAL_NOTIFICATION);
@@ -3205,7 +3193,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
     }
 
     protected void setActivateDisplayOnLiftWrist(TransactionBuilder builder) {
-        ActivateDisplayOnLift displayOnLift = HuamiCoordinator.getActivateDisplayOnLiftWrist(getContext(), gbDevice.getAddress());
+        ActivateDisplayOnLift displayOnLift = HuamiCoordinator.getActivateDisplayOnLiftWrist(getContext(), getDevice().getAddress());
         LOG.info("Setting activate display on lift wrist to " + displayOnLift);
 
         switch (displayOnLift) {
@@ -3220,12 +3208,12 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
 
                 Calendar calendar = GregorianCalendar.getInstance();
 
-                Date start = HuamiCoordinator.getDisplayOnLiftStart(gbDevice.getAddress());
+                Date start = HuamiCoordinator.getDisplayOnLiftStart(getDevice().getAddress());
                 calendar.setTime(start);
                 cmd[4] = (byte) calendar.get(Calendar.HOUR_OF_DAY);
                 cmd[5] = (byte) calendar.get(Calendar.MINUTE);
 
-                Date end = HuamiCoordinator.getDisplayOnLiftEnd(gbDevice.getAddress());
+                Date end = HuamiCoordinator.getDisplayOnLiftEnd(getDevice().getAddress());
                 calendar.setTime(end);
                 cmd[6] = (byte) calendar.get(Calendar.HOUR_OF_DAY);
                 cmd[7] = (byte) calendar.get(Calendar.MINUTE);
@@ -3238,7 +3226,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
     }
 
     protected void setActivateDisplayOnLiftWristSensitivity(TransactionBuilder builder) {
-        final ActivateDisplayOnLiftSensitivity sensitivity = HuamiCoordinator.getDisplayOnLiftSensitivity(gbDevice.getAddress());
+        final ActivateDisplayOnLiftSensitivity sensitivity = HuamiCoordinator.getDisplayOnLiftSensitivity(getDevice().getAddress());
         LOG.info("Setting activate display on lift wrist sensitivity to " + sensitivity);
 
         switch (sensitivity) {
@@ -3253,7 +3241,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
     }
 
     protected HuamiSupport setDisplayItems(TransactionBuilder builder) {
-        SharedPreferences prefs = GBApplication.getDeviceSpecificSharedPrefs(gbDevice.getAddress());
+        SharedPreferences prefs = GBApplication.getDeviceSpecificSharedPrefs(getDevice().getAddress());
         Set<String> pages = prefs.getStringSet(HuamiConst.PREF_DISPLAY_ITEMS, new HashSet<>(Arrays.asList(getContext().getResources().getStringArray(R.array.pref_mi2_display_items_default))));
 
         LOG.info("Setting display items to " + (pages == null ? "none" : pages));
@@ -3283,7 +3271,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
     }
 
     protected void setDisplayItemsOld(TransactionBuilder builder, boolean isShortcuts, int defaultSettings, Map<String, Integer> keyPosMap) {
-        SharedPreferences prefs = GBApplication.getDeviceSpecificSharedPrefs(gbDevice.getAddress());
+        SharedPreferences prefs = GBApplication.getDeviceSpecificSharedPrefs(getDevice().getAddress());
         String pages;
         List<String> enabledList;
         if (isShortcuts) {
@@ -3353,7 +3341,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
     }
 
     protected HuamiSupport setDisplayItemsNew(TransactionBuilder builder, boolean isShortcuts, boolean forceWatchface, int defaultSettings) {
-        SharedPreferences prefs = GBApplication.getDeviceSpecificSharedPrefs(gbDevice.getAddress());
+        SharedPreferences prefs = GBApplication.getDeviceSpecificSharedPrefs(getDevice().getAddress());
         String pages;
         ArrayList<String> enabledList;
         byte menuType;
@@ -3414,7 +3402,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
     }
 
     protected void setWorkoutActivityTypes(final TransactionBuilder builder) {
-        final SharedPreferences prefs = GBApplication.getDeviceSpecificSharedPrefs(gbDevice.getAddress());
+        final SharedPreferences prefs = GBApplication.getDeviceSpecificSharedPrefs(getDevice().getAddress());
 
         final List<String> defaultActivityTypes = Arrays.asList(HuamiWorkoutScreenActivityType.Freestyle.name().toLowerCase(Locale.ROOT));
         final String activityTypesPref = prefs.getString(HuamiConst.PREF_WORKOUT_ACTIVITY_TYPES_SORTABLE, null);
@@ -3458,7 +3446,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
     }
 
     protected void setBeepSounds(TransactionBuilder builder) {
-        SharedPreferences prefs = GBApplication.getDeviceSpecificSharedPrefs(gbDevice.getAddress());
+        SharedPreferences prefs = GBApplication.getDeviceSpecificSharedPrefs(getDevice().getAddress());
         Set<String> sounds = prefs.getStringSet(PREF_SOUNDS, new HashSet<>(Arrays.asList(getContext().getResources().getStringArray(R.array.pref_amazfitneo_sounds_default))));
 
         LOG.info("Setting sounds to " + (sounds == null ? "none" : sounds));
@@ -3478,7 +3466,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
     }
 
     protected void setRotateWristToSwitchInfo(TransactionBuilder builder) {
-        boolean enable = HuamiCoordinator.getRotateWristToSwitchInfo(gbDevice.getAddress());
+        boolean enable = HuamiCoordinator.getRotateWristToSwitchInfo(getDevice().getAddress());
         LOG.info("Setting rotate wrist to cycle info to " + enable);
         if (enable) {
             writeToConfiguration(builder,  HuamiService.COMMAND_ENABLE_ROTATE_WRIST_TO_SWITCH_INFO);
@@ -3492,8 +3480,8 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
     }
 
     protected void setDoNotDisturb(TransactionBuilder builder) {
-        DoNotDisturb doNotDisturb = HuamiCoordinator.getDoNotDisturb(gbDevice.getAddress());
-        boolean doNotDisturbLiftWrist = HuamiCoordinator.getDoNotDisturbLiftWrist(gbDevice.getAddress());
+        DoNotDisturb doNotDisturb = HuamiCoordinator.getDoNotDisturb(getDevice().getAddress());
+        boolean doNotDisturbLiftWrist = HuamiCoordinator.getDoNotDisturbLiftWrist(getDevice().getAddress());
         LOG.info("Setting do not disturb to {}, wake on lift wrist {}", doNotDisturb, doNotDisturbLiftWrist);
         byte[] data = null;
 
@@ -3509,12 +3497,12 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
 
                 Calendar calendar = GregorianCalendar.getInstance();
 
-                Date start = HuamiCoordinator.getDoNotDisturbStart(gbDevice.getAddress());
+                Date start = HuamiCoordinator.getDoNotDisturbStart(getDevice().getAddress());
                 calendar.setTime(start);
                 data[HuamiService.DND_BYTE_START_HOURS] = (byte) calendar.get(Calendar.HOUR_OF_DAY);
                 data[HuamiService.DND_BYTE_START_MINUTES] = (byte) calendar.get(Calendar.MINUTE);
 
-                Date end = HuamiCoordinator.getDoNotDisturbEnd(gbDevice.getAddress());
+                Date end = HuamiCoordinator.getDoNotDisturbEnd(getDevice().getAddress());
                 calendar.setTime(end);
                 data[HuamiService.DND_BYTE_END_HOURS] = (byte) calendar.get(Calendar.HOUR_OF_DAY);
                 data[HuamiService.DND_BYTE_END_MINUTES] = (byte) calendar.get(Calendar.MINUTE);
@@ -3532,7 +3520,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
     }
 
     protected void setNightMode(TransactionBuilder builder) {
-        String nightMode = MiBand3Coordinator.getNightMode(gbDevice.getAddress());
+        String nightMode = MiBand3Coordinator.getNightMode(getDevice().getAddress());
         LOG.info("Setting night mode to " + nightMode);
 
         switch (nightMode) {
@@ -3547,12 +3535,12 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
 
                 Calendar calendar = GregorianCalendar.getInstance();
 
-                Date start = MiBand3Coordinator.getNightModeStart(gbDevice.getAddress());
+                Date start = MiBand3Coordinator.getNightModeStart(getDevice().getAddress());
                 calendar.setTime(start);
                 cmd[2] = (byte) calendar.get(Calendar.HOUR_OF_DAY);
                 cmd[3] = (byte) calendar.get(Calendar.MINUTE);
 
-                Date end = MiBand3Coordinator.getNightModeEnd(gbDevice.getAddress());
+                Date end = MiBand3Coordinator.getNightModeEnd(getDevice().getAddress());
                 calendar.setTime(end);
                 cmd[4] = (byte) calendar.get(Calendar.HOUR_OF_DAY);
                 cmd[5] = (byte) calendar.get(Calendar.MINUTE);
@@ -3566,23 +3554,23 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
     }
 
     protected void setInactivityWarnings(TransactionBuilder builder) {
-        boolean enable = HuamiCoordinator.getInactivityWarnings(gbDevice.getAddress());
+        boolean enable = HuamiCoordinator.getInactivityWarnings(getDevice().getAddress());
         LOG.info("Setting inactivity warnings to " + enable);
 
         if (enable) {
             byte[] data = HuamiService.COMMAND_ENABLE_INACTIVITY_WARNINGS.clone();
 
-            int threshold = HuamiCoordinator.getInactivityWarningsThreshold(gbDevice.getAddress());
+            int threshold = HuamiCoordinator.getInactivityWarningsThreshold(getDevice().getAddress());
             data[HuamiService.INACTIVITY_WARNINGS_THRESHOLD] = (byte) threshold;
 
             Calendar calendar = GregorianCalendar.getInstance();
 
-            boolean enableDnd = HuamiCoordinator.getInactivityWarningsDnd(gbDevice.getAddress());
+            boolean enableDnd = HuamiCoordinator.getInactivityWarningsDnd(getDevice().getAddress());
 
-            Date intervalStart = HuamiCoordinator.getInactivityWarningsStart(gbDevice.getAddress());
-            Date intervalEnd = HuamiCoordinator.getInactivityWarningsEnd(gbDevice.getAddress());
-            Date dndStart = HuamiCoordinator.getInactivityWarningsDndStart(gbDevice.getAddress());
-            Date dndEnd = HuamiCoordinator.getInactivityWarningsDndEnd(gbDevice.getAddress());
+            Date intervalStart = HuamiCoordinator.getInactivityWarningsStart(getDevice().getAddress());
+            Date intervalEnd = HuamiCoordinator.getInactivityWarningsEnd(getDevice().getAddress());
+            Date dndStart = HuamiCoordinator.getInactivityWarningsDndStart(getDevice().getAddress());
+            Date dndEnd = HuamiCoordinator.getInactivityWarningsDndEnd(getDevice().getAddress());
 
             // The first interval always starts when the warnings interval starts
             calendar.setTime(intervalStart);
@@ -3621,7 +3609,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
         if (!supportsHourlyChime())
             return;
 
-        boolean enable = HuamiCoordinator.getHourlyChime(gbDevice.getAddress());
+        boolean enable = HuamiCoordinator.getHourlyChime(getDevice().getAddress());
         LOG.info("Setting hourly chime to " + enable);
 
         if (enable) {
@@ -3629,8 +3617,8 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
 
             Calendar calendar = GregorianCalendar.getInstance();
 
-            Date intervalStart = HuamiCoordinator.getHourlyChimeStart(gbDevice.getAddress());
-            Date intervalEnd = HuamiCoordinator.getHourlyChimeEnd(gbDevice.getAddress());
+            Date intervalStart = HuamiCoordinator.getHourlyChimeStart(getDevice().getAddress());
+            Date intervalEnd = HuamiCoordinator.getHourlyChimeEnd(getDevice().getAddress());
 
             calendar.setTime(intervalStart);
             data[HuamiService.INACTIVITY_WARNINGS_INTERVAL_1_START_HOURS] = (byte) calendar.get(Calendar.HOUR_OF_DAY);
@@ -3651,7 +3639,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
     }
 
     private void setDisconnectNotification(TransactionBuilder builder) {
-        DisconnectNotificationSetting disconnectNotificationSetting = HuamiCoordinator.getDisconnectNotificationSetting(getContext(), gbDevice.getAddress());
+        DisconnectNotificationSetting disconnectNotificationSetting = HuamiCoordinator.getDisconnectNotificationSetting(getContext(), getDevice().getAddress());
         LOG.info("Setting disconnect notification to " + disconnectNotificationSetting);
 
         switch (disconnectNotificationSetting) {
@@ -3666,12 +3654,12 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
 
                 Calendar calendar = GregorianCalendar.getInstance();
 
-                Date start = HuamiCoordinator.getDisconnectNotificationStart(gbDevice.getAddress());
+                Date start = HuamiCoordinator.getDisconnectNotificationStart(getDevice().getAddress());
                 calendar.setTime(start);
                 cmd[4] = (byte) calendar.get(Calendar.HOUR_OF_DAY);
                 cmd[5] = (byte) calendar.get(Calendar.MINUTE);
 
-                Date end = HuamiCoordinator.getDisconnectNotificationEnd(gbDevice.getAddress());
+                Date end = HuamiCoordinator.getDisconnectNotificationEnd(getDevice().getAddress());
                 calendar.setTime(end);
                 cmd[6] = (byte) calendar.get(Calendar.HOUR_OF_DAY);
                 cmd[7] = (byte) calendar.get(Calendar.MINUTE);
@@ -3691,7 +3679,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
     }
 
     protected void setBandScreenUnlock(TransactionBuilder builder) {
-        boolean enable = MiBand3Coordinator.getBandScreenUnlock(gbDevice.getAddress());
+        boolean enable = MiBand3Coordinator.getBandScreenUnlock(getDevice().getAddress());
         LOG.info("Setting band screen unlock to " + enable);
 
         if (enable) {
@@ -3702,7 +3690,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
     }
 
     protected void setLanguage(TransactionBuilder builder) {
-        String localeString = GBApplication.getDeviceSpecificSharedPrefs(gbDevice.getAddress()).getString("language", "auto");
+        String localeString = GBApplication.getDeviceSpecificSharedPrefs(getDevice().getAddress()).getString("language", "auto");
         if (localeString == null || localeString.equals("auto")) {
             String language = Locale.getDefault().getLanguage();
             String country = Locale.getDefault().getCountry();
@@ -3711,7 +3699,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
                 // sometimes country is null, no idea why, guess it.
                 country = language;
             }
-            localeString = language + "_" + country.toUpperCase();
+            localeString = language + "_" + country.toUpperCase(Locale.ROOT);
         }
         LOG.info("Setting device to locale: " + localeString);
         final byte[] command_new = HuamiService.COMMAND_SET_LANGUAGE_NEW_TEMPLATE.clone();
@@ -3740,8 +3728,8 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
             builder.add(new ConditionalWriteAction(getCharacteristic(HuamiService.UUID_CHARACTERISTIC_3_CONFIGURATION)) {
                 @Override
                 protected byte[] checkCondition() {
-                    if ((gbDevice.getType() == DeviceType.AMAZFITBIP && new Version(gbDevice.getFirmwareVersion()).compareTo(new Version("0.1.0.77")) < 0) ||
-                            (gbDevice.getType() == DeviceType.AMAZFITCOR && new Version(gbDevice.getFirmwareVersion()).compareTo(new Version("1.0.7.23")) < 0)) {
+                    if ((getDevice().getType() == DeviceType.AMAZFITBIP && new Version(getDevice().getFirmwareVersion()).compareTo(new Version("0.1.0.77")) < 0) ||
+                            (getDevice().getType() == DeviceType.AMAZFITCOR && new Version(getDevice().getFirmwareVersion()).compareTo(new Version("1.0.7.23")) < 0)) {
                         return finalCommand_old;
                     } else {
                         return command_new;
@@ -3761,7 +3749,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
     }
 
     protected void setExposeHRThirdParty(TransactionBuilder builder) {
-        boolean enable = HuamiCoordinator.getExposeHRThirdParty(gbDevice.getAddress());
+        boolean enable = HuamiCoordinator.getExposeHRThirdParty(getDevice().getAddress());
         LOG.info("Setting exposure of HR to third party apps to: " + enable);
 
         if (enable) {
@@ -3772,7 +3760,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
     }
 
     protected void setBtConnectedAdvertising(TransactionBuilder builder) {
-        boolean enable = HuamiCoordinator.getBtConnectedAdvertising(gbDevice.getAddress());
+        boolean enable = HuamiCoordinator.getBtConnectedAdvertising(getDevice().getAddress());
         LOG.info("Setting connected advertisement to: " + enable);
 
         if (enable) {
@@ -3869,7 +3857,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
 
     @Override
     public String customStringFilter(String inputString) {
-        if (HuamiCoordinator.getUseCustomFont(gbDevice.getAddress())) {
+        if (HuamiCoordinator.getUseCustomFont(getDevice().getAddress())) {
             return convertEmojiToCustomFont(inputString);
         }
         return inputString;
@@ -3992,12 +3980,12 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
     }
 
     public boolean force2021Protocol() {
-        return GBApplication.getDeviceSpecificSharedPrefs(gbDevice.getAddress()).getBoolean("force_new_protocol", false);
+        return GBApplication.getDeviceSpecificSharedPrefs(getDevice().getAddress()).getBoolean("force_new_protocol", false);
     }
 
     @Override
     public HuamiCoordinator getCoordinator() {
-        return (HuamiCoordinator) gbDevice.getDeviceCoordinator();
+        return (HuamiCoordinator) getDevice().getDeviceCoordinator();
     }
 
     @Override
@@ -4074,20 +4062,23 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
             LOG.warn("Raw sensor value too short: {}", value == null ? -1 : value.length);
             return;
         }
-        // The g values seem to vary between -4100 and 4100, so we scale them
-        final float scaleFactor = 4100f;
         final float gravity = -9.81f;
 
         final ByteBuffer buf = ByteBuffer.wrap(value).order(ByteOrder.LITTLE_ENDIAN);
         final byte type = buf.get();
         final int index = buf.get() & 0xff; // always incrementing, for each type
 
-        if (type == 0x00) {
-            // g-sensor x y z values, per second
+        if (type == 0x00 || type == 0x01) {
+            // g-sensor x y z values. Type 0 is sent once per second.
+            // Type 1 is what the Mi Band 4 (fw V1.0.9.70) sends: 10 or 11 samples per packet at ~25 Hz.
             if ((value.length - 2) % 6 != 0) {
-                LOG.warn("Raw sensor value for type 0 not divisible by 6");
+                LOG.warn("Raw sensor value for type {} not divisible by 6", type);
                 return;
             }
+
+            // Type 0 g values seem to vary between -4100 and 4100, so we scale them.
+            // Type 1 is ~256 per g, measured on a Mi Band 4 at rest; other bands may need their own value.
+            final float scaleFactor = type == 0x00 ? 4100f : 256f;
 
             for (int i = 2; i < value.length; i += 6) {
                 final int x = (BLETypeConversions.toUint16(value, i) << 16) >> 16;
@@ -4104,18 +4095,9 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
                     LOG.debug("Raw sensor g: x={} y={} z={}", gx, gy, gz);
                 }
             }
-        } else if (type == 0x01) {
-            // TODO not sure what this is?
-            if ((value.length - 2) % 4 != 0) {
-                LOG.warn("Raw sensor value for type 1 not divisible by 4");
-                return;
-            }
-            for (int i = 2; i < value.length; i += 4) {
-                int val = BLETypeConversions.toUint32(value, i);
-                if (LOG.isDebugEnabled()) {
-                    LOG.debug("Raw sensor type 1: {}", val);
-                }
-            }
+        } else if (type == 0x02 || type == (byte) 0x80) {
+            // 0x02 looks like raw PPG, 0x80 like a timestamp; not used
+            LOG.debug("Ignoring raw sensor type {}", type & 0xff);
         } else if (type == 0x07) {
             // Timestamp for the targetType, sent in intervals of ~10 seconds
             final int targetType = buf.get() & 0xff;
@@ -4198,7 +4180,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
         Alarm alarm = SleepAsAndroidSender.createAlarm(SleepAsAndroidSender.getAlarmSlot(), alarmTimestamp, Calendar.getInstance());
         ArrayList<Alarm> alarms = new ArrayList<>(1);
         alarms.add(alarm);
-        GBApplication.deviceService(gbDevice).onSetAlarms(alarms);
+        GBApplication.deviceService(getDevice()).onSetAlarms(alarms);
     }
 
     private void triggerSleepAsAndroidHint(int repeat) {

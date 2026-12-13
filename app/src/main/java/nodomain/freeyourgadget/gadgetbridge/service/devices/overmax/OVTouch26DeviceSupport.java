@@ -65,6 +65,7 @@ import nodomain.freeyourgadget.gadgetbridge.service.btle.profiles.deviceinfo.Dev
 import nodomain.freeyourgadget.gadgetbridge.service.btle.profiles.deviceinfo.DeviceInfoProfile;
 import nodomain.freeyourgadget.gadgetbridge.util.CheckSums;
 import nodomain.freeyourgadget.gadgetbridge.util.GB;
+import nodomain.freeyourgadget.gadgetbridge.util.StringUtils;
 
 public class OVTouch26DeviceSupport extends AbstractBTLESingleDeviceSupport {
     private static final Logger LOG = LoggerFactory.getLogger(OVTouch26DeviceSupport.class);
@@ -83,7 +84,7 @@ public class OVTouch26DeviceSupport extends AbstractBTLESingleDeviceSupport {
         super(LOG);
 
         addSupportedService(OVTouch26Constants.UUID_SERVICE);
-        addSupportedService(GattService.UUID_SERVICE_DEVICE_INFORMATION);
+        addSupportedService(GattService.SERVICE_DEVICE_INFORMATION.uuid);
 
         IntentListener mListener = new IntentListener() {
             @Override
@@ -190,7 +191,7 @@ public class OVTouch26DeviceSupport extends AbstractBTLESingleDeviceSupport {
     }
 
     public boolean startBatteryRunnerDelayed() {
-        int interval_minutes = GBApplication.getDevicePrefs(gbDevice).getBatteryPollingIntervalMinutes();
+        int interval_minutes = GBApplication.getDevicePrefs(getDevice()).getBatteryPollingIntervalMinutes();
         int interval = interval_minutes * 60 * 1000;
         LOG.debug("Starting battery runner delayed by {} ({} minutes)", interval, interval_minutes);
         handler.removeCallbacks(batteryRunner);
@@ -253,7 +254,7 @@ public class OVTouch26DeviceSupport extends AbstractBTLESingleDeviceSupport {
             try (DBHandler handler = GBApplication.acquireDB()) {
                 DaoSession session = handler.getDaoSession();
 
-                OVTouch26SampleProvider provider = new OVTouch26SampleProvider(gbDevice, session);
+                OVTouch26SampleProvider provider = new OVTouch26SampleProvider(getDevice(), session);
                 Device device = DBHelper.getDevice(getDevice(), handler.getDaoSession());
                 User user = DBHelper.getUser(handler.getDaoSession());
                 CurrentSample.setDevice(device);
@@ -343,10 +344,10 @@ public class OVTouch26DeviceSupport extends AbstractBTLESingleDeviceSupport {
     public void onNotification(NotificationSpec notificationSpec) {
         String body = notificationSpec.getBody();
         String title = notificationSpec.getTitle();
-        if (title.isEmpty()) {
+        if (StringUtils.isNullOrEmpty(title)) {
             title = "Notification";
         }
-        if (body.isEmpty()) {
+        if (StringUtils.isNullOrEmpty(body)) {
             body = title;
         }
         int titleLength = title.length();
@@ -392,7 +393,7 @@ public class OVTouch26DeviceSupport extends AbstractBTLESingleDeviceSupport {
     public void onSendConfiguration(String config) {
             switch (config) {
                 case DeviceSettingsPreferenceConst.PREF_BATTERY_POLLING_ENABLE:
-                    if (!GBApplication.getDevicePrefs(gbDevice).getBatteryPollingEnabled()) {
+                    if (!GBApplication.getDevicePrefs(getDevice()).getBatteryPollingEnabled()) {
                         stopBatteryRunnerDelayed();
                         break;
                     }

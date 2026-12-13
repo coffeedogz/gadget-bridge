@@ -32,12 +32,13 @@ import java.util.List;
 
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.R;
+import nodomain.freeyourgadget.gadgetbridge.activities.charts.mpchart.ChartDataBuilder;
+import nodomain.freeyourgadget.gadgetbridge.activities.charts.spec.ChartTheme;
 import nodomain.freeyourgadget.gadgetbridge.database.DBHandler;
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.TimeSampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.entities.CyclingSample;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
-import nodomain.freeyourgadget.gadgetbridge.util.Prefs;
 
 public class CyclingChartFragment extends AbstractChartFragment<CyclingChartFragment.CyclingChartsData>{
     private LineChart cyclingHistoryChart;
@@ -48,7 +49,6 @@ public class CyclingChartFragment extends AbstractChartFragment<CyclingChartFrag
     private int LEGEND_TEXT_COLOR;
     private int CHART_LINE_COLOR_DISTANCE;
     private int CHART_LINE_COLOR_SPEED;
-    private final Prefs prefs = GBApplication.getPrefs();
 
     protected static class CyclingChartsData extends DefaultChartsData<LineData> {
         public CyclingChartsData(LineData lineData) {
@@ -63,11 +63,12 @@ public class CyclingChartFragment extends AbstractChartFragment<CyclingChartFrag
 
     @Override
     protected void init() {
-        BACKGROUND_COLOR = GBApplication.getBackgroundColor(requireContext());
-        LEGEND_TEXT_COLOR = DESCRIPTION_COLOR = GBApplication.getTextColor(requireContext());
-        CHART_TEXT_COLOR = GBApplication.getSecondaryTextColor(requireContext());
+        final ChartTheme chartTheme = ChartTheme.from(requireContext());
+        BACKGROUND_COLOR = chartTheme.getBackgroundColor();
+        LEGEND_TEXT_COLOR = DESCRIPTION_COLOR = chartTheme.getTextColor();
+        CHART_TEXT_COLOR = chartTheme.getSecondaryTextColor();
 
-        if (prefs.getBoolean("chart_heartrate_color", false)) {
+        if (GBApplication.getPrefs().getChartsHeartRateColor() == ChartsHeartRateColor.RED) {
             CHART_LINE_COLOR_DISTANCE = ContextCompat.getColor(getContext(), R.color.chart_activity_dark);
             CHART_LINE_COLOR_SPEED  = ContextCompat.getColor(getContext(), R.color.chart_heartrate);
         } else {
@@ -92,7 +93,13 @@ public class CyclingChartFragment extends AbstractChartFragment<CyclingChartFrag
         long averageNumSamples;
 
         public CyclingChartsDataBuilder(final List<CyclingSample> samples) {
-            this.samples = samples;
+            // Samples from a cadence-only sensor carry no distance to chart
+            this.samples = new ArrayList<>();
+            for (CyclingSample sample : samples) {
+                if (sample.getDistance() != null) {
+                    this.samples.add(sample);
+                }
+            }
         }
 
         private void reset() {
@@ -138,7 +145,7 @@ public class CyclingChartFragment extends AbstractChartFragment<CyclingChartFrag
             }
 
             LineDataSet distanceSet = new LineDataSet(distanceEntries, "Cycling");
-            distanceSet.setLineWidth(2.2f);
+            distanceSet.setLineWidth(ChartDataBuilder.LINE_WIDTH_DP);
             distanceSet.setColor(CHART_LINE_COLOR_DISTANCE);
             distanceSet.setDrawCirclesEnabled(false);
             distanceSet.setDrawCircleHoleEnabled(false);
@@ -151,7 +158,7 @@ public class CyclingChartFragment extends AbstractChartFragment<CyclingChartFrag
             LineData lineData = new LineData(distanceSet);
 
             LineDataSet speedSet = new LineDataSet(speedEntries, "Speed");
-            speedSet.setLineWidth(2.2f);
+            speedSet.setLineWidth(ChartDataBuilder.LINE_WIDTH_DP);
             speedSet.setColor(CHART_LINE_COLOR_SPEED);
             speedSet.setDrawCirclesEnabled(false);
             speedSet.setDrawCircleHoleEnabled(false);

@@ -30,6 +30,7 @@ import android.os.Bundle;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.VisibleForTesting;
 import androidx.localbroadcastmanager.content.LocalBroadcastManager;
 
 import com.google.protobuf.ByteString;
@@ -51,7 +52,6 @@ import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.R;
 import nodomain.freeyourgadget.gadgetbridge.activities.SettingsActivity;
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventBatteryInfo;
-import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventDisplayMessage;
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventMusicControl;
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventVersionInfo;
 import nodomain.freeyourgadget.gadgetbridge.devices.igpsport.IGPSportRouteInstallHandler;
@@ -91,6 +91,7 @@ import nodomain.freeyourgadget.gadgetbridge.proto.igpsport.Common;
 import nodomain.freeyourgadget.gadgetbridge.proto.igpsport.Factory;
 import nodomain.freeyourgadget.gadgetbridge.util.GBPrefs;
 import nodomain.freeyourgadget.gadgetbridge.util.MediaManager;
+import nodomain.freeyourgadget.gadgetbridge.util.StringUtils;
 
 
 public class IGPSportDeviceSupport extends AbstractBTLESingleDeviceSupport {
@@ -108,7 +109,14 @@ public class IGPSportDeviceSupport extends AbstractBTLESingleDeviceSupport {
     private IGPSportDownloadManager downloadManager;
     private IGPSportWeather weatherManager;
     private MediaManager mediaManager;
-    private static GBPrefs prefs = GBApplication.getPrefs();
+    private static GBPrefs prefs;
+
+    private static GBPrefs prefs() {
+        if (prefs == null) {
+            prefs = GBApplication.getPrefs();
+        }
+        return prefs;
+    }
 
 
     private int mtuSize=247; //FIXME use actual device mtu
@@ -121,8 +129,8 @@ public class IGPSportDeviceSupport extends AbstractBTLESingleDeviceSupport {
         downloadManager = new IGPSportDownloadManager(this);
         weatherManager = new IGPSportWeather(this);
 
-        addSupportedService(GattService.UUID_SERVICE_DEVICE_INFORMATION);
-        addSupportedService(GattService.UUID_SERVICE_BATTERY_SERVICE);
+        addSupportedService(GattService.SERVICE_DEVICE_INFORMATION.uuid);
+        addSupportedService(GattService.SERVICE_BATTERY.uuid);
 
 
         IntentListener mListener = new IntentListener() {
@@ -360,8 +368,8 @@ public class IGPSportDeviceSupport extends AbstractBTLESingleDeviceSupport {
                         final String resultMessage = result == 0 ? getContext().getString(R.string.route_upload_completed) : getContext().getString(R.string.route_upload_failed);
                         GB.updateInstallNotification(resultMessage, false, 100, getContext());
 
-                        gbDevice.unsetBusyTask();
-                        gbDevice.sendDeviceUpdateIntent(getContext());
+                        getDevice().unsetBusyTask();
+                        getDevice().sendDeviceUpdateIntent(getContext());
                         final LocalBroadcastManager broadcastManager = LocalBroadcastManager.getInstance(GBApplication.getContext());
                         broadcastManager.sendBroadcast(new Intent(GB.ACTION_SET_INFO_TEXT).putExtra(GB.DISPLAY_MESSAGE_MESSAGE, ""));
                         broadcastManager.sendBroadcast(new Intent(GB.ACTION_SET_PROGRESS_TEXT).putExtra(GB.DISPLAY_MESSAGE_MESSAGE, resultMessage));
@@ -454,12 +462,12 @@ public class IGPSportDeviceSupport extends AbstractBTLESingleDeviceSupport {
     public void handleFactoryData(byte[] data) throws InvalidProtocolBufferException {
         Factory.factory_msg factoryMsg = Factory.factory_msg.parseFrom(data);
         if (factoryMsg.hasBattaryMsg()) {
-            gbDevice.setBatteryLevel(factoryMsg.getBattaryMsg().getPowerPercent(), 0);
+            getDevice().setBatteryLevel(factoryMsg.getBattaryMsg().getPowerPercent(), 0);
         }
         if (factoryMsg.getFactorySnMsgList().size() > 0) {
             // save serial to volatile address now, need to find way to use it as identifier in database
             // instead of MAc, because MAC changes on rebind for this devices
-            gbDevice.setVolatileAddress(factoryMsg.getFactorySnMsg(0).getSn());
+            getDevice().setVolatileAddress(factoryMsg.getFactorySnMsg(0).getSn());
         }
     }
 
@@ -468,7 +476,7 @@ public class IGPSportDeviceSupport extends AbstractBTLESingleDeviceSupport {
         if (firmwareMsg.hasFirmwareDataMsg()) {
             Firmware.firmware_data_message fwDataMsg = firmwareMsg.getFirmwareDataMsg();
             if (fwDataMsg.hasBleBootFirmwareVer()) {
-                gbDevice.setFirmwareVersion2(String.valueOf(fwDataMsg.getBleBootFirmwareVer()));
+                getDevice().setFirmwareVersion2(String.valueOf(fwDataMsg.getBleBootFirmwareVer()));
             }
         }
     }
@@ -530,7 +538,14 @@ public class IGPSportDeviceSupport extends AbstractBTLESingleDeviceSupport {
     public void onNotification(NotificationSpec notificationSpec) {
         LOG.debug("iGPSport notification: " + notificationSpec.getType());
         TransactionBuilder builder = createTransactionBuilder("notification");
+        Ins.ins_msg insMsg = buildNotificationMessage(notificationSpec);
+        byte[] callData = craftData(insMsg.getServiceType().getNumber(), insMsg.getInsServiceType().getNumber(), insMsg.getInsOperateType().getNumber(), insMsg.toByteArray());
+        builder.write(writeCharacteristic, callData);
+        builder.queue();
+    }
 
+    @VisibleForTesting
+    static Ins.ins_msg buildNotificationMessage(NotificationSpec notificationSpec) {
         Ins.ins_msg.Builder insMsgBuilder = Ins.ins_msg.newBuilder();
         insMsgBuilder.setServiceType(Common.service_type_index.enum_SERVICE_TYPE_INDEX_INS);
         insMsgBuilder.setInsServiceType(Ins.INS_SERVICE_TYPE.enum_INS_SERVICE_TYPE_NOTE);
@@ -545,16 +560,12 @@ public class IGPSportDeviceSupport extends AbstractBTLESingleDeviceSupport {
 
         if (notificationSpec.getPhoneNumber() != null)
             insDataMsgBuilder.setTelNum(ByteString.copyFromUtf8(notificationSpec.getPhoneNumber()));
-        if (notificationSpec.getTitle() != null)
-            insDataMsgBuilder.setName(notificationSpec.getTitle());
-        if (notificationSpec.getBody() != null)
-            insDataMsgBuilder.setContent(notificationSpec.getBody());
+        insDataMsgBuilder.setName(StringUtils.ensureNotNull(notificationSpec.getTitle()));
+        insDataMsgBuilder.setContent(StringUtils.ensureNotNull(notificationSpec.getBody()));
         String timeStamp = new SimpleDateFormat("yyyy-MM-dd HH:mm").format(new Date());
         insDataMsgBuilder.setTime(timeStamp);
         insMsgBuilder.setInsDataMsg(insDataMsgBuilder);
-        byte[] callData = craftData(insMsgBuilder.getServiceType().getNumber(), insMsgBuilder.getInsServiceType().getNumber(), insMsgBuilder.getInsOperateType().getNumber(), insMsgBuilder.build().toByteArray());
-        builder.write(writeCharacteristic, callData);
-        builder.queue();
+        return insMsgBuilder.build();
     }
 
     @Override
@@ -635,9 +646,9 @@ public class IGPSportDeviceSupport extends AbstractBTLESingleDeviceSupport {
 
         Config.unit_msg.Builder unitMsgBuilder = Config.unit_msg.newBuilder();
 
-        final DistanceUnit distanceUnit = prefs.getDistanceUnit();
-        final TemperatureUnit temperatureUnit = prefs.getTemperatureUnit();
-        final WeightUnit weightUnit = prefs.getWeightUnit();
+        final DistanceUnit distanceUnit = prefs().getDistanceUnit();
+        final TemperatureUnit temperatureUnit = prefs().getTemperatureUnit();
+        final WeightUnit weightUnit = prefs().getWeightUnit();
 
         if (distanceUnit == DistanceUnit.METRIC) {
             configMsgBuilder.addUnitMessage(Config.unit_msg.newBuilder().setUnitItem(Config.UNIT_ITEM.enum_UNIT_ITEM_DISTANCE).setUnitType(Config.UNIT_TYPE.enum_UNIT_TYPE_METRIC));

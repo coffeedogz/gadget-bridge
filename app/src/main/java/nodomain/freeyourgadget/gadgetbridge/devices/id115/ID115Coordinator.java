@@ -22,21 +22,16 @@ import android.os.ParcelUuid;
 
 import java.util.Collection;
 import java.util.Collections;
-import java.util.HashMap;
-import java.util.Map;
+import java.util.regex.Pattern;
 
 import androidx.annotation.NonNull;
 
-import de.greenrobot.dao.AbstractDao;
-import de.greenrobot.dao.Property;
 import nodomain.freeyourgadget.gadgetbridge.R;
 import nodomain.freeyourgadget.gadgetbridge.devices.AbstractBLEDeviceCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.SampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.entities.DaoSession;
-import nodomain.freeyourgadget.gadgetbridge.entities.ID115ActivitySampleDao;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
-import nodomain.freeyourgadget.gadgetbridge.impl.GBDeviceCandidate;
 import nodomain.freeyourgadget.gadgetbridge.model.ActivitySample;
 import nodomain.freeyourgadget.gadgetbridge.service.DeviceSupport;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.id115.ID115Support;
@@ -51,8 +46,8 @@ public class ID115Coordinator extends AbstractBLEDeviceCoordinator {
     }
 
     @Override
-    public boolean supports(GBDeviceCandidate candidate) {
-        return candidate.supportsService(ID115Constants.UUID_SERVICE_ID115);
+    protected Pattern getSupportedDeviceName() {
+        return Pattern.compile("^ID115(?! ?Plus).*$");
     }
 
     @Override
@@ -68,6 +63,11 @@ public class ID115Coordinator extends AbstractBLEDeviceCoordinator {
     @Override
     public boolean supportsActivityTracking(@NonNull GBDevice device) {
         return true;
+    }
+
+    @Override
+    public int getAlarmSlotCount(@NonNull final GBDevice device) {
+        return ID115Constants.MAX_ALARMS;
     }
 
     @Override
@@ -91,8 +91,8 @@ public class ID115Coordinator extends AbstractBLEDeviceCoordinator {
 
     @NonNull
     @Override
-    public Class<? extends DeviceSupport> getDeviceSupportClass(final GBDevice device) {
-        return ID115Support.class;
+    public DeviceSupport createDeviceSupport(final GBDevice device) {
+        return new ID115Support();
     }
 
 
@@ -113,9 +113,12 @@ public class ID115Coordinator extends AbstractBLEDeviceCoordinator {
     }
 
     @Override
-    public Map<AbstractDao<?, ?>, Property> getAllDeviceDao(@NonNull final DaoSession session) {
-        Map<AbstractDao<?, ?>, Property> map = new HashMap<>(1);
-        map.put(session.getID115ActivitySampleDao(), ID115ActivitySampleDao.Properties.DeviceId);
-        return map;
+    public boolean supportsAppNotifications(@NonNull final GBDevice device) {
+        return true;
+    }
+
+    @Override
+    public boolean supportsPhoneCalls(@NonNull final GBDevice device) {
+        return true;
     }
 }

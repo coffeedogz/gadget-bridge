@@ -20,11 +20,9 @@ import java.util.Arrays;
 import java.util.Calendar;
 import java.util.Collections;
 import java.util.List;
-import java.lang.reflect.Field;
 
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.database.DBHelper;
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceManager;
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.test.TestDeviceCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.entities.Alarm;
@@ -475,19 +473,6 @@ public class DeviceAlarmReceiverTest extends TestBase {
         return new ThreeSlotTestDevice(address);
     }
 
-    private void registerDeviceWithManager(final GBDevice device) {
-        try {
-            final DeviceManager deviceManager = GBApplication.app().getDeviceManager();
-            final Field field = DeviceManager.class.getDeclaredField("deviceList");
-            field.setAccessible(true);
-            final List<GBDevice> deviceList = (List<GBDevice>) field.get(deviceManager);
-            deviceList.clear();
-            deviceList.add(device);
-        } catch (final Exception e) {
-            throw new AssertionError("Failed to register test device", e);
-        }
-    }
-
     private Intent setAlarmIntent(final int hour, final int minutes, final String message) {
         return baseIntent(DeviceAlarmReceiver.COMMAND_SET_ALARM)
                 .putExtra(DeviceAlarmReceiver.EXTRA_HOUR, hour)
@@ -543,7 +528,7 @@ public class DeviceAlarmReceiverTest extends TestBase {
     }
 
     private static final class ThreeSlotTestDevice extends GBDevice {
-        private static final DeviceCoordinator COORDINATOR = new ThreeSlotTestCoordinator();
+        private final DeviceCoordinator coordinator = new ThreeSlotTestCoordinator();
 
         private ThreeSlotTestDevice(final String address) {
             super(address, "Testie", "Test Alias", "Test Folder", DeviceType.TEST);
@@ -551,7 +536,7 @@ public class DeviceAlarmReceiverTest extends TestBase {
 
         @Override
         public DeviceCoordinator getDeviceCoordinator() {
-            return COORDINATOR;
+            return coordinator;
         }
     }
 

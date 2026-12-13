@@ -87,7 +87,7 @@ open class F8Support : AbstractBTLESingleDeviceSupport(LOG) {
             }
         }
 
-        addSupportedService(GattService.UUID_SERVICE_DEVICE_INFORMATION)
+        addSupportedService(GattService.SERVICE_DEVICE_INFORMATION.uuid)
         deviceInfoProfile = DeviceInfoProfile<F8Support>(this)
         deviceInfoProfile.addListener(mListener)
         addSupportedProfile(deviceInfoProfile)
@@ -144,7 +144,7 @@ open class F8Support : AbstractBTLESingleDeviceSupport(LOG) {
     }
 
     override fun onCharacteristicChanged(
-        gatt: BluetoothGatt?,
+        gatt: BluetoothGatt,
         characteristic: BluetoothGattCharacteristic,
         value: ByteArray
     ): Boolean {

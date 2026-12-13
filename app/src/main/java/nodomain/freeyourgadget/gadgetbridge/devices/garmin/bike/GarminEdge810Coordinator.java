@@ -36,12 +36,7 @@ public class GarminEdge810Coordinator extends GarminBikeComputerCoordinator {
     }
 
     @Override
-    public boolean supportsMusicInfo(@NonNull final GBDevice device) {
-        return false;
-    }
-
-    @Override
-    public boolean supportsFindDevice(@NonNull final GBDevice device) {
+    public boolean supportsTrainingStatus(@NonNull final GBDevice device) {
         return false;
     }
 }

@@ -86,10 +86,7 @@ public class WeightChartFragment extends AbstractChartFragment<WeightChartFragme
     protected void init() {
         GBPrefs prefs = GBApplication.getPrefs();
 
-        if (prefs.getBoolean("charts_range", true))
-            totalDays = 30;
-        else
-            totalDays = 7;
+        totalDays = prefs.getChartsRange().getDays();
 
         weightUnit = prefs.getWeightUnit();
 
@@ -112,7 +109,11 @@ public class WeightChartFragment extends AbstractChartFragment<WeightChartFragme
         WeightSample latestSample = provider.getLatestSample();
         BodyCompositionCalculator.BodyComposition composition = BodyCompositionEstimates.composition(db.getDaoSession(), latestSample);
         Float bmi = BodyCompositionEstimates.bmi(db.getDaoSession(), latestSample);
-        return new WeightChartsData(samples, latestSample, composition, bmi);
+        List<BodyCompositionCalculator.BodyComposition> compositions = new ArrayList<>(samples.size());
+        for (WeightSample sample : samples) {
+            compositions.add(BodyCompositionEstimates.composition(db.getDaoSession(), sample));
+        }
+        return new WeightChartsData(samples, compositions, latestSample, composition, bmi);
     }
 
     @Override
@@ -125,7 +126,7 @@ public class WeightChartFragment extends AbstractChartFragment<WeightChartFragme
 
     @Override
     protected void updateChartsnUIThread(WeightChartsData chartsData) {
-        updateChart(chartsData.samples);
+        updateChart(chartsData.samples, chartsData.compositions);
         textTimeSpan.setText(DateTimeUtils.formatDaysUntil(totalDays, getTSEnd()));
 
         WeightSample latestSample = chartsData.getLatestSample();
@@ -136,18 +137,45 @@ public class WeightChartFragment extends AbstractChartFragment<WeightChartFragme
         updateBodyComposition(latestSample, chartsData.getComposition(), chartsData.getBmi());
     }
 
-    private void updateChart(final List<? extends WeightSample> samples) {
+    private void updateChart(final List<? extends WeightSample> samples,
+                             final List<BodyCompositionCalculator.BodyComposition> compositions) {
         final int n = samples.size();
         final long[] seconds = new long[n];
         final double[] weights = new double[n];
+        final double[] bodyFat = new double[n];
+        final double[] bodyWater = new double[n];
+        final double[] muscle = new double[n];
         for (int i = 0; i < n; i++) {
-            seconds[i] = samples.get(i).getTimestamp() / 1000L;
-            weights[i] = weightFromKg(samples.get(i).getWeightKg());
+            final WeightSample sample = samples.get(i);
+            seconds[i] = sample.getTimestamp() / 1000L;
+            weights[i] = weightFromKg(sample.getWeightKg());
+            final BodyCompositionCalculator.BodyComposition composition = compositions.get(i);
+            bodyFat[i] = composition != null ? composition.bodyFatPercent : Double.NaN;
+            bodyWater[i] = composition != null ? composition.bodyWaterPercent : Double.NaN;
+            // as a share of the weight, so it can go on the same axis as the other two
+            muscle[i] = composition != null && sample.getWeightKg() > 0
+                    ? 100.0 * composition.muscleMassKg / sample.getWeightKg()
+                    : Double.NaN;
         }
         final int color = ContextCompat.getColor(requireContext(), R.color.accent);
         final String label = getString(R.string.menuitem_weight);
+        final Set<String> enabled = enabledBodyCompositionValues();
+        final List<WeightChartData.PercentLine> percentLines = new ArrayList<>();
+        if (enabled.contains("body_fat")) {
+            percentLines.add(new WeightChartData.PercentLine("body_fat", getString(R.string.body_composition_body_fat),
+                    ContextCompat.getColor(requireContext(), R.color.chart_weight_body_fat), bodyFat));
+        }
+        if (enabled.contains("body_water")) {
+            percentLines.add(new WeightChartData.PercentLine("body_water", getString(R.string.body_composition_body_water),
+                    ContextCompat.getColor(requireContext(), R.color.chart_weight_body_water), bodyWater));
+        }
+        if (enabled.contains("muscle_mass")) {
+            percentLines.add(new WeightChartData.PercentLine("muscle_mass", getString(R.string.body_composition_muscle_mass),
+                    ContextCompat.getColor(requireContext(), R.color.chart_weight_muscle_mass), muscle));
+        }
         final ChartSpec spec = WeightChartData.spec(
-                getTSStart(), getTSEnd(), seconds, weights, weightFromKg(weightTargetKg), label, color, Color.GRAY
+                getTSStart(), getTSEnd(), seconds, weights, weightFromKg(weightTargetKg), label, color, Color.GRAY,
+                percentLines, getString(R.string.unit_percentage)
         );
         chart.setSelectionContent(x -> {
             final long time = Math.round(x);
@@ -155,11 +183,19 @@ public class WeightChartFragment extends AbstractChartFragment<WeightChartFragme
             for (int i = 0; i < n; i++) {
                 if (seconds[i] == time && weights[i] > 0) {
                     final String text = formatWeight((float) weights[i]);
-                    return new ChartSelection(
-                            title,
-                            Collections.singletonList(new ChartSelection.Row(color, text)),
-                            title + ". " + label + " " + text + "."
-                    );
+                    final List<ChartSelection.Row> rows = new ArrayList<>();
+                    rows.add(new ChartSelection.Row(color, text));
+                    final StringBuilder description = new StringBuilder(title).append(". ")
+                            .append(label).append(' ').append(text).append('.');
+                    for (final WeightChartData.PercentLine line : percentLines) {
+                        if (Double.isNaN(line.getValues()[i])) {
+                            continue;
+                        }
+                        final String value = formatPercent((float) line.getValues()[i]);
+                        rows.add(new ChartSelection.Row(line.getColor(), value));
+                        description.append(' ').append(line.getLabel()).append(' ').append(value).append('.');
+                    }
+                    return new ChartSelection(title, rows, description.toString());
                 }
             }
             return new ChartSelection(title, Collections.emptyList(), title + ".");
@@ -176,10 +212,7 @@ public class WeightChartFragment extends AbstractChartFragment<WeightChartFragme
     private void updateBodyComposition(@Nullable final WeightSample sample,
                                        @Nullable final BodyCompositionCalculator.BodyComposition composition,
                                        @Nullable final Float bmi) {
-        final Set<String> enabled = GBApplication.getPrefs().getStringSet(
-                PREF_BODY_COMPOSITION_VALUES,
-                new HashSet<>(Arrays.asList(getResources().getStringArray(R.array.pref_chart_weight_body_composition_default)))
-        );
+        final Set<String> enabled = enabledBodyCompositionValues();
         // BMI only needs the weight and the height, so it does not depend on the impedance below.
         final boolean showBmi = bmi != null && enabled.contains("bmi");
         showTile(textBmi, showBmi, showBmi ? getString(R.string.body_composition_bmi_value, bmi) : getString(R.string.stats_empty_value));
@@ -200,6 +233,16 @@ public class WeightChartFragment extends AbstractChartFragment<WeightChartFragme
                 ? getString(R.string.body_composition_kcal, composition.basalMetabolicRate)
                 : getString(R.string.stats_empty_value));
         showTile(textImpedance, enabled.contains("impedance"), getString(R.string.body_composition_ohm, sample.getImpedanceOhm()));
+    }
+
+    /**
+     * The values picked in the chart settings; the percentages among them are also drawn on the chart.
+     */
+    private Set<String> enabledBodyCompositionValues() {
+        return GBApplication.getPrefs().getStringSet(
+                PREF_BODY_COMPOSITION_VALUES,
+                new HashSet<>(Arrays.asList(getResources().getStringArray(R.array.pref_chart_weight_body_composition_default)))
+        );
     }
 
     /**
@@ -258,13 +301,17 @@ public class WeightChartFragment extends AbstractChartFragment<WeightChartFragme
 
     protected static class WeightChartsData extends ChartsData {
         private final List<? extends WeightSample> samples;
+        private final List<BodyCompositionCalculator.BodyComposition> compositions;
         private final WeightSample latestSample;
         private final BodyCompositionCalculator.BodyComposition composition;
         private final Float bmi;
 
-        public WeightChartsData(List<? extends WeightSample> samples, WeightSample latestSample,
+        public WeightChartsData(List<? extends WeightSample> samples,
+                                List<BodyCompositionCalculator.BodyComposition> compositions,
+                                WeightSample latestSample,
                                 @Nullable BodyCompositionCalculator.BodyComposition composition, @Nullable Float bmi) {
             this.samples = samples;
+            this.compositions = compositions;
             this.latestSample = latestSample;
             this.composition = composition;
             this.bmi = bmi;

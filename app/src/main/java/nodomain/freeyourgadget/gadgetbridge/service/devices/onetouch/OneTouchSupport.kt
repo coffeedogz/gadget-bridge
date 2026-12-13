@@ -64,7 +64,7 @@ class OneTouchSupport : AbstractBTLESingleDeviceSupport(LOG) {
             }
         }
 
-        addSupportedService(GattService.UUID_SERVICE_DEVICE_INFORMATION)
+        addSupportedService(GattService.SERVICE_DEVICE_INFORMATION.uuid)
         deviceInfoProfile = DeviceInfoProfile<OneTouchSupport>(this)
         deviceInfoProfile.addListener(mListener)
         addSupportedProfile(deviceInfoProfile)
@@ -72,7 +72,7 @@ class OneTouchSupport : AbstractBTLESingleDeviceSupport(LOG) {
 
     override fun setContext(
         gbDevice: GBDevice,
-        btAdapter: BluetoothAdapter,
+        btAdapter: BluetoothAdapter?,
         context: Context
     ) {
         super.setContext(gbDevice, btAdapter, context)
