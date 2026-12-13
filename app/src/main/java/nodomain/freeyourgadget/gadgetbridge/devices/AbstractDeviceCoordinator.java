@@ -317,6 +317,9 @@ public abstract class AbstractDeviceCoordinator implements DeviceCoordinator {
         LOG.info("Will try to delete device: {}", gbDevice.getName());
         if (gbDevice.isConnected() || gbDevice.isConnecting()) {
             prepareDeviceForDeletion(gbDevice);
+        }
+        if (gbDevice.getState() != GBDevice.State.NOT_CONNECTED) {
+            // Also a device waiting for a reconnect or a scan, or it connects again once found.
             getDeviceService().forDevice(gbDevice).disconnect();
         }
         Prefs prefs = getPrefs();

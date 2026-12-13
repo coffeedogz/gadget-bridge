@@ -346,6 +346,13 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
                     return;
                 }
 
+                if (target.getState() != GBDevice.State.WAITING_FOR_SCAN) {
+                    // The scan filters are only refreshed on connection state changes, so a
+                    // device disconnected or deleted meanwhile can still be reported.
+                    LOG.debug("onReceive: ignoring {}, not waiting for a scan ({})", deviceAddress, target.getState());
+                    return;
+                }
+
                 if (target.getDeviceCoordinator().usesRotatingAddress()) {
                     final String foundAddress = intent.getStringExtra(BLEScanService.EXTRA_FOUND_ADDRESS);
                     LOG.debug("Found {} at {}", deviceAddress, foundAddress);
@@ -868,13 +875,23 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
 
     private void handleAction(Intent intent, String action, GBDevice device) throws DeviceNotFoundException {
         if (ACTION_DISCONNECT.equals(intent.getAction())) {
+            // The device from the intent is a copy: update this service's own one, or a device
+            // waiting for a scan keeps being scanned for and connects again once found.
+            final DeviceStruct struct = getDeviceStructOrNull(device);
+            final GBDevice target = struct != null ? struct.getDevice() : device;
+            final boolean wasWaitingForScan = target.getState() == GBDevice.State.WAITING_FOR_SCAN;
             try {
-                removeDeviceSupport(device);
+                removeDeviceSupport(target);
             } catch (DeviceNotFoundException e) {
-                LOG.error("Failed to find device in handleAction to disconnect: {}", device);
+                LOG.error("Failed to find device in handleAction to disconnect: {}", target);
             }
-            device.setState(GBDevice.State.NOT_CONNECTED);
-            device.sendDeviceUpdateIntent(this);
+            target.setState(GBDevice.State.NOT_CONNECTED);
+            target.sendDeviceUpdateIntent(this);
+            if (wasWaitingForScan) {
+                // The scan filters are only refreshed on connection state changes, so refresh
+                // them to stop scanning for the device.
+                startService(new Intent(this, BLEScanService.class).setAction(BLEScanService.COMMAND_SCAN_DEVICE));
+            }
             updateReceiversState();
             return;
         }
