@@ -94,6 +94,7 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
         private GBDevice device;
         private DeviceCoordinator coordinator;
         private DeviceSupport deviceSupport;
+        private boolean firstTimePending;
 
         public GBDevice getDevice() {
             return device;
@@ -117,6 +118,18 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
 
         public void setDeviceSupport(DeviceSupport deviceSupport) {
             this.deviceSupport = deviceSupport;
+        }
+
+        /**
+         * Whether the device waits for a scan to make its first connection, so that it still
+         * connects with {@link DeviceSupport#connectFirstTime()} once found.
+         */
+        public boolean isFirstTimePending() {
+            return firstTimePending;
+        }
+
+        public void setFirstTimePending(final boolean firstTimePending) {
+            this.firstTimePending = firstTimePending;
         }
     }
 
@@ -691,6 +704,10 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
                 if (hasReconnectFilters && !gbDevice.isConnected() && !gbDevice.isConnecting()) {
                     LOG.debug("connectToDevice - {} uses a rotating address, waiting for scan (firstTime={})",
                             deviceAddress, firstTime);
+                    if (firstTime) {
+                        // Another connect request while waiting must not drop it.
+                        registeredStruct.setFirstTimePending(true);
+                    }
                     gbDevice.setUpdateState(GBDevice.State.WAITING_FOR_SCAN, this);
                     startService(new Intent(this, BLEScanService.class).setAction(BLEScanService.COMMAND_SCAN_DEVICE));
                     continue;
@@ -700,6 +717,9 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
                             deviceAddress);
                 }
             }
+
+            final boolean connectFirstTime = firstTime || (fromScan && registeredStruct.isFirstTimePending());
+            registeredStruct.setFirstTimePending(false);
 
             try {
                 DeviceSupport deviceSupport = registeredStruct.getDeviceSupport();
@@ -746,7 +766,12 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
                 if (deviceSupport != null) {
                     try {
                         final boolean connected;
-                        if (firstTime) {
+                        if (connectFirstTime) {
+                            if (fromScan) {
+                                // Keep reconnecting via scan if the first connection drops.
+                                deviceSupport.setAutoReconnect(autoReconnect);
+                                deviceSupport.setScanReconnect(reconnectViaScan || coordinator.usesRotatingAddress());
+                            }
                             connected = deviceSupport.connectFirstTime();
                         } else {
                             deviceSupport.setAutoReconnect(autoReconnect);
@@ -758,7 +783,7 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
                             }
                         }
                         LOG.debug("connectToDevice - {} connected:{} firstTime:{}", deviceAddress,
-                                connected, firstTime);
+                                connected, connectFirstTime);
                     } catch (Exception e) {
                         try {
                             deviceSupport.dispose();
@@ -880,6 +905,9 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
             final DeviceStruct struct = getDeviceStructOrNull(device);
             final GBDevice target = struct != null ? struct.getDevice() : device;
             final boolean wasWaitingForScan = target.getState() == GBDevice.State.WAITING_FOR_SCAN;
+            if (struct != null) {
+                struct.setFirstTimePending(false);
+            }
             try {
                 removeDeviceSupport(target);
             } catch (DeviceNotFoundException e) {
