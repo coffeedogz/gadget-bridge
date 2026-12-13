@@ -62,6 +62,10 @@ class RedmiWatch6ActiveCoordinator : XiaomiCoordinator() {
         return Size(390, 450)
     }
 
+    override fun supportsBodyEnergy(device: GBDevice): Boolean {
+        return false
+    }
+
     override fun getInitializationDelayMillis(): Long {
         return 3000
     }
