@@ -16,6 +16,8 @@
     along with this program.  If not, see <https://www.gnu.org/licenses/>. */
 package nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.services;
 
+import android.content.Intent;
+
 import com.google.protobuf.ByteString;
 
 import org.slf4j.Logger;
@@ -33,9 +35,11 @@ import java.util.Queue;
 import java.util.Set;
 import java.util.UUID;
 
+import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.R;
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventAppInfo;
 import nodomain.freeyourgadget.gadgetbridge.devices.xiaomi.XiaomiFWHelper;
+import nodomain.freeyourgadget.gadgetbridge.externalevents.IntentApiReceiver;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDeviceApp;
 import nodomain.freeyourgadget.gadgetbridge.proto.xiaomi.Rpk;
@@ -63,11 +67,23 @@ public class XiaomiRpkService extends AbstractXiaomiService implements XiaomiDat
     public static final int CMD_RPK_LAUNCHED = 6;
     public static final int CMD_RPK_SESSION_END = 7;
     public static final int CMD_RPK_MESSAGE = 8;
+    public static final int CMD_RPK_APP_MESSAGE = 9;
+
+    /**
+     * Broadcast for a message a watch app sent to the phone (FeatureAbility.sendMsg on the watch).
+     * Extras: device (address), appId (rpk id), payload (UTF-8 text). Only sent when the device setting
+     * that allows watch app messages through the Intent API is on.
+     */
+    public static final String ACTION_WATCH_APP_MESSAGE = "nodomain.freeyourgadget.gadgetbridge.WATCH_APP_MESSAGE";
 
     // Messages waiting for CMD_RPK_LAUNCHED, by rpk id, oldest first
     private final Map<String, Queue<byte[]>> pendingMessages = new HashMap<>();
     // Rpk ids to launch once the rpk list arrives
     private final Set<String> awaitingList = new HashSet<>();
+    // Rpk ids that messaged us since the connection started, so they are running: messages to them go
+    // out directly, as the official app does. Some watches (Watch S1 Active) never answer a launch
+    // with CMD_RPK_LAUNCHED, so waiting for it would keep the messages queued forever.
+    private final Map<String, RpkInfoList> runningApps = new HashMap<>();
 
 
     // Not null if we're installing a firmware
@@ -85,6 +101,9 @@ public class XiaomiRpkService extends AbstractXiaomiService implements XiaomiDat
         switch (cmd.getSubtype()) {
             case CMD_RPK_LAUNCHED:
                 onWearAppLaunched(cmd.getRpk().getRpkDel());
+                return;
+            case CMD_RPK_APP_MESSAGE:
+                onWearAppMessage(cmd.getRpk().getRpkMessage());
                 return;
             case CMD_RPK_LIST:
                 handleRpkList(cmd.getRpk().getRpkList());
@@ -123,6 +142,11 @@ public class XiaomiRpkService extends AbstractXiaomiService implements XiaomiDat
      * @param appId rpk id as reported in the rpk list
      */
     public void sendWearAppMessage(final String appId, final byte[] payload) {
+        final RpkInfoList running = runningApps.get(appId);
+        if (running != null) {
+            getSupport().sendCommand("wear app message " + appId, buildMessageCommand(running, payload));
+            return;
+        }
         pendingMessages.computeIfAbsent(appId, k -> new ArrayDeque<>()).add(payload);
         if (!shaMap.containsKey(appId)) {
             // sha is only known from the rpk list, which is fetched on demand
@@ -165,11 +189,42 @@ public class XiaomiRpkService extends AbstractXiaomiService implements XiaomiDat
         getSupport().sendCommand("wear app session end " + app.getId(), buildSessionEndCommand(ref));
     }
 
+    /**
+     * A watch app sent a message to the phone, so it is running: send it anything queued for it, and
+     * pass the message on to other apps if the user allowed watch app messages through the Intent API.
+     */
+    private void onWearAppMessage(final RpkMessage message) {
+        final String appId = message.getApp().getId();
+        final String payload = message.getPayload().toStringUtf8();
+        LOG.debug("Message from wear app {}: {} bytes", appId, message.getPayload().size());
+
+        final RpkInfoList ref = rpkRef(appId, message.getApp().getSha());
+        runningApps.put(appId, ref);
+        final Queue<byte[]> payloads = pendingMessages.remove(appId);
+        if (payloads != null) {
+            for (final byte[] queued : payloads) {
+                getSupport().sendCommand("wear app message " + appId, buildMessageCommand(ref, queued));
+            }
+        }
+
+        final GBDevice device = getSupport().getDevice();
+        if (!GBApplication.getDeviceSpecificSharedPrefs(device.getAddress())
+                .getBoolean(IntentApiReceiver.THIRD_PARTY_APPS_WATCH_APP_MESSAGES, false)) {
+            return;
+        }
+        final Intent intent = new Intent(ACTION_WATCH_APP_MESSAGE)
+                .putExtra("device", device.getAddress())
+                .putExtra("appId", appId)
+                .putExtra("payload", payload);
+        getSupport().getContext().sendBroadcast(intent);
+    }
+
     @Override
     public void onDisconnect() {
         // Otherwise messages from before the disconnect would go out with the next one, possibly much later
         pendingMessages.clear();
         awaitingList.clear();
+        runningApps.clear();
     }
 
     static RpkInfoList rpkRef(final String id, final ByteString sha) {
