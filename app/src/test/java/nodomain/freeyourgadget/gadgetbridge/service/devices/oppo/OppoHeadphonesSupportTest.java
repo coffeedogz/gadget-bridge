@@ -6,6 +6,8 @@ import org.mockito.InOrder;
 import org.junit.Assert;
 import org.junit.Test;
 
+import java.util.Collections;
+
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEvent;
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventBatteryInfo;
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventUpdatePreferences;
@@ -13,8 +15,22 @@ import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventVersionInf
 import nodomain.freeyourgadget.gadgetbridge.test.TestBase;
 import nodomain.freeyourgadget.gadgetbridge.util.GB;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.oppo.commands.OppoCommand;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.oppo.modules.BatteryModule;
 
 public class OppoHeadphonesSupportTest extends TestBase {
+    @Test
+    public void testHandleCommandDispatch() {
+        final OppoHeadphonesSupport spySupport = Mockito.spy(new OppoHeadphonesSupport());
+        final BatteryModule batteryModule = Mockito.mock(BatteryModule.class);
+        Mockito.doReturn(batteryModule).when(spySupport).getBatteryModule();
+        Mockito.when(batteryModule.decodeRet(Mockito.any())).thenReturn(Collections.emptyList());
+
+        final byte[] payload = GB.hexStringToByteArray("0003016402640346");
+        spySupport.handleCommand(OppoCommand.BATTERY_RET, payload);
+
+        Mockito.verify(batteryModule).decodeRet(payload);
+    }
+
     @Test
     public void testMultipleResponses() {
         final OppoHeadphonesSupport realSupport = new OppoHeadphonesSupport();

@@ -81,7 +81,7 @@ public class AncConfigModule extends AbstractModule {
             return event;
         }
 
-        final int zero = buf.get();
+        buf.get(); // zero byte
         final Integer typeCode = getTypeCode(buf);
         if (typeCode == null) {
             return event;
@@ -95,55 +95,62 @@ public class AncConfigModule extends AbstractModule {
         }
 
         switch (type) {
-            case MODE -> {
-                if (supportsLevel) {
-                    final AncConfigValue.Level value = AncConfigValue.Level.fromCode(valueCode);
-                    if (value != null) {
-                        LOG.debug("Got {} = {}", type, value);
-                        event.withPreference(OppoHeadphonesPreferences.ANC_SELECTOR, AncConfigValue.ON.getPrefId());
-                        event.withPreference(OppoHeadphonesPreferences.ANC_LEVEL_SELECTOR, value.getPrefId());
-                        break;
-                    }
-
-                    if (LOG.isTraceEnabled()) {
-                        LOG.trace("Unknown anc level value code 0x{}", OppoUtils.numberToHex(valueCode, 2));
-                    }
-                }
-
-                final AncConfigValue value = AncConfigValue.fromCode(valueCode);
-                if (value == null) {
-                    LOG.warn("Unknown anc value code 0x{}", OppoUtils.numberToHex(valueCode, 2));
-                    break;
-                }
-
-                LOG.debug("Got {} = {}", type, value);
-                event.withPreference(OppoHeadphonesPreferences.ANC_SELECTOR, value.getPrefId());
-            }
-            case TOUCH_CYCLE_MODES -> {
-                final EnumSet<AncConfigValue> values = AncConfigValue.fromMask(valueCode);
-                if (values.isEmpty()) {
-                    LOG.warn("Unknown anc value mask 0x{}", OppoUtils.numberToHex(valueCode, 2));
-                    break;
-                }
-                LOG.debug("Got {} = {}", type, values);
-                final Set<String> valuePrefIds = AncConfigValue.toPrefIds(values);
-                event.withPreference(OppoHeadphonesPreferences.ANC_TOUCH_CYCLE_MODES, valuePrefIds);
-            }
-            case DYNAMIC_LEVEL -> {
-                final AncConfigValue.Level value = AncConfigValue.Level.fromCode(valueCode);
-                if (value == null) {
-                    LOG.warn("Unknown anc level value code 0x{}", OppoUtils.numberToHex(valueCode, 2));
-                    break;
-                }
-
-                LOG.debug("Got {} = {} (DYNAMIC)", type, value);
-                event.withPreference(OppoHeadphonesPreferences.ANC_LEVEL_DYNAMIC, value.getPrefId());
-            }
-            default -> {
-                LOG.debug("Unknown anc type code {}", typeCode);
-            }
+            case MODE -> decodeMode(valueCode, event);
+            case TOUCH_CYCLE_MODES -> decodeTouchCycleModes(valueCode, event);
+            case DYNAMIC_LEVEL -> decodeDynamicLevel(valueCode, event);
         }
         return event;
+    }
+
+    private void decodeMode(final int valueCode,
+                            @NonNull final GBDeviceEventUpdatePreferences event) {
+        if (supportsLevel) {
+            final AncConfigValue.Level value = AncConfigValue.Level.fromCode(valueCode);
+            if (value != null) {
+                LOG.debug("Got {} = {}", AncConfigType.MODE, value);
+                event.withPreference(OppoHeadphonesPreferences.ANC_SELECTOR, AncConfigValue.ON.getPrefId());
+                event.withPreference(OppoHeadphonesPreferences.ANC_LEVEL_SELECTOR, value.getPrefId());
+                return;
+            }
+
+            if (LOG.isTraceEnabled()) {
+                LOG.trace("Unknown anc level value code 0x{}", OppoUtils.numberToHex(valueCode, 2));
+            }
+        }
+
+        final AncConfigValue value = AncConfigValue.fromCode(valueCode);
+        if (value == null) {
+            LOG.warn("Unknown anc value code 0x{}", OppoUtils.numberToHex(valueCode, 2));
+            return;
+        }
+
+        LOG.debug("Got {} = {}", AncConfigType.MODE, value);
+        event.withPreference(OppoHeadphonesPreferences.ANC_SELECTOR, value.getPrefId());
+    }
+
+    private void decodeTouchCycleModes(final int valueCode,
+                                       @NonNull final GBDeviceEventUpdatePreferences event) {
+        final EnumSet<AncConfigValue> values = AncConfigValue.fromMask(valueCode);
+        if (values.isEmpty()) {
+            LOG.warn("Unknown anc value mask 0x{}", OppoUtils.numberToHex(valueCode, 2));
+            return;
+        }
+
+        LOG.debug("Got {} = {}", AncConfigType.TOUCH_CYCLE_MODES, values);
+        final Set<String> valuePrefIds = AncConfigValue.toPrefIds(values);
+        event.withPreference(OppoHeadphonesPreferences.ANC_TOUCH_CYCLE_MODES, valuePrefIds);
+    }
+
+    private void decodeDynamicLevel(final int valueCode,
+                                    @NonNull final GBDeviceEventUpdatePreferences event) {
+        final AncConfigValue.Level value = AncConfigValue.Level.fromCode(valueCode);
+        if (value == null) {
+            LOG.warn("Unknown anc level value code 0x{}", OppoUtils.numberToHex(valueCode, 2));
+            return;
+        }
+
+        LOG.debug("Got {} = {} (DYNAMIC)", AncConfigType.DYNAMIC_LEVEL, value);
+        event.withPreference(OppoHeadphonesPreferences.ANC_LEVEL_DYNAMIC, value.getPrefId());
     }
 
     private OppoMessage encodeSet(@NonNull final AncConfigType type, final int value) {
@@ -163,7 +170,7 @@ public class AncConfigModule extends AbstractModule {
             }
             case 3 -> {
                 final int typeCode = buf.get() & 0xff;
-                final int one = buf.get() & 0xff;
+                buf.get(); // one byte
                 return typeCode;
             }
             default -> {

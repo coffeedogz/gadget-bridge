@@ -24,15 +24,21 @@ import androidx.annotation.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.EnumSet;
-import java.util.Map;
-import java.util.HashMap;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
+import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEvent;
+import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventUpdatePreferences;
+import nodomain.freeyourgadget.gadgetbridge.devices.oppo.OppoHeadphonesPreferences;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.oppo.commands.MiscConfigType;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.oppo.commands.OppoCommand;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.oppo.commands.OppoMessage;
-import nodomain.freeyourgadget.gadgetbridge.service.devices.oppo.commands.MiscConfigType;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.oppo.deviceevents.OppoMultipointStatusEvent;
 
 public class MiscConfigModule extends AbstractModule {
     private static final Logger LOG = LoggerFactory.getLogger(MiscConfigModule.class);
@@ -71,7 +77,30 @@ public class MiscConfigModule extends AbstractModule {
     }
 
     @NonNull
-    public Map<MiscConfigType, Boolean> decodeRet(@NonNull final byte[] payload) {
+    public List<GBDeviceEvent> decodeRet(@NonNull final byte[] payload) {
+        final Map<MiscConfigType, Boolean> values = decodeValues(payload);
+        final List<GBDeviceEvent> events = new ArrayList<>();
+
+        for (Map.Entry<MiscConfigType, Boolean> entry : values.entrySet()) {
+            final MiscConfigType type = entry.getKey();
+            final boolean value = entry.getValue();
+
+            switch (type) {
+                case HI_RES_CODEC -> events.add(
+                    new GBDeviceEventUpdatePreferences(OppoHeadphonesPreferences.HI_RES_CODEC, value));
+                case MULTIPOINT -> events.add(new OppoMultipointStatusEvent(value));
+                case GAME_MODE -> events.add(
+                    new GBDeviceEventUpdatePreferences(OppoHeadphonesPreferences.GAME_MODE, value));
+                case FIND_PHONE -> events.add(
+                    new GBDeviceEventUpdatePreferences(OppoHeadphonesPreferences.FIND_PHONE, value));
+            }
+        }
+
+        return events;
+    }
+
+    @NonNull
+    public Map<MiscConfigType, Boolean> decodeValues(@NonNull final byte[] payload) {
         final ByteBuffer buf = ByteBuffer.wrap(payload).order(ByteOrder.LITTLE_ENDIAN);
         final Map<MiscConfigType, Boolean> result = new HashMap<>();
 
