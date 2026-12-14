@@ -26,8 +26,12 @@ import org.slf4j.LoggerFactory;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.EnumSet;
+import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
+import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEvent;
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventUpdatePreferences;
 import nodomain.freeyourgadget.gadgetbridge.devices.oppo.OppoHeadphonesPreferences;
 import nodomain.freeyourgadget.gadgetbridge.service.btle.BLETypeConversions;
@@ -43,6 +47,26 @@ public class TouchConfigModule extends AbstractModule {
 
     public TouchConfigModule(@NonNull final Context context) {
         super(context);
+    }
+
+    @NonNull
+    @Override
+    public Set<OppoCommand> commands() {
+        return EnumSet.of(
+            OppoCommand.TOUCH_CONFIG_ACK,
+            OppoCommand.TOUCH_CONFIG_RET);
+    }
+
+    @NonNull
+    @Override
+    public List<GBDeviceEvent> decode(@NonNull final OppoCommand command, @NonNull final byte[] payload) {
+        return switch (command) {
+            case TOUCH_CONFIG_ACK -> ack(command, payload);
+            case TOUCH_CONFIG_RET -> validateZeroByte(command, payload)
+                ? List.of(decodeRet(payload))
+                : List.of();
+            default -> List.of();
+        };
     }
 
     @NonNull

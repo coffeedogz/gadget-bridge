@@ -13,6 +13,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 
+import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEvent;
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventUpdatePreferences;
 import nodomain.freeyourgadget.gadgetbridge.devices.oppo.OppoHeadphonesPreferences;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.oppo.OppoUtils;
@@ -28,6 +29,26 @@ public class AncConfigModule extends AbstractModule {
     public AncConfigModule(@NonNull final Context context, final boolean supportsLevel) {
         super(context);
         this.supportsLevel = supportsLevel;
+    }
+
+    @NonNull
+    @Override
+    public Set<OppoCommand> commands() {
+        return EnumSet.of(
+            OppoCommand.ANC_CONFIG_ACK,
+            OppoCommand.ANC_CONFIG_RET);
+    }
+
+    @NonNull
+    @Override
+    public List<GBDeviceEvent> decode(@NonNull final OppoCommand command, @NonNull final byte[] payload) {
+        return switch (command) {
+            case ANC_CONFIG_ACK -> ack(command, payload);
+            case ANC_CONFIG_RET -> validateZeroByte(command, payload)
+                ? List.of(decodeRet(payload))
+                : List.of();
+            default -> List.of();
+        };
     }
 
     @NonNull

@@ -35,7 +35,6 @@ import java.nio.BufferUnderflowException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.LinkedList;
@@ -49,7 +48,6 @@ import java.util.UUID;
 import nodomain.freeyourgadget.gadgetbridge.R;
 import nodomain.freeyourgadget.gadgetbridge.activities.multipoint.MultipointPairingActivity;
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEvent;
-import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventBatteryInfo;
 import nodomain.freeyourgadget.gadgetbridge.devices.oppo.OppoHeadphonesCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.oppo.OppoHeadphonesPreferences;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
@@ -68,7 +66,6 @@ import nodomain.freeyourgadget.gadgetbridge.service.devices.oppo.commands.TouchC
 import nodomain.freeyourgadget.gadgetbridge.service.devices.oppo.commands.TouchConfigType;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.oppo.commands.TouchConfigValue;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.oppo.deviceevents.OppoEarbudsStatusEvent;
-import nodomain.freeyourgadget.gadgetbridge.service.devices.oppo.deviceevents.OppoMultipointDevicesEvent;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.oppo.modules.AncConfigModule;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.oppo.modules.BatteryModule;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.oppo.modules.EarbudsStatusModule;
@@ -76,6 +73,7 @@ import nodomain.freeyourgadget.gadgetbridge.service.devices.oppo.modules.FindMod
 import nodomain.freeyourgadget.gadgetbridge.service.devices.oppo.modules.FirmwareVersionModule;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.oppo.modules.MiscConfigModule;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.oppo.modules.MultipointDevicesModule;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.oppo.modules.OppoModule;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.oppo.modules.SubscriptionModule;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.oppo.modules.TouchConfigModule;
 import nodomain.freeyourgadget.gadgetbridge.util.GB;
@@ -94,7 +92,6 @@ public class OppoHeadphonesSupport extends AbstractHeadphoneBTBRDeviceSupport {
     private OppoMessage pendingMessage = null;
     private int timeoutRetries = 0;
 
-    private Map<OppoCommand, ResponseHandler> responseHandlers;
     private final BroadcastReceiver multipointReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
@@ -145,11 +142,6 @@ public class OppoHeadphonesSupport extends AbstractHeadphoneBTBRDeviceSupport {
             }
         }
     };
-
-    @FunctionalInterface
-    private interface ResponseHandler {
-        void handle(@NonNull OppoCommand command, @NonNull byte[] payload);
-    }
 
     public OppoHeadphonesSupport() {
         super(LOG, MAX_MTU);
@@ -391,37 +383,31 @@ public class OppoHeadphonesSupport extends AbstractHeadphoneBTBRDeviceSupport {
     }
 
     protected void handleCommand(OppoCommand command, byte[] payload) {
-        final ResponseHandler handler = getResponseHandlers().get(command);
-        if (handler == null) {
-            LOG.warn("Unhandled command {}", command);
+        for (final OppoModule module : getModules()) {
+            if (!module.commands().contains(command)) {
+                continue;
+            }
+
+            for (final GBDeviceEvent event : module.decode(command, payload)) {
+                evaluateGBDeviceEvent(event);
+            }
             return;
         }
 
-        handler.handle(command, payload);
+        LOG.warn("Unhandled command {}", command);
     }
 
-    private Map<OppoCommand, ResponseHandler> getResponseHandlers() {
-        if (responseHandlers == null) {
-            final Map<OppoCommand, ResponseHandler> handlers = new EnumMap<>(OppoCommand.class);
-            handlers.put(OppoCommand.SUBSCRIPTION_ACK, this::handleAck);
-            handlers.put(OppoCommand.TOUCH_CONFIG_ACK, this::handleAck);
-            handlers.put(OppoCommand.MISC_CONFIG_ACK, this::handleAck);
-            handlers.put(OppoCommand.ANC_CONFIG_ACK, this::handleAck);
-            handlers.put(OppoCommand.FIND_DEVICE_ACK, this::handleAck);
-            handlers.put(OppoCommand.MULTIPOINT_DEVICES_ACK, this::handleAck);
-            handlers.put(OppoCommand.BATTERY_RET, this::handleBatteryRet);
-            handlers.put(OppoCommand.SUBSCRIPTION_RET, this::handleSubscriptionRet);
-            handlers.put(OppoCommand.FIRMWARE_RET, this::handleFirmwareRet);
-            handlers.put(OppoCommand.TOUCH_CONFIG_RET, this::handleTouchConfigRet);
-            handlers.put(OppoCommand.MISC_CONFIG_RET, this::handleMiscConfigRet);
-            handlers.put(OppoCommand.ANC_CONFIG_RET, this::handleAncConfigRet);
-            handlers.put(OppoCommand.FIND_PHONE, this::handleFindPhone);
-            handlers.put(OppoCommand.MULTIPOINT_DEVICES_RET, this::handleMultipointDevicesRet);
-            handlers.put(OppoCommand.EARBUDS_STATUS_RET, this::handleEarbudsStatusRet);
-            responseHandlers = handlers;
-        }
-
-        return responseHandlers;
+    protected List<OppoModule> getModules() {
+        return List.of(
+            getBatteryModule(),
+            getEarbudsStatusModule(),
+            getFwVersionModule(),
+            getMiscConfigModule(),
+            getAncConfigModule(),
+            getTouchConfigModule(),
+            getFindModule(),
+            getMultipointDevicesModule(),
+            getSubscriptionModule());
     }
 
     @Override
@@ -432,94 +418,6 @@ public class OppoHeadphonesSupport extends AbstractHeadphoneBTBRDeviceSupport {
         }
 
         super.evaluateGBDeviceEvent(event);
-    }
-
-    private void handleAck(@NonNull final OppoCommand command, @NonNull final byte[] payload) {
-        if (!validateZeroByte(command, payload)) {
-            return;
-        }
-
-        LOG.debug("Got {}", command);
-    }
-
-    private void handleBatteryRet(@NonNull final OppoCommand command, @NonNull final byte[] payload) {
-        if (!validateZeroByte(command, payload)) {
-            return;
-        }
-
-        for (GBDeviceEventBatteryInfo event : getBatteryModule().decodeRet(payload)) {
-            evaluateGBDeviceEvent(event);
-        }
-    }
-
-    private void handleSubscriptionRet(@NonNull final OppoCommand command, @NonNull final byte[] payload) {
-        for (GBDeviceEvent event : getSubscriptionModule().decodeRet(payload)) {
-            evaluateGBDeviceEvent(event);
-        }
-    }
-
-    private void handleFirmwareRet(@NonNull final OppoCommand command, @NonNull final byte[] payload) {
-        if (!validateZeroByte(command, payload)) {
-            return;
-        }
-
-        evaluateGBDeviceEvent(getFwVersionModule().decodeRet(payload));
-    }
-
-    private void handleTouchConfigRet(@NonNull final OppoCommand command, @NonNull final byte[] payload) {
-        if (!validateZeroByte(command, payload)) {
-            return;
-        }
-
-        evaluateGBDeviceEvent(getTouchConfigModule().decodeRet(payload));
-    }
-
-    private void handleMiscConfigRet(@NonNull final OppoCommand command, @NonNull final byte[] payload) {
-        if (!validateZeroByte(command, payload)) {
-            return;
-        }
-
-        for (GBDeviceEvent event : getMiscConfigModule().decodeRet(payload)) {
-            evaluateGBDeviceEvent(event);
-        }
-    }
-
-    private void handleAncConfigRet(@NonNull final OppoCommand command, @NonNull final byte[] payload) {
-        if (!validateZeroByte(command, payload)) {
-            return;
-        }
-
-        evaluateGBDeviceEvent(getAncConfigModule().decodeRet(payload));
-    }
-
-    private void handleFindPhone(@NonNull final OppoCommand command, @NonNull final byte[] payload) {
-        LOG.debug("Got {}", command);
-        evaluateGBDeviceEvent(getFindModule().decodeRet(payload));
-    }
-
-    private void handleMultipointDevicesRet(@NonNull final OppoCommand command, @NonNull final byte[] payload) {
-        evaluateGBDeviceEvent(new OppoMultipointDevicesEvent(
-            getMultipointDevicesModule().decodeRet(payload)));
-    }
-
-    private void handleEarbudsStatusRet(@NonNull final OppoCommand command, @NonNull final byte[] payload) {
-        evaluateGBDeviceEvent(new OppoEarbudsStatusEvent(
-            getEarbudsStatusModule().decodeRet(payload)));
-    }
-
-    private boolean validateZeroByte(@NonNull final OppoCommand command, @NonNull final byte[] payload) {
-        if (payload.length < 1) {
-            LOG.warn("Unexpected empty payload for {}", command);
-            return false;
-        }
-
-        final int zero = payload[0];
-        if (zero != 0) {
-            LOG.warn("Unexpected non-zero byte 0x{} for {}", OppoUtils.numberToHex(zero, 2), command);
-            return false;
-        }
-
-        return true;
     }
 
     private void subscriptionSet() {

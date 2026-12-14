@@ -31,6 +31,7 @@ import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEvent;
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventUpdatePreferences;
@@ -45,6 +46,26 @@ public class MiscConfigModule extends AbstractModule {
 
     public MiscConfigModule(@NonNull final Context context) {
         super(context);
+    }
+
+    @NonNull
+    @Override
+    public Set<OppoCommand> commands() {
+        return EnumSet.of(
+            OppoCommand.MISC_CONFIG_ACK,
+            OppoCommand.MISC_CONFIG_RET);
+    }
+
+    @NonNull
+    @Override
+    public List<GBDeviceEvent> decode(@NonNull final OppoCommand command, @NonNull final byte[] payload) {
+        return switch (command) {
+            case MISC_CONFIG_ACK -> ack(command, payload);
+            case MISC_CONFIG_RET -> validateZeroByte(command, payload)
+                ? decodeRet(payload)
+                : List.of();
+            default -> List.of();
+        };
     }
 
     public OppoMessage encodeReq(@NonNull final MiscConfigType... types) {

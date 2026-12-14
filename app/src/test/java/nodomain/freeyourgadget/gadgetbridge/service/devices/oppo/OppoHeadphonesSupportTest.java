@@ -7,6 +7,8 @@ import org.junit.Assert;
 import org.junit.Test;
 
 import java.util.Collections;
+import java.util.List;
+import java.util.Set;
 
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEvent;
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventBatteryInfo;
@@ -15,20 +17,48 @@ import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventVersionInf
 import nodomain.freeyourgadget.gadgetbridge.test.TestBase;
 import nodomain.freeyourgadget.gadgetbridge.util.GB;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.oppo.commands.OppoCommand;
-import nodomain.freeyourgadget.gadgetbridge.service.devices.oppo.modules.BatteryModule;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.oppo.modules.OppoModule;
 
 public class OppoHeadphonesSupportTest extends TestBase {
     @Test
     public void testHandleCommandDispatch() {
         final OppoHeadphonesSupport spySupport = Mockito.spy(new OppoHeadphonesSupport());
-        final BatteryModule batteryModule = Mockito.mock(BatteryModule.class);
-        Mockito.doReturn(batteryModule).when(spySupport).getBatteryModule();
-        Mockito.when(batteryModule.decodeRet(Mockito.any())).thenReturn(Collections.emptyList());
+        final OppoModule module = Mockito.mock(OppoModule.class);
+        Mockito.doReturn(List.of(module)).when(spySupport).getModules();
+        Mockito.when(module.commands()).thenReturn(Set.of(OppoCommand.BATTERY_RET));
+        Mockito.when(module.decode(Mockito.any(), Mockito.any())).thenReturn(Collections.emptyList());
 
         final byte[] payload = GB.hexStringToByteArray("0003016402640346");
         spySupport.handleCommand(OppoCommand.BATTERY_RET, payload);
 
-        Mockito.verify(batteryModule).decodeRet(payload);
+        Mockito.verify(module).decode(OppoCommand.BATTERY_RET, payload);
+    }
+
+    @Test
+    public void testHandleCommandIgnoresUnknownCommand() {
+        final OppoHeadphonesSupport spySupport = Mockito.spy(new OppoHeadphonesSupport());
+        final OppoModule module = Mockito.mock(OppoModule.class);
+        Mockito.doReturn(List.of(module)).when(spySupport).getModules();
+        Mockito.when(module.commands()).thenReturn(Set.of(OppoCommand.TOUCH_CONFIG_RET));
+
+        spySupport.handleCommand(OppoCommand.BATTERY_RET, new byte[]{0x00});
+
+        Mockito.verify(module, Mockito.never()).decode(Mockito.any(), Mockito.any());
+    }
+
+    @Test
+    public void testHandleCommandEvaluatesModuleEvents() {
+        final OppoHeadphonesSupport spySupport = Mockito.spy(new OppoHeadphonesSupport());
+        final OppoModule module = Mockito.mock(OppoModule.class);
+        final GBDeviceEvent event = Mockito.mock(GBDeviceEvent.class);
+        Mockito.doReturn(List.of(module)).when(spySupport).getModules();
+        Mockito.when(module.commands()).thenReturn(Set.of(OppoCommand.BATTERY_RET));
+        Mockito.when(module.decode(Mockito.any(), Mockito.any())).thenReturn(List.of(event));
+        Mockito.doNothing().when(spySupport).evaluateGBDeviceEvent(event);
+
+        spySupport.handleCommand(OppoCommand.BATTERY_RET, new byte[]{0x00});
+
+        Mockito.verify(spySupport).evaluateGBDeviceEvent(event);
     }
 
     @Test

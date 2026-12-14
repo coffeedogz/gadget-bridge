@@ -25,9 +25,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 
 import nodomain.freeyourgadget.gadgetbridge.R;
+import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEvent;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.oppo.commands.OppoCommand;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.oppo.commands.OppoMessage;
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventVersionInfo;
@@ -37,6 +40,22 @@ public class FirmwareVersionModule extends AbstractModule {
 
     public FirmwareVersionModule(@NonNull final Context context) {
         super(context);
+    }
+
+    @NonNull
+    @Override
+    public Set<OppoCommand> commands() {
+        return EnumSet.of(OppoCommand.FIRMWARE_RET);
+    }
+
+    @NonNull
+    @Override
+    public List<GBDeviceEvent> decode(@NonNull final OppoCommand command, @NonNull final byte[] payload) {
+        if (!validateZeroByte(command, payload)) {
+            return List.of();
+        }
+
+        return List.of(decodeRet(payload));
     }
 
     @NonNull

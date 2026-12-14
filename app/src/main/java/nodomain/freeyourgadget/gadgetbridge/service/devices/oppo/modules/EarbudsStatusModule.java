@@ -26,20 +26,37 @@ import org.slf4j.LoggerFactory;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
+import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEvent;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.oppo.OppoUtils;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.oppo.commands.OppoCommand;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.oppo.commands.OppoMessage;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.oppo.commands.EarbudsStatusSide;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.oppo.commands.EarbudsStatusValue;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.oppo.deviceevents.OppoEarbudsStatusEvent;
 
 public class EarbudsStatusModule extends AbstractModule {
     private static final Logger LOG = LoggerFactory.getLogger(EarbudsStatusModule.class);
 
     public EarbudsStatusModule(@NonNull final Context context) {
         super(context);
+    }
+
+    @NonNull
+    @Override
+    public Set<OppoCommand> commands() {
+        return EnumSet.of(OppoCommand.EARBUDS_STATUS_RET);
+    }
+
+    @NonNull
+    @Override
+    public List<GBDeviceEvent> decode(@NonNull final OppoCommand command, @NonNull final byte[] payload) {
+        return List.of(new OppoEarbudsStatusEvent(decodeRet(payload)));
     }
 
     @NonNull

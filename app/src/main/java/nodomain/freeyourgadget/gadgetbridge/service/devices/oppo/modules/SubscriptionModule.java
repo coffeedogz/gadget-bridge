@@ -27,7 +27,9 @@ import org.slf4j.LoggerFactory;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEvent;
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventUpdatePreferences;
@@ -57,6 +59,24 @@ public class SubscriptionModule extends AbstractModule {
         this.earbudsStatusModule = earbudsStatusModule;
         this.ancConfigModule = ancConfigModule;
         this.multipointDevicesModule = multipointDevicesModule;
+    }
+
+    @NonNull
+    @Override
+    public Set<OppoCommand> commands() {
+        return EnumSet.of(
+            OppoCommand.SUBSCRIPTION_ACK,
+            OppoCommand.SUBSCRIPTION_RET);
+    }
+
+    @NonNull
+    @Override
+    public List<GBDeviceEvent> decode(@NonNull final OppoCommand command, @NonNull final byte[] payload) {
+        return switch (command) {
+            case SUBSCRIPTION_ACK -> ack(command, payload);
+            case SUBSCRIPTION_RET -> decodeRet(payload);
+            default -> List.of();
+        };
     }
 
     @NonNull

@@ -23,6 +23,11 @@ import androidx.annotation.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Set;
+
+import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEvent;
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventFindPhone;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.oppo.OppoUtils;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.oppo.commands.OppoCommand;
@@ -33,6 +38,27 @@ public class FindModule extends AbstractModule {
 
     public FindModule(@NonNull final Context context) {
         super(context);
+    }
+
+    @NonNull
+    @Override
+    public Set<OppoCommand> commands() {
+        return EnumSet.of(
+            OppoCommand.FIND_DEVICE_ACK,
+            OppoCommand.FIND_PHONE);
+    }
+
+    @NonNull
+    @Override
+    public List<GBDeviceEvent> decode(@NonNull final OppoCommand command, @NonNull final byte[] payload) {
+        return switch (command) {
+            case FIND_DEVICE_ACK -> ack(command, payload);
+            case FIND_PHONE -> {
+                LOG.debug("Got {}", command);
+                yield List.of(decodeRet(payload));
+            }
+            default -> List.of();
+        };
     }
 
     @NonNull

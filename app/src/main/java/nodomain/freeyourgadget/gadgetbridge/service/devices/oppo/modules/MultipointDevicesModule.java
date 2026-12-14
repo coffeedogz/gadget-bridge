@@ -24,18 +24,22 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import java.util.Comparator;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 
 import nodomain.freeyourgadget.gadgetbridge.activities.multipoint.MultipointDevice;
+import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEvent;
 import nodomain.freeyourgadget.gadgetbridge.util.StringUtils;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.oppo.OppoUtils;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.oppo.commands.OppoCommand;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.oppo.commands.OppoMessage;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.oppo.commands.MultipointDeviceAction;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.oppo.deviceevents.OppoMultipointDevicesEvent;
 
 public class MultipointDevicesModule extends AbstractModule {
     private static final Logger LOG = LoggerFactory.getLogger(MultipointDevicesModule.class);
@@ -45,6 +49,25 @@ public class MultipointDevicesModule extends AbstractModule {
     public MultipointDevicesModule(@NonNull Context context, final ByteOrder macOrder) {
         super(context);
         this.macOrder = macOrder;
+    }
+
+    @NonNull
+    @Override
+    public Set<OppoCommand> commands() {
+        return EnumSet.of(
+            OppoCommand.MULTIPOINT_DEVICES_ACK,
+            OppoCommand.MULTIPOINT_DEVICES_RET);
+    }
+
+    @NonNull
+    @Override
+    public List<GBDeviceEvent> decode(@NonNull final OppoCommand command, @NonNull final byte[] payload) {
+        return switch (command) {
+            case MULTIPOINT_DEVICES_ACK -> ack(command, payload);
+            case MULTIPOINT_DEVICES_RET -> List.of(
+                new OppoMultipointDevicesEvent(decodeRet(payload)));
+            default -> List.of();
+        };
     }
 
     @NonNull
