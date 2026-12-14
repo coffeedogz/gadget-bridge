@@ -1,4 +1,4 @@
-/*  Copyright (C) 2026 fds2610
+/*  Copyright (C) 2026 fds2610, Yeia
 
     This file is part of Gadgetbridge.
 
@@ -34,8 +34,13 @@ import javax.crypto.spec.SecretKeySpec
  *
  * As long as [counter] is 0 (or [bleData] is not known yet), frames use a static key stream and a plain
  * checksum. Afterwards, the key stream is AES-CTR like with a 4 byte MAC and a 16 bit message counter.
+ *
+ * Two protocol generations use this class: Gen2 (Nordic UART service, sync `5A A5`, FW_DATA as the static
+ * key stream input) and Gen3 (Ninebot GATT service, sync `5A B5`, zero input). Both were verified against
+ * the hardware-generated vectors of the G3 tooling in g3-connect.
  */
 class NinebotCrypto {
+    private var gen2 = true
     private var name = ByteArray(0)
     private var sha1Key = ByteArray(16)
     private var bleData: ByteArray? = null
@@ -49,7 +54,20 @@ class NinebotCrypto {
 
     fun setName(name: ByteArray) {
         this.name = name
-        sha1Key = deriveKey(name, FW_DATA)
+        if (bleData == null) {
+            sha1Key = deriveKey(name, staticInput())
+        }
+    }
+
+    /**
+     * Selects the protocol generation, which changes the pre-authentication key stream: Gen2 encrypts the
+     * FW_DATA block as the static key, Gen3 a zero block (and derives the key without FW_DATA).
+     */
+    fun configure(gen2: Boolean) {
+        this.gen2 = gen2
+        if (bleData == null) {
+            sha1Key = deriveKey(name, staticInput())
+        }
     }
 
     fun setBleData(bleData: ByteArray) {
@@ -65,7 +83,16 @@ class NinebotCrypto {
     fun reset() {
         counter = 0
         bleData = null
-        sha1Key = deriveKey(name, FW_DATA)
+        sha1Key = deriveKey(name, staticInput())
+    }
+
+    /**
+     * Switches to counter protected (SN) frames after the INIT answer, as the original app does:
+     * the next encrypted frame goes out with counter 2. Harmless if the answer already moved the
+     * counter (the device's counter wins).
+     */
+    fun startSn() {
+        if (counter == 0) counter = 1
     }
 
     /** Encrypts a frame given as `5A A5 <len> <body>`. */
@@ -134,9 +161,12 @@ class NinebotCrypto {
         return cipher.doFinal(block)
     }
 
-    /** Static key stream `AES(FW_DATA)`, used while the counter is 0. */
+    /** Static key stream input of the current generation: the FW_DATA block (Gen2) or zeros (Gen3). */
+    private fun staticInput(): ByteArray = if (gen2) FW_DATA else ByteArray(16)
+
+    /** Static key stream `AES(staticInput)`, used while the counter is 0. */
     private fun xorStaticKeyStream(data: ByteArray): ByteArray {
-        val stream = aesEcb(FW_DATA)
+        val stream = aesEcb(staticInput())
         return ByteArray(data.size) { (data[it].toInt() xor stream[it % 16].toInt()).toByte() }
     }
 

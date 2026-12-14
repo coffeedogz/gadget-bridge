@@ -1,4 +1,4 @@
-/*  Copyright (C) 2026 fds2610
+/*  Copyright (C) 2026 fds2610, Yeia
 
     This file is part of Gadgetbridge.
 
@@ -37,23 +37,28 @@ import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import nodomain.freeyourgadget.gadgetbridge.service.DeviceSupport
 import nodomain.freeyourgadget.gadgetbridge.service.devices.ninebot.NinebotChargeLimit
 import nodomain.freeyourgadget.gadgetbridge.service.devices.ninebot.NinebotKers
-import nodomain.freeyourgadget.gadgetbridge.service.devices.ninebot.NinebotRideMode
+import nodomain.freeyourgadget.gadgetbridge.service.devices.ninebot.NinebotModeEntry
+import nodomain.freeyourgadget.gadgetbridge.service.devices.ninebot.NinebotModel
 import nodomain.freeyourgadget.gadgetbridge.service.devices.ninebot.NinebotScooterSupport
 import java.util.regex.Pattern
 
 /**
  * Ninebot / Segway KickScooters with the classic Ninebot protocol, tested with the F2 Pro (BLE name `NAGV` and ten
- * more characters).
+ * more characters). The boards and registers of the family are described by [model].
  */
-class NinebotScooterCoordinator : AbstractBLEDeviceCoordinator() {
-    override fun getSupportedDeviceName(): Pattern = Pattern.compile("^NAGV[0-9A-F]{10}$")
+open class NinebotScooterCoordinator protected constructor(
+    @JvmField protected val model: NinebotModel,
+) : AbstractBLEDeviceCoordinator() {
+    constructor() : this(NinebotModel.F2Pro)
 
-    override fun getManufacturer(): String = "Segway-Ninebot"
+    final override fun getManufacturer(): String = "Segway-Ninebot"
+
+    override fun getSupportedDeviceName(): Pattern = Pattern.compile("^NAGV[0-9A-F]{10}$")
 
     override fun getDeviceNameResource(): Int = R.string.devicetype_ninebot_kickscooter
 
     override fun createDeviceSupport(device: GBDevice): DeviceSupport =
-        NinebotScooterSupport()
+        NinebotScooterSupport(model)
 
     override fun isExperimental(): Boolean = true
 
@@ -76,23 +81,21 @@ class NinebotScooterCoordinator : AbstractBLEDeviceCoordinator() {
                 ) { it.getString(DeviceSettingsPreferenceConst.PREF_NINEBOT_RANGE, null) },
                 visible = { it.isInitialized },
             ),
-            ActionCardItem(ModeAction(), visible = { it.isInitialized }),
+            ActionCardItem(ModeAction(model.modes), visible = { it.isInitialized }),
             ActionCardItem(SearchAction(), visible = { true }),
             ActionCardItem(PowerOnAction()),
         )
 
-    /** The current riding mode as text (Eco, D, S). A click switches to the next one. */
-    private class ModeAction : DeviceCardAction {
-        private val order = listOf(NinebotRideMode.ECO, NinebotRideMode.DYNAMIC, NinebotRideMode.SPORT)
-
+    /** The current riding mode / acceleration level as text. A click switches to the next one. */
+    private class ModeAction(private val order: List<NinebotModeEntry>) : DeviceCardAction {
         override fun getId(): String = DeviceSettingsPreferenceConst.PREF_NINEBOT_MODE
 
         override fun getIcon(device: GBDevice) = R.drawable.ic_speed
 
-        private fun current(device: GBDevice): NinebotRideMode? {
+        private fun current(device: GBDevice): NinebotModeEntry? {
             val name = GBApplication.getDeviceSpecificSharedPrefs(device.address)
                 .getString(DeviceSettingsPreferenceConst.PREF_NINEBOT_MODE, null)
-            return order.find { it.name.lowercase() == name }
+            return order.find { it.prefName == name }
         }
 
         override fun getDescription(device: GBDevice, context: Context): String =
@@ -106,7 +109,7 @@ class NinebotScooterCoordinator : AbstractBLEDeviceCoordinator() {
         override fun onClick(device: GBDevice, context: Context) {
             val next = current(device)?.let { order[(order.indexOf(it) + 1) % order.size] } ?: order.first()
             GBApplication.getDeviceSpecificSharedPrefs(device.address).edit()
-                .putString(DeviceSettingsPreferenceConst.PREF_NINEBOT_MODE, next.name.lowercase()).apply()
+                .putString(DeviceSettingsPreferenceConst.PREF_NINEBOT_MODE, next.prefName).apply()
             GBApplication.deviceService(device).onSendConfiguration(DeviceSettingsPreferenceConst.PREF_NINEBOT_MODE)
             device.sendDeviceUpdateIntent(context)
         }
@@ -195,7 +198,7 @@ class NinebotScooterCoordinator : AbstractBLEDeviceCoordinator() {
         }
     }
 
-    override fun getDeviceSettings(device: GBDevice): DeviceSettingsSpec = deviceSettings {
+    open override fun getDeviceSettings(device: GBDevice): DeviceSettingsSpec = deviceSettings {
         screen(
             key = "ninebot_lock",
             title = R.string.ninebot_code_protection_title,
@@ -231,6 +234,15 @@ class NinebotScooterCoordinator : AbstractBLEDeviceCoordinator() {
                 connectedOnly = false,
             )
         }
+
+        text(
+            key = DeviceSettingsPreferenceConst.PREF_AUTH_KEY,
+            title = R.string.ninebot_pairing_key_title,
+            summary = R.string.ninebot_pairing_key_summary,
+            icon = R.drawable.ic_vpn_key,
+            connectedOnly = false,
+            maxLength = 44,
+        )
 
         passwordScreen(PasswordMode.NUMBERS_4_DIGITS_0_TO_9)
 

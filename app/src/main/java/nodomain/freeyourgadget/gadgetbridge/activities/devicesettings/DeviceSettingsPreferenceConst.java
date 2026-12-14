@@ -928,6 +928,8 @@ public class DeviceSettingsPreferenceConst {
     public static final String PREF_NINEBOT_TEMPERATURE = "ninebot_temperature";
     public static final String PREF_NINEBOT_MODE = "ninebot_mode";
     public static final String PREF_NINEBOT_SEARCH = "ninebot_search";
+    public static final String PREF_NINEBOT_RANGE_DISPLAY = "ninebot_range_display";
+    public static final String PREF_NINEBOT_IDENT = "ninebot_ident";
 
     public static final String PREF_XIAOMI_SCOOTER_MOTOR_LOCKED = "xiaomi_scooter_motor_locked";
     public static final String PREF_XIAOMI_SCOOTER_RIDE_MODE = "xiaomi_scooter_ride_mode";

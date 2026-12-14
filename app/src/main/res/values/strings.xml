@@ -4812,6 +4812,19 @@
     <string name="ninebot_mode_sport">Sport</string>
     <string name="ninebot_search_title">Search for the scooter</string>
     <string name="ninebot_search_summary">Looks for the scooter every 3 seconds and unlocks it as soon as it is found. Uses more battery of the phone.</string>
+    <string name="devicetype_segway_max_g3" translatable="false">Segway Max G3</string>
+    <string name="ninebot_acceleration_title">Sport acceleration</string>
+    <string name="ninebot_acceleration_1">Level 1</string>
+    <string name="ninebot_acceleration_2">Level 2</string>
+    <string name="ninebot_acceleration_3">Level 3</string>
+    <string name="ninebot_range_display_title">Range on the display</string>
+    <string name="ninebot_range_display_summary">Show the remaining range on the display of the scooter. Only changed while the scooter stands still.</string>
+    <string name="ninebot_ident_title">Power-on key (ident)</string>
+    <string name="ninebot_ident_summary">32 hex characters. Authorization token for switching the scooter on and off, issued by the Segway app when the scooter was added there. Switching the scooter on and off does not work without it.</string>
+    <string name="ninebot_ident_missing">Set the power-on key (ident) in the device settings first</string>
+    <string name="ninebot_standstill_required">Stop the scooter before changing its settings</string>
+    <string name="ninebot_pairing_key_title">Pairing key (app key)</string>
+    <string name="ninebot_pairing_key_summary">32 hex characters or the Base64 value the Segway app stored for this scooter (the "serial_decrypt" entry). When set, Gadgetbridge pairs with this key without pressing the power button and the Segway app keeps working. Gadgetbridge replaces it with its own new key after the next fresh pairing.</string>
     <string name="mi_hipee_p1_history">Raw posture history</string>
     <string name="mi_hipee_p1_position">Position</string>
     <string name="mi_hipee_p1_history_forward">Forward (humpback)</string>

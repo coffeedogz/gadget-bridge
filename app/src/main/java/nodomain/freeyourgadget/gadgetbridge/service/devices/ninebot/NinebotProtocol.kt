@@ -1,4 +1,4 @@
-/*  Copyright (C) 2026 fds2610
+/*  Copyright (C) 2026 fds2610, Yeia
 
     This file is part of Gadgetbridge.
 
@@ -25,10 +25,9 @@ import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.Labele
  * frame carries 6 more bytes (MAC / checksum and counter), i.e. is `len + 13` bytes long.
  */
 object NinebotProtocol {
-    const val ID_CTRL = 0x20
-    const val ID_BLE = 0x21
-    const val ID_BATT = 0x22
-    const val ID_PC = 0x3D
+    /** Old addressing of the boards, see [NinebotModel] for the per family addresses. */
+    const val ID_BLE_F2 = 0x21
+    const val ID_BLE_MOPED = 0x04
     const val ID_PHONE = 0x3E
 
     const val CMD_READ = 0x01
@@ -40,38 +39,19 @@ object NinebotProtocol {
     const val CMD_PING = 0x5C
     const val CMD_PAIR = 0x5D
 
-    /** Registers of the controller ([ID_CTRL]). */
-    const val CTRL_SERIAL = 0x10
-    const val CTRL_FIRMWARE = 0x1A
-    const val CTRL_ALARM = 0x1C
-    const val CTRL_STATUS = 0x1D
-    const val CTRL_BATTERY = 0x22
-    const val CTRL_RANGE = 0x25
-    const val CTRL_ODOMETER = 0x29
-    const val CTRL_TEMPERATURE = 0x3E
-    const val CTRL_POWER_OFF = 0x79
-    /** Riding mode, 0 = Dynamic, 1 = Eco, 2 = Sport, checked on the F2 Pro. */
-    const val CTRL_MODE = 0x75
-    const val CTRL_KERS = 0x7B
-    const val CTRL_CRUISE = 0x7C
-    const val CTRL_TAILLIGHT = 0x7D
-
-    /** Registers of the BLE module ([ID_BLE]). */
-    const val BLE_CODE_PROTECTION = 0x1C
-    const val BLE_CODE = 0x1D
-    const val BLE_UNLOCK = 0x1E
-    const val BLE_LOCK_STATE = 0x4D
-
-    /** Registers of the battery ([ID_BATT]). */
-    const val BATT_CHARGE_LIMIT = 0x3F
-
     /** Length of the start of the frame (`5A A5 <len>`). */
     const val HEADER_SIZE = 3
 
     /** Number of bytes added by [NinebotCrypto] to the frame. */
     const val TRAILER_SIZE = 6
 
-    private val MAGIC = byteArrayOf(0x5A, 0xA5.toByte())
+    private const val SYNC_1 = 0x5A
+    const val SYNC_GEN2 = 0xA5
+    const val SYNC_GEN3 = 0xB5
+
+    /** Whether the two bytes are a frame start of either generation. */
+    fun isSync(a: Byte, b: Byte): Boolean =
+        a.toInt() and 0xff == SYNC_1 && ((b.toInt() and 0xff) == SYNC_GEN2 || (b.toInt() and 0xff) == SYNC_GEN3)
 
     /** A decoded frame. */
     class Message(val src: Int, val dst: Int, val cmd: Int, val index: Int, val data: ByteArray) {
@@ -90,16 +70,16 @@ object NinebotProtocol {
             )
     }
 
-    /** Builds a clear frame from the phone to [dst]. */
-    fun build(dst: Int, cmd: Int, index: Int, data: ByteArray = ByteArray(0)): ByteArray {
-        return MAGIC + byteArrayOf(data.size.toByte(), ID_PHONE.toByte(), dst.toByte(), cmd.toByte(), index.toByte()) + data
+    /** Builds a clear frame from the phone to [dst] with the sync byte of the generation ([SYNC_GEN2] or [SYNC_GEN3]). */
+    fun build(dst: Int, cmd: Int, index: Int, data: ByteArray = ByteArray(0), sync: Int = SYNC_GEN2): ByteArray {
+        return byteArrayOf(SYNC_1.toByte(), sync.toByte(), data.size.toByte(), ID_PHONE.toByte(), dst.toByte(), cmd.toByte(), index.toByte()) + data
     }
 
     fun read(dst: Int, register: Int, size: Int): ByteArray =
         build(dst, CMD_READ, register, byteArrayOf(size.toByte()))
 
-    /** The original app writes the battery with an answer and everything else without one. */
-    fun write(dst: Int, register: Int, value: Int, size: Int = 2, reply: Boolean = dst == ID_BATT): ByteArray =
+    /** The original app writes the battery and the mode register with an answer and everything else without one. */
+    fun write(dst: Int, register: Int, value: Int, size: Int = 2, reply: Boolean = false): ByteArray =
         build(
             dst, if (reply) CMD_WRITE else CMD_WRITE_NOREPLY, register,
             ByteArray(size) { (value shr (8 * it)).toByte() }
@@ -107,7 +87,7 @@ object NinebotProtocol {
 
     /** Parses a clear frame, null if it is not one. */
     fun parse(frame: ByteArray): Message? {
-        if (frame.size < HEADER_SIZE + 4 || frame[0] != MAGIC[0] || frame[1] != MAGIC[1]) return null
+        if (frame.size < HEADER_SIZE + 4 || !isSync(frame[0], frame[1])) return null
         val len = frame[2].toInt() and 0xff
         if (frame.size < HEADER_SIZE + 4 + len) return null
         return Message(
@@ -120,30 +100,46 @@ object NinebotProtocol {
     }
 
     /**
-     * Collects the notification chunks (20 bytes at a time) to complete encrypted frames. The length of a
-     * frame is taken from its header.
+     * Collects the notification chunks (20 bytes at a time) to complete encrypted frames. The buffer is
+     * scanned for the frame sync of either generation, so a frame survives arbitrary chunk boundaries,
+     * leading garbage and several frames in one chunk.
      */
     class Reassembler {
-        private val buffer = java.io.ByteArrayOutputStream()
+        private var buffer = ByteArray(0)
 
-        /** Returns the complete frame once [chunk] finishes one, otherwise null. */
-        fun feed(chunk: ByteArray): ByteArray? {
-            if (chunk.size >= 2 && chunk[0] == MAGIC[0] && chunk[1] == MAGIC[1]) {
-                buffer.reset()
+        /** Adds [chunk] and returns every frame it completes (the rest stays buffered). */
+        fun feed(chunk: ByteArray): List<ByteArray> {
+            buffer += chunk
+            val frames = ArrayList<ByteArray>()
+            while (true) {
+                var start = -1
+                for (i in 0 until buffer.size - 1) {
+                    if (isSync(buffer[i], buffer[i + 1])) {
+                        start = i
+                        break
+                    }
+                }
+                if (start < 0) {
+                    // Keep a trailing sync byte, it may be the first half of a cut frame start
+                    buffer = buffer.takeLast(if (buffer.size > 0 && buffer.last().toInt() == 0x5A) 1 else 0).toByteArray()
+                    break
+                }
+                if (start > 0) {
+                    // Drop what came before the frame, e.g. stale bytes of a lost one
+                    buffer = buffer.copyOfRange(start, buffer.size)
+                }
+                if (buffer.size < HEADER_SIZE + 1) break
+                val total = (buffer[2].toInt() and 0xff) + HEADER_SIZE + 4 + TRAILER_SIZE
+                if (buffer.size < total) break
+                frames.add(buffer.copyOf(total))
+                buffer = buffer.copyOfRange(total, buffer.size)
             }
-            if (buffer.size() == 0 && (chunk.size < 2 || chunk[0] != MAGIC[0] || chunk[1] != MAGIC[1])) {
-                return null
-            }
-            buffer.write(chunk)
-            val bytes = buffer.toByteArray()
-            if (bytes.size < HEADER_SIZE) return null
-            val total = (bytes[2].toInt() and 0xff) + HEADER_SIZE + 4 + TRAILER_SIZE
-            if (bytes.size < total) return null
-            buffer.reset()
-            return bytes.copyOf(total)
+            return frames
         }
 
-        fun reset() = buffer.reset()
+        fun reset() {
+            buffer = ByteArray(0)
+        }
     }
 }
 
@@ -159,15 +155,45 @@ enum class NinebotKers(val code: Int, override val label: Int) : LabeledEntry {
     }
 }
 
+/** A selectable value of the mode register of a scooter family ([NinebotModel.modes]). */
+interface NinebotModeEntry : LabeledEntry {
+    val code: Int
+    val shortName: String
+
+    /** Lowercase name of the entry, as stored in the preferences. */
+    val prefName: String
+}
+
 /** Riding mode of the scooter (`CTRL 0x75`). */
-enum class NinebotRideMode(val code: Int, override val label: Int, val shortName: String) : LabeledEntry {
+enum class NinebotRideMode(override val code: Int, override val label: Int, override val shortName: String) :
+    NinebotModeEntry {
     DYNAMIC(0, R.string.ninebot_mode_dynamic, "D"),
     ECO(1, R.string.ninebot_mode_eco, "Eco"),
     SPORT(2, R.string.ninebot_mode_sport, "S"),
     ;
 
+    override val prefName: String get() = name.lowercase()
+
     companion object {
         fun fromCode(code: Int): NinebotRideMode? = entries.find { it.code == code }
+    }
+}
+
+/**
+ * Sport acceleration level of the MAX G3 (`VCU 0x6E`), written only while the scooter stands
+ * still. Which level is "eco", "standard" or "max" is not confirmed, so they are plain numbers.
+ */
+enum class NinebotAcceleration(override val code: Int, override val label: Int, override val shortName: String) :
+    NinebotModeEntry {
+    LEVEL_1(1, R.string.ninebot_acceleration_1, "1"),
+    LEVEL_2(2, R.string.ninebot_acceleration_2, "2"),
+    LEVEL_3(3, R.string.ninebot_acceleration_3, "3"),
+    ;
+
+    override val prefName: String get() = name.lowercase()
+
+    companion object {
+        fun fromCode(code: Int): NinebotAcceleration? = entries.find { it.code == code }
     }
 }
 

@@ -491,6 +491,7 @@ import nodomain.freeyourgadget.gadgetbridge.devices.mijia_lywsd.MijiaXmwsdj04Coo
 import nodomain.freeyourgadget.gadgetbridge.devices.miscale.MiCompositionScaleCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.miscale.MiSmartScaleCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.ninebot.NinebotScooterCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.ninebot.SegwayMaxG3Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.moyoung.KW19BCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.onebyone.OneByoneScaleCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.moondrop.MoondropSpaceTravel2Coordinator;
@@ -1303,6 +1304,7 @@ public enum DeviceType {
     SOFLOW_SO6(SoFlowCoordinator::new),
     XIAOMI_SCOOTER_5_MAX(XiaomiScooter5MaxCoordinator::new),
     NINEBOT_KICKSCOOTER(NinebotScooterCoordinator::new),
+    SEGWAY_MAX_G3(SegwayMaxG3Coordinator::new),
     XIAOMI_HIPEE_P1(XiaomiHipeeP1Coordinator::new),
     WITHINGS_STEEL_HR(WithingsSteelHRDeviceCoordinator::new),
     WITHINGS_SCANWATCH(WithingsScanwatchDeviceCoordinator::new),
