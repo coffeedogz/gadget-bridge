@@ -108,6 +108,12 @@ public class XiaomiRpkService extends AbstractXiaomiService implements XiaomiDat
                 LOG.debug("Rpk install accepted, starting upload");
                 setDeviceBusy();
                 getSupport().getDataUploadService().setCallback(this);
+                if (cmd.getRpk().getRpkInstallStart().hasExpectedSliceLength()) {
+                    // The watch states the slice length it reassembles the upload with (4000 on
+                    // the Watch S1 Active); without it a multi-part upload arrives corrupted.
+                    getSupport().getDataUploadService().setPreferredChunkSize(
+                            cmd.getRpk().getRpkInstallStart().getExpectedSliceLength());
+                }
                 getSupport().getDataUploadService().requestUpload(XiaomiDataUploadService.TYPE_RPK, fwHelper.getBytes());
                 return;
         }

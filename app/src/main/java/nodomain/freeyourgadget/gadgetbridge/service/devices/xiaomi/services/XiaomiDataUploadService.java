@@ -55,6 +55,7 @@ public class XiaomiDataUploadService extends AbstractXiaomiService {
     private byte[] currentBytes;
 
     private int chunkSize;
+    private int preferredChunkSize = 0;
 
     public XiaomiDataUploadService(final XiaomiSupport support) {
         super(support);
@@ -82,6 +83,8 @@ public class XiaomiDataUploadService extends AbstractXiaomiService {
 
                 if (dataUploadAck.hasChunkSize()) {
                     chunkSize = dataUploadAck.getChunkSize();
+                } else if (preferredChunkSize > 0) {
+                    chunkSize = preferredChunkSize;
                 } else {
                     chunkSize = 2048;
                 }
@@ -186,9 +189,18 @@ public class XiaomiDataUploadService extends AbstractXiaomiService {
         }
     }
 
+    /**
+     * Chunk size to use when the upload start ack does not state one, for example the slice length
+     * the watch returned in the rpk install response. Cleared when the upload finishes.
+     */
+    public void setPreferredChunkSize(final int size) {
+        this.preferredChunkSize = size;
+    }
+
     private void onUploadFinish(final boolean success) {
         this.currentType = 0;
         this.currentBytes = null;
+        this.preferredChunkSize = 0;
 
         if (callback != null) {
             callback.onUploadFinish(success);

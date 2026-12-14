@@ -54,4 +54,7 @@ message RpkInfoList {
 
 message RpkInstallStart {
   optional uint32 cmd = 1;
+  // Upload slice length the watch expects for the rpk data (Mi Fitness: expectedSliceLength).
+  // 4000 on Xiaomi Watch S1 Active; parts of any other size arrive corrupted there.
+  optional uint32 expectedSliceLength = 2;
 }
