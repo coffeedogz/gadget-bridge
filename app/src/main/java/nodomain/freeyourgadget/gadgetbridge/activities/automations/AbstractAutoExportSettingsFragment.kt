@@ -106,10 +106,10 @@ abstract class AbstractAutoExportSettingsFragment(
         val prefExportLocation = findPreference<Preference>(prefKeyLocation)
         if (prefExportLocation != null) {
             prefExportLocation.setOnPreferenceClickListener {
-                val i = Intent(Intent.ACTION_CREATE_DOCUMENT)
-                i.type = exporter.getFileMimeType()
-                i.addCategory(Intent.CATEGORY_OPENABLE)
-                i.putExtra(Intent.EXTRA_TITLE, "Gadgetbridge.${exporter.getFileExtension()}")
+                // A directory is picked instead of a file, so that the persisted permission
+                // does not depend on an individual file existing - the workers resolve or
+                // re-create the export file inside the directory on every export
+                val i = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
                 i.addFlags(
                     Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or
                             Intent.FLAG_GRANT_READ_URI_PERMISSION or

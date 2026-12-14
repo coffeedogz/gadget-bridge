@@ -1138,6 +1138,7 @@
     <string name="notif_export_failed_title">Export database failed! Please check your settings.</string>
     <string name="notif_export_location_not_set">Export location not configured</string>
     <string name="notif_export_zip_failed_title">Export zip failed! Please check your settings.</string>
+    <string name="notif_export_failed_to_create_file">Failed to create a new backup file in the export location</string>
     <string name="unknown_error">Unknown error</string>
     <string name="prefs_charts_tabs">Charts tabs</string>
     <string name="prefs_charts_tabs_summary">Visible chart tabs</string>

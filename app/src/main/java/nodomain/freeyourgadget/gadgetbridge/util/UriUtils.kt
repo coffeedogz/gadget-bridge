@@ -21,6 +21,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.core.net.toUri
+import androidx.documentfile.provider.DocumentFile
 import nodomain.freeyourgadget.gadgetbridge.R
 import org.slf4j.LoggerFactory
 import java.io.IOException
@@ -143,4 +144,51 @@ object UriUtils {
         }
         return context.getString(R.string.auto_export_invalid_location, uriString)
     }
+
+    /**
+     * Whether the auto export location is a tree (directory) URI, as opposed
+     * to a single document (file) URI from the legacy file picker.
+     */
+    fun isTreeLocation(uriString: String): Boolean = DocumentsContract.isTreeUri(uriString.toUri())
+
+    /**
+     * Resolves the export target file with [fileName] inside the directory
+     * referenced by [treeUri]: returns the existing file, if any, or creates
+     * a new one. This keeps the export working even if the user moved the
+     * previous file away from the directory.
+     *
+     * Returns null if the file cannot be resolved or created.
+     */
+    fun resolveExportFileInTree(context: Context, treeUri: Uri, mimeType: String, fileName: String): ResolvedExportFile? {
+        val documentDir = DocumentFile.fromTreeUri(context, treeUri)
+        if (documentDir == null || !documentDir.isDirectory || !documentDir.canWrite()) {
+            LOG.warn("Unable to write to tree {}", treeUri)
+            return null
+        }
+
+        val existingFile = documentDir.findFile(fileName)
+        if (existingFile != null) {
+            return ResolvedExportFile(existingFile.uri, created = false)
+        }
+
+        val targetFile = documentDir.createFile(mimeType, fileName)
+        if (targetFile == null) {
+            LOG.warn("Failed to create file {} in {}", fileName, treeUri)
+            return null
+        }
+
+        return ResolvedExportFile(targetFile.uri, created = true)
+    }
+
+    /**
+     * Deletes the document referenced by [uri], if it exists.
+     */
+    fun deleteDocument(context: Context, uri: Uri): Boolean = try {
+        DocumentFile.fromSingleUri(context, uri)?.delete() ?: false
+    } catch (e: Exception) {
+        LOG.warn("Failed to delete document {}", uri, e)
+        false
+    }
+
+    data class ResolvedExportFile(val uri: Uri, val created: Boolean)
 }

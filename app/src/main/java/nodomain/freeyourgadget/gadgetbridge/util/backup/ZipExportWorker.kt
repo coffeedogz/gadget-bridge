@@ -20,6 +20,7 @@ import nodomain.freeyourgadget.gadgetbridge.GBApplication
 import nodomain.freeyourgadget.gadgetbridge.R
 import nodomain.freeyourgadget.gadgetbridge.util.GB
 import nodomain.freeyourgadget.gadgetbridge.util.GBPrefs
+import nodomain.freeyourgadget.gadgetbridge.util.UriUtils
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 
@@ -50,15 +51,36 @@ class ZipExportWorker(
             return Result.failure()
         }
 
+        val resolvedFile = resolveExportFile(dst)
+        if (resolvedFile == null) {
+            LOG.warn("Failed to resolve backup file in {}", dst)
+            onFailure(mContext.getString(R.string.notif_export_failed_to_create_file));
+            broadcastSuccess(false)
+            return Result.failure()
+        }
+
         setForegroundAsync(createForegroundInfo())
 
-        ZipBackupExportJob(mContext, this, dst.toUri()).run()
+        ZipBackupExportJob(mContext, this, resolvedFile.uri).run()
+
+        if (!success && resolvedFile.created) {
+            UriUtils.deleteDocument(mContext, resolvedFile.uri)
+        }
 
         LOG.info("Zip export completed, success={}", success)
 
         broadcastSuccess(success)
 
         return if (success) Result.success() else Result.failure()
+    }
+
+    private fun resolveExportFile(dst: String): UriUtils.ResolvedExportFile? {
+        if (!UriUtils.isTreeLocation(dst)) {
+            return UriUtils.ResolvedExportFile(dst.toUri(), created = false)
+        }
+
+        val fileName = "Gadgetbridge.${PeriodicZipExporter.getFileExtension()}"
+        return UriUtils.resolveExportFileInTree(mContext, dst.toUri(), PeriodicZipExporter.getFileMimeType(), fileName)
     }
 
     override fun onProgress(progress: Int, message: String?) {

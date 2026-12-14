@@ -10,6 +10,7 @@ import nodomain.freeyourgadget.gadgetbridge.GBApplication
 import nodomain.freeyourgadget.gadgetbridge.R
 import nodomain.freeyourgadget.gadgetbridge.util.GB
 import nodomain.freeyourgadget.gadgetbridge.util.GBPrefs
+import nodomain.freeyourgadget.gadgetbridge.util.UriUtils
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import java.io.IOException
@@ -38,9 +39,17 @@ class DatabaseExportWorker(
             return Result.failure()
         }
 
+        val resolvedFile = resolveExportFile(dst)
+        if (resolvedFile == null) {
+            LOG.warn("Failed to resolve backup file in {}", dst)
+            GB.updateExportFailedNotification(mContext.getString(R.string.notif_export_failed_to_create_file), mContext)
+            broadcastSuccess(false)
+            return Result.failure()
+        }
+
         try {
-            val outputStream = mContext.contentResolver.openOutputStream(dst.toUri())
-                ?: throw IOException("Unable to open $dst for writing")
+            val outputStream = mContext.contentResolver.openOutputStream(resolvedFile.uri)
+                ?: throw IOException("Unable to open ${resolvedFile.uri} for writing")
             outputStream.use { out ->
                 GBApplication.app().databaseManager.exportDB(out)
             }
@@ -49,9 +58,12 @@ class DatabaseExportWorker(
                 putLong(GBPrefs.AUTO_EXPORT_DB_LAST_EXECUTION, System.currentTimeMillis())
             }
         } catch (e: Exception) {
-            GB.updateExportFailedNotification(mContext.getString(R.string.notif_export_failed_title), mContext)
             LOG.error("Exception while exporting DB", e)
+            if (resolvedFile.created) {
+                UriUtils.deleteDocument(mContext, resolvedFile.uri)
+            }
             broadcastSuccess(false)
+            GB.updateExportFailedNotification(mContext.getString(R.string.notif_export_failed_title), mContext)
             return Result.failure()
         }
 
@@ -60,6 +72,15 @@ class DatabaseExportWorker(
         broadcastSuccess(true)
 
         return Result.success()
+    }
+
+    private fun resolveExportFile(dst: String): UriUtils.ResolvedExportFile? {
+        if (!UriUtils.isTreeLocation(dst)) {
+            return UriUtils.ResolvedExportFile(dst.toUri(), created = false)
+        }
+
+        val fileName = "Gadgetbridge.${PeriodicDbExporter.getFileExtension()}"
+        return UriUtils.resolveExportFileInTree(mContext, dst.toUri(), PeriodicDbExporter.getFileMimeType(), fileName)
     }
 
     private fun broadcastSuccess(success: Boolean) {
