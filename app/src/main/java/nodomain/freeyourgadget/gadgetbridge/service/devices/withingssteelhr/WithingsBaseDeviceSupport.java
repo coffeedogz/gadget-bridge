@@ -204,15 +204,28 @@ public abstract class WithingsBaseDeviceSupport extends AbstractBTLESingleDevice
     private volatile long lastAcknowledgedNotificationMs;
     /**
      * How long (ms) after sending an ADDED event to wait for a Control Point request
-     * before declaring an ANCS stall.  The watch normally issues CP within ~200ms.
-     * Thirty seconds is far above the normal sub-second response while limiting how
-     * long notifications remain blocked behind a stale ANCS session.
+     * before declaring an ANCS stall.  The watch normally issues CP within ~200ms
+     * (worst case seen in ScanWatch 2 logs: ~2s). A stalled session never recovers on
+     * its own, so every extra second here is a second of delay for the notification.
      */
-    private static final long ANCS_STALL_THRESHOLD_MS = 30_000;
+    static final long ANCS_STALL_THRESHOLD_MS = 10_000;
     /**
-     * Minimum interval between ANCS recovery attempts to avoid hammering.
+     * Minimum interval between ANCS recovery attempts to avoid hammering. The watch
+     * can stall again right after a recovery; a long cooldown then leaves every
+     * notification of the next minutes undelivered. Replayed notifications are not
+     * watched again, so only new, ignored notifications can trigger another attempt.
      */
-    private static final long ANCS_RECOVERY_COOLDOWN_MS = 180_000;
+    static final long ANCS_RECOVERY_COOLDOWN_MS = 15_000;
+    /**
+     * A working watch fetches a notification within ~0.5 s. If it has not fully fetched
+     * one this long after its ADDED (nothing requested, or the AppId only), its ANCS
+     * client is stuck and will not show it until the next reconnection. Short enough
+     * for an incoming call to still be ringing after the reconnection.
+     */
+    static final long ANCS_FETCH_STALL_THRESHOLD_MS = 2_500;
+    private final Runnable ancsFetchStallCheckRunnable = this::checkAncsFetchStall;
+    /** Notifications announced this recently are announced again after a mid-connection re-subscription. */
+    static final long ANCS_RESUBSCRIPTION_WINDOW_MS = 30_000;
     private volatile long lastAncsRecoveryAttemptMs;
     private final Runnable ancsStallCheckRunnable = this::checkAncsStall;
 
@@ -562,6 +575,9 @@ public abstract class WithingsBaseDeviceSupport extends AbstractBTLESingleDevice
                 || callSpec.getCommand() == CallSpec.CALL_END
                 || callSpec.getCommand() == CallSpec.CALL_REJECT
                 || callSpec.getCommand() == CallSpec.CALL_ACCEPT) {
+            // Also for a missed call: without REMOVED the watch keeps vibrating and ignores
+            // every following call. REMOVED keeps the original category; the
+            // "dialerApp-missed" notification from the dialer follows.
             logger.info("Clearing incoming call state for command {}", callSpec.getCommand());
             notificationProvider.clearActiveIncomingCall();
         } else {
@@ -601,6 +617,7 @@ public abstract class WithingsBaseDeviceSupport extends AbstractBTLESingleDevice
             lastControlPointWriteMs = 0;
             lastAcknowledgedNotificationMs = 0;
             backgroundTasksHandler.removeCallbacks(ancsStallCheckRunnable);
+            backgroundTasksHandler.removeCallbacks(ancsFetchStallCheckRunnable);
         } else if (newState == BluetoothGatt.STATE_DISCONNECTED) {
             clearStaleSyncState("disconnect");
         }
@@ -660,9 +677,19 @@ public abstract class WithingsBaseDeviceSupport extends AbstractBTLESingleDevice
             final UUID characteristicUuid = descriptor.getCharacteristic().getUuid();
             final boolean enabled = isNotificationCccEnabled(value);
             if (characteristicUuid.equals(getActiveWithingsUUIDs().NOTIFICATION_SOURCE_CHARACTERISTIC_UUID)) {
+                // A subscription while the session is already up means the watch
+                // restarted its ANCS client; announce current notifications again.
+                final boolean resubscription = enabled && ancsNotificationSourceSubscribed
+                        && withingsProtocolReady && !syncInProgress && !ancsAwaitingCccReadyEnable;
                 ancsNotificationSourceSubscribed = enabled;
                 logger.info("ANCS Notification Source CCC {}", enabled ? "enabled" : "disabled");
                 maybeHandleAncsSubscriptionsReady();
+                if (resubscription) {
+                    backgroundTasksHandler.postDelayed(() -> {
+                        final int resent = notificationProvider.resendAfterResubscription(ANCS_RESUBSCRIPTION_WINDOW_MS);
+                        logger.info("ANCS re-subscription during connection: announced {} notification(s) again", resent);
+                    }, 300);
+                }
             } else if (characteristicUuid.equals(getActiveWithingsUUIDs().DATA_SOURCE_CHARACTERISTIC_UUID)) {
                 ancsDataSourceSubscribed = enabled;
                 logger.info("ANCS Data Source CCC {}", enabled ? "enabled" : "disabled");
@@ -889,6 +916,8 @@ public abstract class WithingsBaseDeviceSupport extends AbstractBTLESingleDevice
             // Track ADDED events for stall detection.
             if (notificationSource.getEventID() == AncsConstants.EVENT_ID_NOTIFICATION_ADDED) {
                 scheduleAncsStallCheck();
+                backgroundTasksHandler.removeCallbacks(ancsFetchStallCheckRunnable);
+                backgroundTasksHandler.postDelayed(ancsFetchStallCheckRunnable, ANCS_FETCH_STALL_THRESHOLD_MS);
             }
         } catch (IOException e) {
             logger.error("Could not send notification.", e);
@@ -906,7 +935,8 @@ public abstract class WithingsBaseDeviceSupport extends AbstractBTLESingleDevice
             ServerTransactionBuilder builder = performServer("dataSourceNotification");
             byte[] data = response.serialize();
             int offset = 0;
-            for (byte[] chunk : chunkAncsDataSourcePayload(data)) {
+            // Like the official app: Data Source chunks of MTU-3 bytes
+            for (byte[] chunk : chunkAncsDataSourcePayload(data, Math.max(20, getMTU() - 3))) {
                 logger.debug("Sending ANCS DataSource chunk offset={}, length={}, total={}", offset, chunk.length, data.length);
                 builder.notifyCharacteristicChanged(getServerDevice(), dataSourceCharacteristic, chunk);
                 offset += chunk.length;
@@ -919,7 +949,10 @@ public abstract class WithingsBaseDeviceSupport extends AbstractBTLESingleDevice
     }
 
     static List<byte[]> chunkAncsDataSourcePayload(final byte[] data) {
-        final int chunkSize = 20;
+        return chunkAncsDataSourcePayload(data, 20);
+    }
+
+    static List<byte[]> chunkAncsDataSourcePayload(final byte[] data, final int chunkSize) {
         final List<byte[]> chunks = new ArrayList<>((data.length / chunkSize) + 1);
         for (int offset = 0; offset < data.length; offset += chunkSize) {
             final int length = Math.min(chunkSize, data.length - offset);
@@ -1253,14 +1286,48 @@ public abstract class WithingsBaseDeviceSupport extends AbstractBTLESingleDevice
         }
 
         lastAncsRecoveryAttemptMs = now;
-        logger.warn("ANCS stall detected: no CP write for {}ms after ADDED (lastCP={}ms ago). " +
+        logger.warn("ANCS stall detected: no CP write for {}ms after ADDED (lastCP={}ms ago, pending={}). " +
                         "Disconnecting to restore ANCS subscriptions",
                 timeSinceLastAdded,
-                lastControlPointWriteMs > 0 ? (now - lastControlPointWriteMs) : -1);
+                lastControlPointWriteMs > 0 ? (now - lastControlPointWriteMs) : -1,
+                notificationProvider.getPendingCount());
         if (isConnected()) {
             disconnect();
             backgroundTasksHandler.postDelayed(() -> {
                 logger.info("Reconnecting after ANCS stall recovery");
+                connect();
+            }, 1500);
+        } else {
+            connect();
+        }
+    }
+
+    /**
+     * Reconnects when a notification added after the last recovery is still not
+     * fully fetched {@link #ANCS_FETCH_STALL_THRESHOLD_MS} after its ADDED. Only
+     * notifications added after the last recovery count, so one notification can trigger
+     * at most one reconnection.
+     */
+    private void checkAncsFetchStall() {
+        final long now = System.currentTimeMillis();
+        final long oldestMs = notificationProvider.getOldestUnfinishedTimestampAfter(lastAncsRecoveryAttemptMs);
+        if (oldestMs == 0) {
+            return;
+        }
+        final long dueMs = Math.max(oldestMs + ANCS_FETCH_STALL_THRESHOLD_MS,
+                lastAncsRecoveryAttemptMs + ANCS_RECOVERY_COOLDOWN_MS);
+        if (now < dueMs) {
+            backgroundTasksHandler.removeCallbacks(ancsFetchStallCheckRunnable);
+            backgroundTasksHandler.postDelayed(ancsFetchStallCheckRunnable, dueMs - now);
+            return;
+        }
+        lastAncsRecoveryAttemptMs = now;
+        logger.warn("ANCS fetch stall: notification not fully fetched {}ms after ADDED (pending={}). Reconnecting",
+                now - oldestMs, notificationProvider.getPendingCount());
+        if (isConnected()) {
+            disconnect();
+            backgroundTasksHandler.postDelayed(() -> {
+                logger.info("Reconnecting after ANCS fetch stall recovery");
                 connect();
             }, 1500);
         } else {

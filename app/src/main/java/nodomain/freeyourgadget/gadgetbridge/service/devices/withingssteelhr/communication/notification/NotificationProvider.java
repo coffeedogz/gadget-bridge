@@ -64,6 +64,24 @@ public class NotificationProvider {
     private final WithingsBaseDeviceSupport support;
     private static final int RECENT_NOTIFICATION_CACHE_SIZE = 256;
     private volatile Integer activeIncomingCallUid;
+    // ANCS category and flags of each ADDED, so that REMOVED carries them too, as iOS
+    // does. The watch keeps a ringing call alive when REMOVED arrives with category 0.
+    private final Map<Integer, byte[]> sentCategoryAndFlags = java.util.Collections.synchronizedMap(
+            new LinkedHashMap<Integer, byte[]>() {
+                @Override
+                protected boolean removeEldestEntry(final Map.Entry<Integer, byte[]> eldest) {
+                    return size() > 64;
+                }
+            });
+
+    // When each UID was last announced with ADDED (dropped on REMOVED).
+    private final Map<Integer, Long> sentAtMs = java.util.Collections.synchronizedMap(
+            new LinkedHashMap<Integer, Long>() {
+                @Override
+                protected boolean removeEldestEntry(final Map.Entry<Integer, Long> eldest) {
+                    return size() > 64;
+                }
+            });
 
     /**
      * How long a pending notification can sit without the watch requesting its
@@ -93,11 +111,7 @@ public class NotificationProvider {
         // Clean up stale pending notifications (watch skipped PHASE2)
         evictStalePending(state);
 
-        NotificationSource notificationSource = new NotificationSource(spec.getId(),
-                                                                        AncsConstants.EVENT_ID_NOTIFICATION_ADDED,
-                                                                        AncsConstants.EVENT_FLAGS_IMPORTANT,
-                                                                        mapNotificationType(spec.getType()),
-                                                                        (byte)1);
+        NotificationSource notificationSource = createAddedNotificationSource(spec.getId(), spec);
 
         final int uid = notificationSource.getNotificationUID();
 
@@ -152,10 +166,16 @@ public class NotificationProvider {
     }
 
     private NotificationSource createAddedNotificationSource(final int uid, final NotificationSpec spec) {
+        final byte flags = AncsConstants.EVENT_FLAGS_IMPORTANT;
+        final byte category = isDialerMissedCall(spec)
+                ? AncsConstants.CATEGORY_ID_MISSED_CALL
+                : mapNotificationType(spec.getType());
+        sentCategoryAndFlags.put(uid, new byte[]{category, flags});
+        sentAtMs.put(uid, System.currentTimeMillis());
         return new NotificationSource(uid,
                 AncsConstants.EVENT_ID_NOTIFICATION_ADDED,
-                AncsConstants.EVENT_FLAGS_IMPORTANT,
-                mapNotificationType(spec.getType()),
+                flags,
+                category,
                 (byte) 1);
     }
 
@@ -202,11 +222,14 @@ public class NotificationProvider {
     public long handleNotificationAttributeRequest(GetNotificationAttributes request) {
         logger.debug("Request has ID: " + request.getNotificationUID());
         final NotificationState state = getState();
-        final long requestTimestampMs = System.currentTimeMillis();
 
         NotificationSpec spec = null;
         PendingNotification pending = state.pendingNotifications.get(request.getNotificationUID());
-        long acknowledgedNotificationMs = requestTimestampMs;
+        // Only a request for a pending notification acknowledges older pending ones.
+        // Requests for removed or already completed UIDs (typical right after a
+        // reconnect, or when the user re-opens a notification on the watch) say
+        // nothing about newer ADDED events and must not hide an ANCS stall.
+        long acknowledgedNotificationMs = 0;
         if (pending != null) {
             pending.attributesRequested = true;
             spec = pending.spec;
@@ -263,11 +286,17 @@ public class NotificationProvider {
                 // For messaging apps: sender name (e.g., "~ Bogo", "~ Carlos Mora")
                 // For other apps (Gotify, etc.): title if available, otherwise app name
                 complete = true;
-                value = getWithingsTitle(spec, support.prefersLatestConversationNotification());
+                if (isDialerMissedCall(spec) && spec.getBody() != null) {
+                    // The official app puts the caller in the title of a missed call
+                    value = spec.getBody();
+                } else {
+                    value = getWithingsTitle(spec, support.prefersLatestConversationNotification());
+                }
             }
             if (requestedAttribute.getAttributeID() == 2) {
                 // attr2 = subtitle -- official app always sends empty string here.
-                // The watch displays "{attr1} - {attr3}", so attr2 is unused.
+                // The watch displays "{attr1} - {attr3}"; with a non-empty subtitle
+                // (e.g. Android subText) it fetched the notification but did not show it.
                 complete = true;
                 value = "";
             }
@@ -276,7 +305,12 @@ public class NotificationProvider {
                 // For messaging apps: message content
                 // For other apps: body text, or title if body is absent
                 complete = true;
-                value = getWithingsBody(spec, support.prefersLatestConversationNotification());
+                if (spec != null && (spec.getType() == NotificationType.GENERIC_PHONE || isDialerMissedCall(spec))) {
+                    // The official app sends calls with the caller only (empty message)
+                    value = "";
+                } else {
+                    value = getWithingsBody(spec, support.prefersLatestConversationNotification());
+                }
             }
 
             if (value != null) {
@@ -326,6 +360,72 @@ public class NotificationProvider {
         return oldestTimestampMs == Long.MAX_VALUE ? 0 : oldestTimestampMs;
     }
 
+    /**
+     * Timestamp of the oldest notification added after {@code addedAfterMs} that the
+     * watch has not fully fetched yet (nothing requested, or AppId only), else 0.
+     * A working ANCS client fetches a notification within ~0.5 s.
+     */
+    public long getOldestUnfinishedTimestampAfter(final long addedAfterMs) {
+        final NotificationState state = getState();
+        long oldestTimestampMs = Long.MAX_VALUE;
+        for (PendingNotification pending : state.pendingNotifications.values()) {
+            if (!pending.replayedAfterRecovery && pending.timestampMs > addedAfterMs) {
+                oldestTimestampMs = Math.min(oldestTimestampMs, pending.timestampMs);
+            }
+        }
+        return oldestTimestampMs == Long.MAX_VALUE ? 0 : oldestTimestampMs;
+    }
+
+    /**
+     * The watch sometimes writes its ANCS CCC descriptors again in the middle
+     * of a connection (seen ~2.5 s after it fetched an incoming call) and then shows
+     * nothing. The ANCS specification asks the provider to announce every existing
+     * notification again after a subscription; do that for the active incoming call
+     * and for notifications announced within {@code windowMs} that are still present
+     * on the phone. They are sent as new (not pre-existing) so that the watch alerts.
+     *
+     * @return the number of notifications announced again
+     */
+    public int resendAfterResubscription(final long windowMs) {
+        final NotificationState state = getState();
+        final long now = System.currentTimeMillis();
+        final Integer callUid = activeIncomingCallUid;
+        final List<Map.Entry<Integer, Long>> candidates;
+        synchronized (sentAtMs) {
+            candidates = new ArrayList<>(sentAtMs.entrySet());
+        }
+        candidates.sort(Comparator.comparingLong(Map.Entry::getValue));
+
+        int resent = 0;
+        for (Map.Entry<Integer, Long> entry : candidates) {
+            final int uid = entry.getKey();
+            final boolean isCall = callUid != null && callUid == uid;
+            if (!isCall && now - entry.getValue() > windowMs) {
+                continue;
+            }
+            NotificationSpec spec = null;
+            final PendingNotification pending = state.pendingNotifications.get(uid);
+            if (pending != null) {
+                spec = pending.spec;
+            } else {
+                synchronized (state.recentlyCompletedNotifications) {
+                    spec = state.recentlyCompletedNotifications.get(uid);
+                }
+            }
+            if (spec == null) {
+                continue;
+            }
+            state.pendingNotifications.put(uid, new PendingNotification(spec, nextPendingTimestamp(state)));
+            support.sendAncsNotificationSourceNotification(createAddedNotificationSource(uid, spec));
+            resent++;
+        }
+        return resent;
+    }
+
+    public int getPendingCount() {
+        return getState().pendingNotifications.size();
+    }
+
     private static long nextPendingTimestamp(final NotificationState state) {
         synchronized (state) {
             state.lastAssignedPendingTimestampMs = Math.max(
@@ -368,10 +468,15 @@ public class NotificationProvider {
     }
 
     private void sendNotificationRemoved(final int notificationUID) {
+        sentAtMs.remove(notificationUID);
+        final byte[] sent = sentCategoryAndFlags.remove(notificationUID);
+        final byte flags = sent != null ? sent[1] : AncsConstants.EVENT_FLAGS_IMPORTANT;
+        final byte category = sent != null ? sent[0] : (byte) 0;
+        logger.debug("Withings REMOVED UID={} with category={} flags={}", notificationUID, category, flags);
         NotificationSource notificationSource = new NotificationSource(notificationUID,
                                                                         AncsConstants.EVENT_ID_NOTIFICATION_REMOVED,
-                                                                        AncsConstants.EVENT_FLAGS_IMPORTANT,
-                                                                        (byte)0,
+                                                                        flags,
+                                                                        category,
                                                                         (byte)0);
         support.sendAncsNotificationSourceNotification(notificationSource);
     }
@@ -457,7 +562,20 @@ public class NotificationProvider {
             return WITHINGS_DIALER_APP_ID + "-ringing";
         }
 
+        if (isDialerMissedCall(spec)) {
+            // The official Withings app announces missed calls as
+            // "dialerApp-missed", category MissedCall, caller in the title.
+            return WITHINGS_DIALER_APP_ID + "-missed";
+        }
+
         return spec.getSourceAppId();
+    }
+
+    static boolean isDialerMissedCall(final NotificationSpec spec) {
+        return spec != null
+                && spec.getType() != NotificationType.GENERIC_PHONE
+                && spec.getSourceAppId() != null
+                && spec.getSourceAppId().toLowerCase(java.util.Locale.ROOT).contains("dialer");
     }
 
     private boolean matchesSourceAppId(final NotificationSpec notificationSpec, final String normalizedSourceAppId) {

@@ -78,18 +78,19 @@ public class WithingsBaseDeviceSupportTest {
 
     @Test
     public void ancsStallCheckUsesOldestPendingDeadline() {
-        assertEquals(20_000L, WithingsBaseDeviceSupport.calculateAncsStallCheckDelay(
-                20_000L,
-                10_000L,
-                0L));
+        final long oldestPending = 10_000L;
+        final long now = oldestPending + 2_000L;
+        assertEquals(WithingsBaseDeviceSupport.ANCS_STALL_THRESHOLD_MS - 2_000L,
+                WithingsBaseDeviceSupport.calculateAncsStallCheckDelay(now, oldestPending, 0L));
     }
 
     @Test
     public void ancsStallCheckWaitsUntilRecoveryCooldownExpires() {
-        assertEquals(150_000L, WithingsBaseDeviceSupport.calculateAncsStallCheckDelay(
-                50_000L,
-                10_000L,
-                20_000L));
+        final long lastRecovery = 20_000L;
+        final long oldestPending = lastRecovery + 1_000L;
+        final long now = oldestPending + WithingsBaseDeviceSupport.ANCS_STALL_THRESHOLD_MS;
+        assertEquals(lastRecovery + WithingsBaseDeviceSupport.ANCS_RECOVERY_COOLDOWN_MS - now,
+                WithingsBaseDeviceSupport.calculateAncsStallCheckDelay(now, oldestPending, lastRecovery));
     }
 
     @Test

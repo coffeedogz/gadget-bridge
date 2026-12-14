@@ -236,6 +236,27 @@ public class NotificationProviderTest extends TestBase {
     }
 
     @Test
+    public void testRequestForUnknownNotificationDoesNotAcknowledgePendingOnes() {
+        final WithingsBaseDeviceSupport support = mock(WithingsBaseDeviceSupport.class);
+        final GBDevice device = mock(GBDevice.class);
+        when(device.getAddress()).thenReturn("00:11:22:33:44:AB");
+        when(support.getDevice()).thenReturn(device);
+        final NotificationProvider provider = new NotificationProvider(support);
+
+        final NotificationSpec pending = new NotificationSpec(601);
+        pending.setType(NotificationType.TELEGRAM);
+        provider.notifyClient(pending);
+
+        // After a reconnect the watch may first ask for a UID that was already removed
+        final GetNotificationAttributes request = new GetNotificationAttributes();
+        request.setNotificationUID(600);
+        final long acknowledgedTimestamp = provider.handleNotificationAttributeRequest(request);
+
+        assertEquals(0, acknowledgedTimestamp);
+        assertTrue(provider.getOldestUnrequestedTimestampAfter(acknowledgedTimestamp) > 0);
+    }
+
+    @Test
     public void testMissingNotificationIsRemovedAfterEmptyResponse() {
         final WithingsBaseDeviceSupport support = mock(WithingsBaseDeviceSupport.class);
         final GBDevice device = mock(GBDevice.class);
@@ -338,5 +359,115 @@ public class NotificationProviderTest extends TestBase {
         }
 
         return -1;
+    }
+
+    private static NotificationProvider newProvider(final WithingsBaseDeviceSupport support, final String address) {
+        final GBDevice device = mock(GBDevice.class);
+        when(device.getAddress()).thenReturn(address);
+        when(support.getDevice()).thenReturn(device);
+        return new NotificationProvider(support);
+    }
+
+    private static void requestFullFetch(final NotificationProvider provider, final int uid) {
+        final GetNotificationAttributes request = new GetNotificationAttributes();
+        request.setNotificationUID(uid);
+        final RequestedNotificationAttribute title = new RequestedNotificationAttribute();
+        title.setAttributeID((byte) 1);
+        request.addAttribute(title);
+        provider.handleNotificationAttributeRequest(request);
+    }
+
+    @Test
+    public void testMissedCallUsesMissedDialerAppIdAndCategory() {
+        final WithingsBaseDeviceSupport support = mock(WithingsBaseDeviceSupport.class);
+        final NotificationProvider provider = newProvider(support, "00:11:22:33:44:A1");
+
+        final NotificationSpec missed = new NotificationSpec(501);
+        missed.setSourceAppId("com.samsung.android.dialer");
+        missed.setType(NotificationType.UNKNOWN);
+        assertEquals("dialerApp-missed", NotificationProvider.getWithingsSourceAppId(missed));
+
+        provider.notifyClient(missed);
+        final ArgumentCaptor<NotificationSource> sourceCaptor = ArgumentCaptor.forClass(NotificationSource.class);
+        verify(support).sendAncsNotificationSourceNotification(sourceCaptor.capture());
+        assertEquals(AncsConstants.CATEGORY_ID_MISSED_CALL, sourceCaptor.getValue().serialize()[2]);
+    }
+
+    @Test
+    public void testRemovedKeepsCategoryOfAdded() {
+        final WithingsBaseDeviceSupport support = mock(WithingsBaseDeviceSupport.class);
+        final NotificationProvider provider = newProvider(support, "00:11:22:33:44:A2");
+
+        final NotificationSpec call = new NotificationSpec(502);
+        call.setSourceAppId("com.android.dialer");
+        call.setType(NotificationType.GENERIC_PHONE);
+        provider.notifyClient(call);
+        provider.onDeleteNotification(call.getId());
+
+        final ArgumentCaptor<NotificationSource> sourceCaptor = ArgumentCaptor.forClass(NotificationSource.class);
+        verify(support, times(2)).sendAncsNotificationSourceNotification(sourceCaptor.capture());
+        final byte[] added = sourceCaptor.getAllValues().get(0).serialize();
+        final byte[] removed = sourceCaptor.getAllValues().get(1).serialize();
+        assertEquals(AncsConstants.EVENT_ID_NOTIFICATION_REMOVED, removed[0]);
+        assertEquals(added[2], removed[2]);
+    }
+
+    @Test
+    public void testAppIdOnlyFetchStillCountsAsUnfinished() {
+        final WithingsBaseDeviceSupport support = mock(WithingsBaseDeviceSupport.class);
+        final NotificationProvider provider = newProvider(support, "00:11:22:33:44:A3");
+
+        final NotificationSpec spec = new NotificationSpec(503);
+        spec.setType(NotificationType.TELEGRAM);
+        provider.notifyClient(spec);
+
+        final GetNotificationAttributes request = new GetNotificationAttributes();
+        request.setNotificationUID(spec.getId());
+        final RequestedNotificationAttribute appIdentifier = new RequestedNotificationAttribute();
+        appIdentifier.setAttributeID((byte) 0);
+        request.addAttribute(appIdentifier);
+        provider.handleNotificationAttributeRequest(request);
+        assertTrue(provider.getOldestUnfinishedTimestampAfter(0) != 0);
+
+        requestFullFetch(provider, spec.getId());
+        assertEquals(0, provider.getOldestUnfinishedTimestampAfter(0));
+    }
+
+    @Test
+    public void testRecentNotificationsAreAnnouncedAgainAfterResubscription() {
+        final WithingsBaseDeviceSupport support = mock(WithingsBaseDeviceSupport.class);
+        final NotificationProvider provider = newProvider(support, "00:11:22:33:44:A4");
+
+        final NotificationSpec fetched = new NotificationSpec(504);
+        fetched.setType(NotificationType.TELEGRAM);
+        provider.notifyClient(fetched);
+        requestFullFetch(provider, fetched.getId());
+
+        final NotificationSpec removed = new NotificationSpec(505);
+        removed.setType(NotificationType.TELEGRAM);
+        provider.notifyClient(removed);
+        provider.onDeleteNotification(removed.getId());
+
+        assertEquals(0, provider.resendAfterResubscription(-1));
+        assertEquals(1, provider.resendAfterResubscription(30_000));
+        final ArgumentCaptor<NotificationSource> sourceCaptor = ArgumentCaptor.forClass(NotificationSource.class);
+        verify(support, times(4)).sendAncsNotificationSourceNotification(sourceCaptor.capture());
+        final NotificationSource resent = sourceCaptor.getAllValues().get(3);
+        assertEquals(504, resent.getNotificationUID());
+        assertEquals(AncsConstants.EVENT_ID_NOTIFICATION_ADDED, resent.getEventID());
+    }
+
+    @Test
+    public void testActiveCallIsAnnouncedAgainAfterResubscriptionWhateverItsAge() {
+        final WithingsBaseDeviceSupport support = mock(WithingsBaseDeviceSupport.class);
+        final NotificationProvider provider = newProvider(support, "00:11:22:33:44:A5");
+
+        final NotificationSpec call = new NotificationSpec(506);
+        call.setSourceAppId("com.android.dialer");
+        call.setType(NotificationType.GENERIC_PHONE);
+        provider.notifyClient(call);
+        requestFullFetch(provider, call.getId());
+
+        assertEquals(1, provider.resendAfterResubscription(-1));
     }
 }
