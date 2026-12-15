@@ -6989,4 +6989,31 @@ The result is the average of all the measurements.</string>
     <string name="magic_touch_head_init_title">Massage head init</string>
     <string name="magic_touch_unplug_charger">Unplug the charger to control the massager</string>
     <string name="magic_touch_turn_on_first">Turn the massager on first</string>
+    <string name="devicetype_qcy_melobuds_pro" translatable="false">QCY MeloBuds Pro</string>
+    <string name="qcy_audio_connection">Audio connection</string>
+    <string name="qcy_audio_connection_info">The earbuds have two Bluetooth connections: Low Energy for settings and battery, and Classic for music and calls. Gadgetbridge only uses Low Energy. Pair the other one in the Bluetooth settings of the phone, and do not add it to Gadgetbridge.</string>
+    <string name="qcy_noise_scene">Noise cancelling scene</string>
+    <string name="qcy_noise_scene_commuting">Commuting</string>
+    <string name="qcy_noise_scene_noisy">Noisy</string>
+    <string name="qcy_equalizer_heavy_bass">Heavy bass</string>
+    <string name="qcy_custom_equalizer_summary">Change a preset with ten frequency bands</string>
+    <string name="qcy_custom_equalizer_base">Based on preset: %1$s</string>
+    <string name="qcy_equalizer_band">%1$s Hz</string>
+    <string name="qcy_equalizer_master_gain_summary">Lower this if the sound is distorted</string>
+    <string name="qcy_beep_volume">Beep volume</string>
+    <string name="qcy_sleeping_mode_summary">Disables the touch controls until the earbuds are put in the charging case</string>
+    <string name="qcy_ldac_summary">Turns off the dual device mode and spatial audio. The earbuds restart.</string>
+    <string name="qcy_dual_connection_summary">Turns off LDAC. The earbuds restart.</string>
+    <string name="qcy_name_summary">%1$s\nA new name is used after the earbuds restart</string>
+    <string name="qcy_reset_summary">Resets the settings of the earbuds, but keeps the pairing. The earbuds restart.</string>
+    <string name="qcy_reset_confirmation">Reset the touch controls, the equalizer and all other settings of the earbuds?</string>
+    <string name="qcy_power_timer">Power off timer</string>
+    <string name="qcy_power_timer_custom">Power off timer (minutes)</string>
+    <string name="qcy_power_off_on_disconnect">Power off without Bluetooth connection</string>
+    <string name="qcy_wear_detection_summary">The music can pause unexpectedly if the earbuds do not fit well</string>
+    <string name="qcy_wear_music">Music control</string>
+    <string name="qcy_wear_music_pause_resume">Pause when taken off, resume when put on</string>
+    <string name="qcy_wear_music_pause">Pause when taken off</string>
+    <string name="qcy_wear_music_pause_resume_both">Pause when taken off, resume when both are put on</string>
+    <string name="qcy_wear_noise_control_summary">Turn off when taken off, turn on when put on</string>
 </resources>

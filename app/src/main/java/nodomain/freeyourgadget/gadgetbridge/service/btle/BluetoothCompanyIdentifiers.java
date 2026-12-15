@@ -19,4 +19,7 @@ public final class BluetoothCompanyIdentifiers {
 
     /// Zhong Shan City Richsound Electronic Industrial Ltd. (the ID Harman/JBL headsets report)
     public static final int ZHONGSHAN_CITY_RICHSOUND_ELECTRONIC_INDUSTRIAL_LTD = 0x0ECB;
+
+    /// Not assigned by the Bluetooth SIG, but used by QCY earbuds
+    public static final int QCY = 0x521C;
 }

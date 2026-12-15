@@ -550,6 +550,7 @@ import nodomain.freeyourgadget.gadgetbridge.devices.polar.PolarH10DeviceCoordina
 import nodomain.freeyourgadget.gadgetbridge.devices.polar.PolarH9DeviceCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.bose.NC700Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.bose.QC35Coordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.qcy.QcyMeloBudsProCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.qhybrid.QHybridCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.qnscale.QnScaleCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.realme.RealmeBudsAir5ProCoordinator;
@@ -1193,6 +1194,7 @@ public enum DeviceType {
     SOUNDCORE_P42I(SoundcoreP42iCoordinator::new),
     SOUNDCORE_V20I(SoundcoreV20iCoordinator::new),
     SOUNDPEATS_Q3_PRO(SoundpeatsQ3ProCoordinator::new),
+    QCY_MELOBUDS_PRO(QcyMeloBudsProCoordinator::new),
     BASEUS_BOWIE_MC1(BaseusBowieMc1Coordinator::new),
     HAYLOU_S35_ANC(HaylouS35AncCoordinator::new),
     MOONDROP_SPACE_TRAVEL(MoondropSpaceTravelCoordinator::new),
