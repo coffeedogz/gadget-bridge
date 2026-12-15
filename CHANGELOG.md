@@ -74,6 +74,7 @@
 * Huawei: Sync altitude data (no UI)
 * ID115: Add alarms
 * Mi Band 6: Improve workout details parsing
+* Navigation: Alert again when a Google Maps turn is near or after passing one
 * Nothing Ear/CMF Buds: Add noise control quick actions
 * Pebble: Add SpO2 support
 * Pebble: Fix connection sequence number reset
