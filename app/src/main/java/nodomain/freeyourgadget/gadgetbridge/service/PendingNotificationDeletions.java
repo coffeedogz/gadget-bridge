@@ -34,7 +34,8 @@ import java.util.Map;
 /**
  * Per device, the notifications handed to it over a live link, and the deletions of those that
  * arrived while it had no live link, e.g. while it was connecting, waiting to reconnect or out of
- * range, held until it is initialized again.
+ * range, held until it is initialized again. Deletions that could not be sent then are held until
+ * the next time, see {@link #putBack(String, List)}.
  * <p>
  * Such a notification may still be shown on the device once it is back, so its deletion is
  * delivered then. The deletion of a notification the device never got is not held: the phone
@@ -131,7 +132,8 @@ public class PendingNotificationDeletions {
 
     /**
      * @return the deferred deletions of the device in the order they arrived, which are forgotten;
-     * an empty list if there are none
+     * an empty list if there are none. Those that could not be sent are put back with
+     * {@link #putBack(String, List)}.
      */
     @NonNull
     public List<Integer> take(@NonNull final String deviceAddress) {
@@ -143,6 +145,48 @@ public class PendingNotificationDeletions {
             return new ArrayList<>();
         }
         return new ArrayList<>(ids);
+    }
+
+    /**
+     * Puts deletions taken with {@link #take(String)} back that could not be sent, so they are sent
+     * on the next connection, as the device still shows the notifications. They are older than
+     * the deletions deferred since, so they go ahead of them, and the oldest ones are dropped
+     * beyond {@link #MAX_PENDING_PER_DEVICE} as usual.
+     * <p>
+     * A notification handed to the device again since is not deleted, like with
+     * {@link #onDelivered(String, int)}.
+     */
+    public void putBack(@NonNull final String deviceAddress, @NonNull final List<Integer> notificationIds) {
+        int dropped = 0;
+        synchronized (lock) {
+            final String key = key(deviceAddress);
+            final LinkedHashSet<Integer> deliveredIds = delivered.get(key);
+            final LinkedHashSet<Integer> ids = new LinkedHashSet<>();
+            for (final Integer id : notificationIds) {
+                if (deliveredIds == null || !deliveredIds.contains(id)) {
+                    ids.add(id);
+                }
+            }
+            final LinkedHashSet<Integer> deferredSince = pending.get(key);
+            if (deferredSince != null) {
+                // an id deferred again since keeps its earlier position
+                ids.addAll(deferredSince);
+            }
+            final Iterator<Integer> it = ids.iterator();
+            while (ids.size() > MAX_PENDING_PER_DEVICE) {
+                it.next();
+                it.remove();
+                dropped++;
+            }
+            if (ids.isEmpty()) {
+                pending.remove(key);
+            } else {
+                pending.put(key, ids);
+            }
+        }
+        if (dropped > 0) {
+            LOG.warn("Too many pending notification deletions for {}, dropping the {} oldest one(s)", deviceAddress, dropped);
+        }
     }
 
     @GuardedBy("lock")

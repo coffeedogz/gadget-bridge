@@ -1037,8 +1037,9 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
      * <p>
      * Such a notification stays on the device, so its deletion must not get lost while there is
      * nothing to send it over. The deferred deletions are sent once the device is initialized, see
-     * {@link #sendPendingNotificationDeletions(GBDevice)}. If a connection attempt fails, they are
-     * kept for the next one, as the device still shows the notifications then. At most
+     * {@link #sendPendingNotificationDeletions(GBDevice)}. If a connection attempt fails, or one of
+     * them cannot be sent, they are kept for the next one, as the device still shows the
+     * notifications then. At most
      * {@link PendingNotificationDeletions#MAX_PENDING_PER_DEVICE} are kept per device, so one that
      * stays away for long does not make them grow without bounds.
      * <p>
@@ -1059,22 +1060,48 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
             return;
         }
 
-        final List<Integer> notifIds = pendingNotificationDeletions.take(device.getAddress());
+        sendPendingNotificationDeletions(pendingNotificationDeletions, device.getAddress(), device.getAliasOrName(),
+                notifId -> handleAction(new Intent(ACTION_DELETE_NOTIFICATION).putExtra(EXTRA_NOTIFICATION_ID, notifId), ACTION_DELETE_NOTIFICATION, device));
+    }
+
+    @VisibleForTesting
+    interface NotificationDeletionSender {
+        void send(int notifId) throws DeviceNotFoundException;
+    }
+
+    /**
+     * Sends the deferred deletions of a device. Those that could not be sent are put back, so they
+     * are sent on its next connection, as the device still shows their notifications: one that
+     * failed, and, if the device is gone, the ones not attempted anymore.
+     */
+    @VisibleForTesting
+    static void sendPendingNotificationDeletions(final PendingNotificationDeletions pending, final String deviceAddress,
+                                                 final String deviceName, final NotificationDeletionSender sender) {
+        final List<Integer> notifIds = pending.take(deviceAddress);
         if (notifIds.isEmpty()) {
             return;
         }
 
-        LOG.info("Sending {} deferred notification deletion(s) to {}", notifIds.size(), device.getAliasOrName());
-        for (final int notifId : notifIds) {
+        LOG.info("Sending {} deferred notification deletion(s) to {}", notifIds.size(), deviceName);
+        final List<Integer> unsent = new ArrayList<>();
+        for (int i = 0; i < notifIds.size(); i++) {
+            final int notifId = notifIds.get(i);
             // One failing deletion must not swallow the others
             try {
-                handleAction(new Intent(ACTION_DELETE_NOTIFICATION).putExtra(EXTRA_NOTIFICATION_ID, notifId), ACTION_DELETE_NOTIFICATION, device);
+                sender.send(notifId);
             } catch (DeviceNotFoundException e) {
-                LOG.warn("Failed to find device in sendPendingNotificationDeletions: {}", device);
-                return;
+                LOG.warn("Failed to find device {} in sendPendingNotificationDeletions, keeping {} deletion(s) for its next connection",
+                        deviceName, notifIds.size() - i);
+                unsent.addAll(notifIds.subList(i, notifIds.size()));
+                break;
             } catch (Exception e) {
-                LOG.error("Error while sending the deferred deletion of notification {} to {}", notifId, device.getAliasOrName(), e);
+                LOG.error("Error while sending the deferred deletion of notification {} to {}, keeping it for the next connection",
+                        notifId, deviceName, e);
+                unsent.add(notifId);
             }
+        }
+        if (!unsent.isEmpty()) {
+            pending.putBack(deviceAddress, unsent);
         }
     }
 

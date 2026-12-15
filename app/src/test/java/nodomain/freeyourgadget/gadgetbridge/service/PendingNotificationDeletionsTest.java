@@ -213,6 +213,90 @@ public class PendingNotificationDeletionsTest extends TestBase {
     }
 
     @Test
+    public void deletionsPutBackAreTakenAgain() {
+        deliver(ADDRESS, 1, 2);
+        pending.deferIfDelivered(ADDRESS, 1);
+        pending.deferIfDelivered(ADDRESS, 2);
+
+        assertEquals(Arrays.asList(1, 2), pending.take(ADDRESS));
+        pending.putBack(ADDRESS, Arrays.asList(1, 2));
+
+        assertEquals(Arrays.asList(1, 2), pending.take(ADDRESS));
+        assertEquals(Collections.emptyList(), pending.take(ADDRESS));
+    }
+
+    @Test
+    public void deletionsPutBackGoAheadOfThoseDeferredSince() {
+        deliver(ADDRESS, 1, 2);
+        pending.deferIfDelivered(ADDRESS, 1);
+        final List<Integer> taken = pending.take(ADDRESS);
+
+        // deferred while the taken ones were being sent
+        pending.deferIfDelivered(ADDRESS, 2);
+        pending.putBack(ADDRESS, taken);
+
+        assertEquals(Arrays.asList(1, 2), pending.take(ADDRESS));
+    }
+
+    @Test
+    public void deletionPutBackAndDeferredAgainSinceIsTakenOnce() {
+        deliver(ADDRESS, 1, 2);
+        pending.deferIfDelivered(ADDRESS, 1);
+        pending.deferIfDelivered(ADDRESS, 2);
+        final List<Integer> taken = pending.take(ADDRESS);
+
+        // sent, delivered and deferred again while the others were being sent
+        pending.onDelivered(ADDRESS, 2);
+        pending.deferIfDelivered(ADDRESS, 2);
+        pending.putBack(ADDRESS, taken);
+
+        assertEquals(Arrays.asList(1, 2), pending.take(ADDRESS));
+    }
+
+    /**
+     * Like a deferred deletion, see {@link #deferredDeletionIsDroppedWhenTheNotificationIsDeliveredAgain()}.
+     */
+    @Test
+    public void deletionOfANotificationDeliveredAgainSinceIsNotPutBack() {
+        deliver(ADDRESS, 1, 2);
+        pending.deferIfDelivered(ADDRESS, 1);
+        pending.deferIfDelivered(ADDRESS, 2);
+        final List<Integer> taken = pending.take(ADDRESS);
+
+        pending.onDelivered(ADDRESS, 1);
+        pending.putBack(ADDRESS, taken);
+
+        assertEquals(Collections.singletonList(2), pending.take(ADDRESS));
+    }
+
+    @Test
+    public void putBackKeepsTheBoundDroppingTheOldest() {
+        final int max = PendingNotificationDeletions.MAX_PENDING_PER_DEVICE;
+        final List<Integer> putBack = new ArrayList<>();
+        for (int id = 0; id < max; id++) {
+            putBack.add(id);
+        }
+        pending.onDelivered(ADDRESS, 1000);
+        pending.onDelivered(ADDRESS, 1001);
+        pending.deferIfDelivered(ADDRESS, 1000);
+        pending.deferIfDelivered(ADDRESS, 1001);
+
+        pending.putBack(ADDRESS, putBack);
+
+        final List<Integer> expected = new ArrayList<>(putBack.subList(2, max));
+        expected.add(1000);
+        expected.add(1001);
+        assertEquals(expected, pending.take(ADDRESS));
+    }
+
+    @Test
+    public void puttingBackNothingKeepsNothing() {
+        pending.putBack(ADDRESS, Collections.emptyList());
+
+        assertEquals(Collections.emptyList(), pending.take(ADDRESS));
+    }
+
+    @Test
     public void concurrentDeletionsWithinTheBoundAreAllKept() throws Exception {
         final int threads = 4;
         final int idsPerThread = PendingNotificationDeletions.MAX_PENDING_PER_DEVICE / threads;
