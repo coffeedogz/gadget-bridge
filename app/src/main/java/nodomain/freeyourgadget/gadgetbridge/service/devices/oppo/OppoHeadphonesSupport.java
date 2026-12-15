@@ -46,7 +46,6 @@ import java.util.Set;
 import java.util.UUID;
 
 import nodomain.freeyourgadget.gadgetbridge.R;
-import nodomain.freeyourgadget.gadgetbridge.activities.multipoint.MultipointDevice;
 import nodomain.freeyourgadget.gadgetbridge.activities.multipoint.MultipointPairingActivity;
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEvent;
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventBatteryInfo;
@@ -451,7 +450,10 @@ public class OppoHeadphonesSupport extends AbstractHeadphoneBTBRDeviceSupport {
                 parseFindPhone(payload);
             }
             case MULTIPOINT_DEVICES_RET -> {
-                multipointReceiverDevices(getMultipointDevsModule().decodeRet(payload));
+                final GBDeviceEvent event = getMultipointDevsModule().decodeRet(payload);
+                if (event != null) {
+                    evaluateGBDeviceEvent(event);
+                }
             }
             case EARBUDS_STATUS_RET -> {
                 earbudsStatus = getStatusModule().decodeRet(payload);
@@ -571,7 +573,10 @@ public class OppoHeadphonesSupport extends AbstractHeadphoneBTBRDeviceSupport {
                 evaluateGBDeviceEvent(event);
             }
             case MULTIPOINT -> {
-                multipointReceiverDevices(getMultipointDevsModule().decodeRet(payload));
+                final GBDeviceEvent event = getMultipointDevsModule().decodeRet(payload);
+                if (event != null) {
+                    evaluateGBDeviceEvent(event);
+                }
             }
             default -> {
                 LOG.warn("Unhandled subscription type {}", type);
@@ -671,15 +676,6 @@ public class OppoHeadphonesSupport extends AbstractHeadphoneBTBRDeviceSupport {
         intentFilter.addAction(MultipointPairingActivity.ACTION_MULTIPOINT_FORGET_DEVICE);
 
         LocalBroadcastManager.getInstance(getContext()).registerReceiver(multipointReceiver, intentFilter);
-    }
-
-    private void multipointReceiverDevices(List<MultipointDevice> devices) {
-        Intent intent = new Intent(MultipointPairingActivity.ACTION_MULTIPOINT_DEVICE_LIST);
-        intent.putExtra(GBDevice.EXTRA_DEVICE, getDevice());
-        intent.putParcelableArrayListExtra(
-            MultipointPairingActivity.EXTRA_DEVICE_LIST,
-            new ArrayList<>(devices));
-        LocalBroadcastManager.getInstance(getContext()).sendBroadcast(intent);
     }
 
     private void queueCommand(final OppoCommand command, final byte[] payload) {

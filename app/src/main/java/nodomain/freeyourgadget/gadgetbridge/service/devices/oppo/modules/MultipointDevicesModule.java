@@ -19,6 +19,7 @@ package nodomain.freeyourgadget.gadgetbridge.service.devices.oppo.modules;
 import android.content.Context;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -33,6 +34,7 @@ import java.nio.charset.StandardCharsets;
 import nodomain.freeyourgadget.gadgetbridge.activities.multipoint.MultipointDevice;
 import nodomain.freeyourgadget.gadgetbridge.util.StringUtils;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.oppo.OppoUtils;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.oppo.deviceevents.OppoMultipointDevicesEvent;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.oppo.commands.OppoCommand;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.oppo.commands.OppoMessage;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.oppo.commands.MultipointDeviceAction;
@@ -73,14 +75,14 @@ public class MultipointDevicesModule extends AbstractModule {
         return new OppoMessage(OppoCommand.MULTIPOINT_DEVICES_SET, buf.array());
     }
 
-    @NonNull
-    public List<MultipointDevice> decodeRet(@NonNull final byte[] payload) {
+    @Nullable
+    public OppoMultipointDevicesEvent decodeRet(@NonNull final byte[] payload) {
         final ByteBuffer buf = ByteBuffer.wrap(payload).order(ByteOrder.LITTLE_ENDIAN);
         final List<MultipointDevice> devices = new ArrayList<>();
 
         if (buf.remaining() < 2) {
             LOG.warn("Unexpected multipoint devices ret payload remaining: {}, expected >=2", buf.remaining());
-            return devices;
+            return null;
         }
 
         final byte zero = buf.get();
@@ -131,6 +133,6 @@ public class MultipointDevicesModule extends AbstractModule {
 
         devices.sort(Comparator.comparing(MultipointDevice::getCanForget).thenComparing(MultipointDevice::getName,
                 Comparator.nullsLast(String::compareTo)));
-        return devices;
+        return new OppoMultipointDevicesEvent(devices);
     }
 }
