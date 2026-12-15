@@ -306,6 +306,7 @@ public class SoundcoreSleepA30Protocol extends SoundcoreProtocolImplV1 {
             case CMD_GET_SLEEP_SETTINGS:
                 return decodeAutoStop(payload);
             case CMD_NOTIFY_LISTENING_MODE:
+                if (payload.length == 0) return new GBDeviceEvent[0];
                 final String source = AudioSource.fromValue(payload[0]);
                 if (source != null) {
                     return new GBDeviceEvent[]{new GBDeviceEventUpdatePreferences(PREF_SOUNDCORE_LISTENING_MODE, source)};
