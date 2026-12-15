@@ -90,14 +90,30 @@ class GloryFitProHistoryFetcher(private val support: GloryFitProSupport) {
         day.add(Calendar.DATE, -(days - 1))
 
         for (i in 0 until days) {
+            // Local days are 23 or 25 hours long on daylight saving changes, so bounds come from the calendar.
             val start = (day.timeInMillis / 1000L).toInt()
-            val end = minOf(start + 86400 - 1, nowSec)
+            val end = minOf(nextDayStart(start.toLong()).toInt() - 1, nowSec)
             queue.add(Task.ActivityCount(start, end))
             // Sleep for the night ending on this day: 20:00 the previous evening until 20:00.
-            queue.add(Task.Sleep(start - 4 * 3600, minOf(start + 20 * 3600, nowSec)))
+            queue.add(Task.Sleep(atHour(start.toLong(), -1, 20).toInt(), minOf(atHour(start.toLong(), 0, 20).toInt(), nowSec)))
             day.add(Calendar.DATE, 1)
         }
         next()
+    }
+
+    /** Start (unix seconds) of the local day after the one starting at [dayStartSec]. */
+    private fun nextDayStart(dayStartSec: Long): Long = atHour(dayStartSec, 1, 0)
+
+    /** Unix seconds of [hour]:00 local time, [dayOffset] days after the local day starting at [dayStartSec]. */
+    private fun atHour(dayStartSec: Long, dayOffset: Int, hour: Int): Long {
+        val cal = GregorianCalendar.getInstance()
+        cal.timeInMillis = dayStartSec * 1000L
+        cal.add(Calendar.DATE, dayOffset)
+        cal.set(Calendar.HOUR_OF_DAY, hour)
+        cal.set(Calendar.MINUTE, 0)
+        cal.set(Calendar.SECOND, 0)
+        cal.set(Calendar.MILLISECOND, 0)
+        return cal.timeInMillis / 1000L
     }
 
     fun abort() {
@@ -269,7 +285,7 @@ class GloryFitProHistoryFetcher(private val support: GloryFitProSupport) {
                             " AND " + GloryFitStepsSampleDao.Properties.Timestamp.columnName + " >= ?" +
                             " AND " + GloryFitStepsSampleDao.Properties.Timestamp.columnName + " < ?" +
                             " AND " + GloryFitStepsSampleDao.Properties.Timestamp.columnName + " % 60000 != 0",
-                        arrayOf<Any>(dbDevice.id!!, dayStart * 1000L, (dayStart + 86400L) * 1000L)
+                        arrayOf<Any>(dbDevice.id!!, dayStart * 1000L, nextDayStart(dayStart) * 1000L)
                     )
                     session.clear()
                 }
