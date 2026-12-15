@@ -979,7 +979,7 @@ abstract class SoundcoreEarbudsCoordinator : AbstractBLClassicDeviceCoordinator(
                 }
             }
 
-            if (has(arrayOf(Capability.WearingDetection, Capability.FitTest, Capability.AutoPowerOff, Capability.BatteryLowTone, Capability.VoicePrompts, Capability.ButtonBrightness))) {
+            if (has(arrayOf(Capability.WearingDetection, Capability.FitTest, Capability.AutoPowerOff, Capability.VoicePrompts, Capability.ButtonBrightness))) {
                 category(key = "pref_header_soundcore_general", title = R.string.pref_header_general) {
                     if (has(Capability.WearingDetection)) {
                         switchSetting(
@@ -1056,11 +1056,7 @@ abstract class SoundcoreEarbudsCoordinator : AbstractBLClassicDeviceCoordinator(
             }
 
             if (has(Capability.BatteryLowTone)) {
-                screen(
-                    key = DeviceSpecificSettingsScreen.BATTERY.key,
-                    title = R.string.battery,
-                    icon = R.drawable.ic_battery
-                ) {
+                DeviceSpecificSettingsScreen.BATTERY.screen {
                     switchSetting(
                         key = DeviceSettingsPreferenceConst.PREF_SOUNDCORE_BATTERY_LOW_TONE,
                         title = R.string.soundcore_battery_low_tone_title,
@@ -1071,30 +1067,23 @@ abstract class SoundcoreEarbudsCoordinator : AbstractBLClassicDeviceCoordinator(
                 }
             }
 
-            if (has(arrayOf(
-                Capability.BluetoothCalls, Capability.PowerOffTone,
-                Capability.NoiseCancellationTone, Capability.ListeningModeTone,
-                Capability.WearingTone,
-            ))) {
-                screen(
-                    key = DeviceSpecificSettingsScreen.CALLS_AND_NOTIFICATIONS.key,
-                    title = R.string.pref_header_calls_and_notifications,
-                    icon = R.drawable.ic_notifications,
-                    xmlSubScreens = listOf(R.xml.devicesettings_headphones),
-                    connectedOnly = false,
-                ) {
-                        if (has(Capability.BluetoothCalls)) {
-                            switchSetting(
-                                key = DeviceSettingsPreferenceConst.PREF_SOUNDCORE_CALLS_ENABLED,
-                                title = R.string.soundcore_calls_enabled,
-                                icon = R.drawable.ic_phone,
-                                summary = R.string.soundcore_calls_enabled_summary,
-                            )
-                        }
-                        category(
-                            key = "pref_header_soundcore_notification_sounds",
-                            title = R.string.notification_sounds,
-                        ) {
+            DeviceSpecificSettingsScreen.CALLS_AND_NOTIFICATIONS.screen(
+                xmlSubScreens = listOf(R.xml.devicesettings_headphones),
+                connectedOnly = false,
+            ) {
+                if (has(Capability.BluetoothCalls)) {
+                    switchSetting(
+                        key = DeviceSettingsPreferenceConst.PREF_SOUNDCORE_CALLS_ENABLED,
+                        title = R.string.soundcore_calls_enabled,
+                        icon = R.drawable.ic_phone,
+                        summary = R.string.soundcore_calls_enabled_summary,
+                    )
+                }
+                if (has(arrayOf(Capability.PowerOffTone, Capability.NoiseCancellationTone, Capability.ListeningModeTone, Capability.WearingTone))) {
+                    category(
+                        key = "pref_header_soundcore_notification_sounds",
+                        title = R.string.notification_sounds,
+                    ) {
                         if (has(Capability.PowerOffTone)) {
                             switchSetting(
                                 key = DeviceSettingsPreferenceConst.PREF_SOUNDCORE_POWER_OFF_TONE,

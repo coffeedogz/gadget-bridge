@@ -421,6 +421,12 @@ public class SoundcoreSleepA30Protocol extends SoundcoreProtocolImplV1 {
         return true;
     }
 
+    boolean encodeAutoStop(final TransactionBuilder builder) {
+        final Prefs prefs = getDevicePrefs();
+        return encodeAutoStop(builder, prefs.getBoolean(PREF_SOUNDCORE_AUTO_STOP, false),
+                prefs.getInt(PREF_SOUNDCORE_AUTO_STOP_MINUTES, 30));
+    }
+
     public boolean encodeAutoStop(final TransactionBuilder builder, final boolean enabled, final int minutes) {
         if (minutes < 1 || minutes > 240) return false;
         // Timer writes use action 0 (stop audio), not the auto-switch sentinel ff ff ff.
@@ -514,21 +520,6 @@ public class SoundcoreSleepA30Protocol extends SoundcoreProtocolImplV1 {
             }
         }
         return new GBDeviceEvent[]{new SoundcoreSleepA30AlarmEvent(records)};
-    }
-
-    public boolean encodeSendConfiguration(final TransactionBuilder builder, final String config) {
-        switch (config) {
-            case PREF_SOUNDCORE_AUTO_STOP:
-            case PREF_SOUNDCORE_AUTO_STOP_MINUTES:
-                final Prefs prefs = getDevicePrefs();
-                return encodeAutoStop(builder, prefs.getBoolean(PREF_SOUNDCORE_AUTO_STOP, false),
-                        prefs.getInt(PREF_SOUNDCORE_AUTO_STOP_MINUTES, 30));
-            default:
-                final byte[] command = encodeSendConfiguration(config);
-                if (command == null) return false;
-                builder.write(command);
-                return true;
-        }
     }
 
     @Override

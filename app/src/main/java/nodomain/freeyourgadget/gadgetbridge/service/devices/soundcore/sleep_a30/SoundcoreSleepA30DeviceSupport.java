@@ -73,9 +73,17 @@ public final class SoundcoreSleepA30DeviceSupport extends SoundcoreDeviceSupport
 
     @Override public synchronized void onSendConfiguration(final String config) {
         if (disposed || !getDevice().isConnected() || mDeviceProtocol == null) return;
-        final TransactionBuilder builder = createTransactionBuilder("send configuration");
-        if (((SoundcoreSleepA30Protocol) mDeviceProtocol).encodeSendConfiguration(builder, config)) {
-            builder.queue();
+        switch (config) {
+            case DeviceSettingsPreferenceConst.PREF_SOUNDCORE_AUTO_STOP:
+            case DeviceSettingsPreferenceConst.PREF_SOUNDCORE_AUTO_STOP_MINUTES:
+                final TransactionBuilder builder = createTransactionBuilder("set local audio auto-stop");
+                if (((SoundcoreSleepA30Protocol) mDeviceProtocol).encodeAutoStop(builder)) {
+                    builder.queue();
+                }
+                break;
+            default:
+                super.onSendConfiguration(config);
+                break;
         }
     }
 
