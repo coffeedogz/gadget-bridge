@@ -24,15 +24,19 @@ import androidx.annotation.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.ArrayList;
 import java.util.EnumSet;
-import java.util.Map;
-import java.util.HashMap;
+import java.util.List;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 
+import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEvent;
+import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventUpdatePreferences;
+import nodomain.freeyourgadget.gadgetbridge.devices.oppo.OppoHeadphonesPreferences;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.oppo.commands.OppoCommand;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.oppo.commands.OppoMessage;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.oppo.commands.MiscConfigType;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.oppo.deviceevents.OppoMultipointStatusEvent;
 
 public class MiscConfigModule extends AbstractModule {
     private static final Logger LOG = LoggerFactory.getLogger(MiscConfigModule.class);
@@ -71,9 +75,9 @@ public class MiscConfigModule extends AbstractModule {
     }
 
     @NonNull
-    public Map<MiscConfigType, Boolean> decodeRet(@NonNull final byte[] payload) {
+    public List<GBDeviceEvent> decodeRet(@NonNull final byte[] payload) {
         final ByteBuffer buf = ByteBuffer.wrap(payload).order(ByteOrder.LITTLE_ENDIAN);
-        final Map<MiscConfigType, Boolean> result = new HashMap<>();
+        final List<GBDeviceEvent> result = new ArrayList<>();
 
         if (buf.remaining() < 2) {
             LOG.warn("Unexpected misc config ret payload remaining {}, expected >=2", buf.remaining());
@@ -100,7 +104,20 @@ public class MiscConfigModule extends AbstractModule {
             }
 
             LOG.debug("Got {} = {}", type, value);
-            result.put(type, value);
+            switch (type) {
+                case HI_RES_CODEC -> {
+                    result.add(new GBDeviceEventUpdatePreferences(OppoHeadphonesPreferences.HI_RES_CODEC, value));
+                }
+                case GAME_MODE -> {
+                    result.add(new GBDeviceEventUpdatePreferences(OppoHeadphonesPreferences.GAME_MODE, value));
+                }
+                case MULTIPOINT -> {
+                    result.add(new OppoMultipointStatusEvent(value));
+                }
+                case FIND_PHONE -> {
+                    result.add(new GBDeviceEventUpdatePreferences(OppoHeadphonesPreferences.FIND_PHONE, value));
+                }
+            }
         }
 
         return result;

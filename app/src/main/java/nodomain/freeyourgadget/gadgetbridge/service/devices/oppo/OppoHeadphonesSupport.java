@@ -431,30 +431,10 @@ public class OppoHeadphonesSupport extends AbstractHeadphoneBTBRDeviceSupport {
                     break;
                 }
 
-                getMiscConfigModule()
-                    .decodeRet(payload)
-                    .forEach((type, value) -> {
-                        switch (type) {
-                            case HI_RES_CODEC -> {
-                                evaluateGBDeviceEvent(
-                                    new GBDeviceEventUpdatePreferences(
-                                        OppoHeadphonesPreferences.HI_RES_CODEC, value));
-                            }
-                            case MULTIPOINT -> {
-                                multipointReceiverStatus(value);
-                            }
-                            case GAME_MODE -> {
-                                evaluateGBDeviceEvent(
-                                    new GBDeviceEventUpdatePreferences(
-                                        OppoHeadphonesPreferences.GAME_MODE, value));
-                            }
-                            case FIND_PHONE -> {
-                                evaluateGBDeviceEvent(
-                                    new GBDeviceEventUpdatePreferences(
-                                        OppoHeadphonesPreferences.FIND_PHONE, value));
-                            }
-                        }
-                    });
+                final List<GBDeviceEvent> events = getMiscConfigModule().decodeRet(payload);
+                for (GBDeviceEvent event : events) {
+                    evaluateGBDeviceEvent(event);
+                }
             }
             case ANC_CONFIG_RET -> {
                 final int zero = buf.get();
@@ -691,14 +671,6 @@ public class OppoHeadphonesSupport extends AbstractHeadphoneBTBRDeviceSupport {
         intentFilter.addAction(MultipointPairingActivity.ACTION_MULTIPOINT_FORGET_DEVICE);
 
         LocalBroadcastManager.getInstance(getContext()).registerReceiver(multipointReceiver, intentFilter);
-    }
-
-    private void multipointReceiverStatus(boolean isEnabled) {
-        final Intent intent = new Intent(MultipointPairingActivity.ACTION_MULTIPOINT_STATUS_UPDATE);
-        intent.putExtra(GBDevice.EXTRA_DEVICE, getDevice());
-        intent.putExtra(MultipointPairingActivity.EXTRA_MULTIPOINT_ENABLED, isEnabled);
-        intent.putExtra(MultipointPairingActivity.EXTRA_MULTIPOINT_DISABLE_SUPPORTED, true);
-        LocalBroadcastManager.getInstance(getContext()).sendBroadcast(intent);
     }
 
     private void multipointReceiverDevices(List<MultipointDevice> devices) {
