@@ -1,4 +1,4 @@
-/*  Copyright (C) 2025 Arjan Schrijver
+/*  Copyright (C) 2026 lithah
 
     This file is part of Gadgetbridge.
 
@@ -24,6 +24,8 @@ import java.util.regex.Pattern;
 import nodomain.freeyourgadget.gadgetbridge.R;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 
+/* This device also supports custom watchfaces, contact uploading, and stress 
+measurement remotely; but those aren't supported fully/yet. */
 public class Z194Coordinator extends AbstractMoyoungDeviceCoordinator {
     @Override
     protected Pattern getSupportedDeviceName() {
@@ -72,6 +74,15 @@ public class Z194Coordinator extends AbstractMoyoungDeviceCoordinator {
 
     @Override
     public boolean supportsStressMeasurement(@NonNull GBDevice device) {
+        return true;
+    }
+    @Override
+        public boolean supportsHeartRateStreaming() {
+        return true;
+    }
+
+    @Override
+        public boolean supportsWatchfaceManagement(@NonNull GBDevice device) {
         return true;
     }
 }
