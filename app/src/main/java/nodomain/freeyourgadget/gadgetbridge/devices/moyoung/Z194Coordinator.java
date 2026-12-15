@@ -76,10 +76,6 @@ public class Z194Coordinator extends AbstractMoyoungDeviceCoordinator {
     public boolean supportsStressMeasurement(@NonNull GBDevice device) {
         return true;
     }
-    @Override
-        public boolean supportsHeartRateStreaming() {
-        return true;
-    }
 
     @Override
         public boolean supportsWatchfaceManagement(@NonNull GBDevice device) {
