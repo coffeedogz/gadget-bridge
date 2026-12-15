@@ -80,6 +80,7 @@ import nodomain.freeyourgadget.gadgetbridge.entities.DeviceAttributes;
 import nodomain.freeyourgadget.gadgetbridge.entities.DeviceDataTables;
 import nodomain.freeyourgadget.gadgetbridge.entities.GenericTrainingLoadAcuteSample;
 import nodomain.freeyourgadget.gadgetbridge.entities.GenericTrainingLoadChronicSample;
+import nodomain.freeyourgadget.gadgetbridge.externalevents.WatchAppCompanionRegistry;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.install.InstallHandlerV2;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDeviceCandidate;
@@ -244,6 +245,7 @@ public abstract class AbstractDeviceCoordinator implements DeviceCoordinator {
 
         LOG.debug("Deleting device shared preferences");
         GBApplication.deleteDeviceSpecificSharedPrefs(gbDevice.getAddress());
+        WatchAppCompanionRegistry.getInstance().removeDevice(gbDevice.getAddress());
 
         LOG.debug("Will delete devices data from database");
         try (DBHandler dbHandler = GBApplication.acquireDB()) {

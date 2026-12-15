@@ -190,7 +190,7 @@ public class IntentApiReceiver extends BroadcastReceiver {
                     }
                 }
                 if (payload == null) {
-                    break;
+                    return;
                 }
                 LOG.info("Sending a message to watch app {} on {}", appId, device.getAliasOrName());
                 deviceService.onSendWatchAppMessage(appId, payload.getBytes(StandardCharsets.UTF_8));

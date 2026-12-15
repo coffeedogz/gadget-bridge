@@ -209,7 +209,44 @@ public class ZeppOsWatchAppMessageTest extends TestBase {
 
         toggle(true);
         service.sendWatchAppMessage(APP_ID, base64(BODY));
+        assertEquals(0, ZeppOsJsMessage.parse(captureWrite("js app message")).port1);
+    }
+
+    @Test
+    public void disablingClearsWatchPortsAndKeepsOpensReceivedWhileOff() {
+        allow();
+        service.handlePayload(openFrame());
+        service.sendWatchAppMessage(APP_ID, base64(BODY));
         assertEquals(20, ZeppOsJsMessage.parse(captureWrite("js app message")).port1);
+
+        toggle(false);
+        clearInvocations(support);
+        toggle(true);
+        service.sendWatchAppMessage(APP_ID, base64(BODY));
+        assertEquals(0, ZeppOsJsMessage.parse(captureWrite("js app message")).port1);
+
+        toggle(false);
+        clearInvocations(support);
+        service.handlePayload(openFrame());
+        verify(support, never()).writeToChunked2021(anyString(), anyShort(), any(byte[].class), anyBoolean());
+
+        toggle(true);
+        assertEquals(ZeppOsJsMessage.PHONE_PORT, ZeppOsJsMessage.parse(captureWrite("js app open")).port2);
+        clearInvocations(support);
+        service.sendWatchAppMessage(APP_ID, base64(BODY));
+        assertEquals(20, ZeppOsJsMessage.parse(captureWrite("js app message")).port1);
+    }
+
+    @Test
+    public void disposeKeepsCompanionBindingsButDeviceRemovalClearsThem() {
+        assertTrue(WatchAppCompanionRegistry.getInstance().bind(ADDRESS, APP_ID, "com.example.one"));
+        assertTrue(WatchAppCompanionRegistry.getInstance().bind(OTHER, APP_ID, "com.example.two"));
+        service.dispose();
+        assertEquals("com.example.one", WatchAppCompanionRegistry.getInstance().packageFor(ADDRESS, APP_ID));
+        assertEquals("com.example.two", WatchAppCompanionRegistry.getInstance().packageFor(OTHER, APP_ID));
+        WatchAppCompanionRegistry.getInstance().removeDevice(ADDRESS);
+        assertNull(WatchAppCompanionRegistry.getInstance().packageFor(ADDRESS, APP_ID));
+        assertEquals("com.example.two", WatchAppCompanionRegistry.getInstance().packageFor(OTHER, APP_ID));
     }
 
     @Test

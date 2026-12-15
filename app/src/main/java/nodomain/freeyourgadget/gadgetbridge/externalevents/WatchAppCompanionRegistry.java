@@ -53,6 +53,14 @@ public final class WatchAppCompanionRegistry {
         return recipients.get(key(deviceAddress, canonical));
     }
 
+    public void removeDevice(@Nullable final String deviceAddress) {
+        if (deviceAddress == null || deviceAddress.isEmpty()) {
+            return;
+        }
+        final String prefix = deviceAddress + "\n";
+        recipients.keySet().removeIf(key -> key.startsWith(prefix));
+    }
+
     public void clear() {
         recipients.clear();
     }

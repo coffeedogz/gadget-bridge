@@ -113,6 +113,8 @@ public class ZeppOsAppsService extends AbstractZeppOsService {
             for (final ZeppOsJsMessage.Frame open : pendingOpens.values()) {
                 openSession(open);
             }
+        } else {
+            watchPorts.clear();
         }
         pendingOpens.clear();
         return true;

@@ -61,4 +61,18 @@ public class WatchAppCompanionRegistryTest {
         assertTrue(registry.bind(DEVICE, "7", "com.example.two"));
         assertEquals("com.example.two", registry.packageFor(DEVICE, "7"));
     }
+
+    @Test
+    public void removeDeviceDropsOnlyThatDevicesBindings() {
+        assertTrue(registry.bind(DEVICE, "391257", "com.example.one"));
+        assertTrue(registry.bind(DEVICE, "42", "com.example.two"));
+        assertTrue(registry.bind(OTHER, "391257", "com.example.one"));
+        registry.removeDevice(DEVICE);
+        assertNull(registry.packageFor(DEVICE, "391257"));
+        assertNull(registry.packageFor(DEVICE, "42"));
+        assertEquals("com.example.one", registry.packageFor(OTHER, "391257"));
+        registry.removeDevice(null);
+        registry.removeDevice("");
+        assertEquals("com.example.one", registry.packageFor(OTHER, "391257"));
+    }
 }
