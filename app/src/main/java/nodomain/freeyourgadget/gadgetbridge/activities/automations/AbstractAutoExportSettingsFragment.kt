@@ -19,11 +19,13 @@ package nodomain.freeyourgadget.gadgetbridge.activities.automations
 import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
+import android.provider.DocumentsContract
 import android.text.InputType
 import android.widget.Toast
 import androidx.activity.result.ActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
 import androidx.core.content.edit
+import androidx.core.net.toUri
 import androidx.lifecycle.lifecycleScope
 import androidx.preference.Preference
 import androidx.preference.PreferenceGroup
@@ -115,6 +117,18 @@ abstract class AbstractAutoExportSettingsFragment(
                             Intent.FLAG_GRANT_READ_URI_PERMISSION or
                             Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                 )
+
+                // Have the picker start at the currently selected directory, if any
+                val currentLocation = gbPrefs.getString(prefKeyLocation, "")
+                if (UriUtils.isTreeLocation(currentLocation)) {
+                    val currentUri = currentLocation.toUri()
+                    val initialUri = DocumentsContract.buildDocumentUriUsingTree(
+                        currentUri,
+                        DocumentsContract.getTreeDocumentId(currentUri)
+                    )
+                    i.putExtra(DocumentsContract.EXTRA_INITIAL_URI, initialUri)
+                }
+
                 val title: String = requireContext().applicationContext.getString(R.string.choose_auto_export_location)
                 exportLocationPicker.launch(Intent.createChooser(i, title))
 
