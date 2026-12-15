@@ -54,6 +54,7 @@ import nodomain.freeyourgadget.gadgetbridge.activities.workouts.StatTileData;
 import nodomain.freeyourgadget.gadgetbridge.activities.workouts.StatTileGridUtilKt;
 import nodomain.freeyourgadget.gadgetbridge.database.DBHandler;
 import nodomain.freeyourgadget.gadgetbridge.databinding.FragmentWeeksleepChartBinding;
+import nodomain.freeyourgadget.gadgetbridge.devices.SleepSessionProvider;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.model.ActivityUser;
 import nodomain.freeyourgadget.gadgetbridge.model.SleepScoreSample;
@@ -129,16 +130,15 @@ public class SleepPeriodFragment extends SleepFragment<SleepPeriodFragment.MyCha
 
         final List<SleepSession> allSessions = device.getDeviceCoordinator()
                 .getSleepSessionProvider(device, db.getDaoSession())
-                .getSleepSessionsEndingIn(firstRange[0], lastRange[1]);
+                .getSleepSessionsCenteredIn(firstRange[0], lastRange[1]);
 
         final List<List<SleepSession>> result = new ArrayList<>(TOTAL_DAYS);
         final Calendar cursor = (Calendar) firstDay.clone();
         for (int counter = 0; counter < TOTAL_DAYS; counter++) {
             final int[] range = SleepRangeUtils.getSleepRange(cursor);
             final List<SleepSession> daySessions = new ArrayList<>();
-            for (SleepSession session : allSessions) {
-                final long endSeconds = session.getEndTime() / 1000L;
-                if (endSeconds > range[0] && endSeconds <= range[1]) {
+            for (final SleepSession session : allSessions) {
+                if (SleepSessionProvider.isCenteredIn(session, range[0], range[1])) {
                     daySessions.add(session);
                 }
             }
@@ -350,6 +350,12 @@ public class SleepPeriodFragment extends SleepFragment<SleepPeriodFragment.MyCha
         final List<String> rowLabels = new ArrayList<>();
         final List<Integer> rowColors = new ArrayList<>();
         final List<Function1<Integer, String>> rowTexts = new ArrayList<>();
+        for (int stage = 0; stage < labels.length; stage++) {
+            final int index = stage;
+            rowLabels.add(labels[stage]);
+            rowColors.add(colors[stage]);
+            rowTexts.add(i -> data.stageMinutes[index][i] > 0 ? getHM((long) data.stageMinutes[index][i]) : emptyValue);
+        }
         rowLabels.add("");
         rowColors.add(null);
         rowTexts.add(i -> {
@@ -357,14 +363,8 @@ public class SleepPeriodFragment extends SleepFragment<SleepPeriodFragment.MyCha
             for (int stage = 0; stage < sleepStages; stage++) {
                 total += data.stageMinutes[stage][i];
             }
-            return total > 0 ? getString(R.string.sleep_total_value, getHM((long) total)) : emptyValue;
+            return total > 0 ? getHM((long) total) : emptyValue;
         });
-        for (int stage = 0; stage < labels.length; stage++) {
-            final int index = stage;
-            rowLabels.add(labels[stage]);
-            rowColors.add(colors[stage]);
-            rowTexts.add(i -> data.stageMinutes[index][i] > 0 ? getHM((long) data.stageMinutes[index][i]) : emptyValue);
-        }
         binding.weekSleepChart.setSelectionContent(x -> DaySelections.of(
                 data.epochDays, x, rowLabels, rowColors, rowTexts, emptyValue
         ));

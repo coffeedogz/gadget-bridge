@@ -1,12 +1,8 @@
-plugins {
-    application
-    java
-}
+import tasks.BaseGeneratorTask
 
-java {
-    toolchain {
-        languageVersion = JavaLanguageVersion.of(21)
-    }
+plugins {
+    id("gadgetbridge.jvm.common")
+    application
 }
 
 application {
@@ -17,16 +13,29 @@ dependencies {
     implementation(libs.snakeyaml)
 }
 
-tasks.register<JavaExec>("genKaitaiAux") {
+val genKaitaiAux = tasks.register<BaseGeneratorTask>("genKaitaiAux") {
     description = "Generate auxiliary source files from Kaitai structs"
-    val ksyDir = project.rootProject.file("app/src/main/ksy")
-    val outputDir = project.rootProject.file("app/build/generated/sources/kaitaiaux")
 
-    inputs.dir(ksyDir)
-    outputs.dir(outputDir)
+    inputDirectory.convention(layout.projectDirectory.dir("../app/src/main/ksy"))
+    generatedSourceDirectory.set(layout.buildDirectory.dir("generated/sources/kaitaiaux"))
 
     mainClass = application.mainClass
-    args(ksyDir.absolutePath)
-    args(outputDir.absolutePath)
-    classpath = sourceSets.main.get().runtimeClasspath
+    argumentProviders.add(CommandLineArgumentProvider {
+        listOf(
+            inputDirectory.get().asFile.absolutePath,
+            generatedSourceDirectory.get().asFile.absolutePath
+        )
+    })
+    classpath(sourceSets.named("main").map { it.runtimeClasspath })
+}
+
+val generatedKaitaiAux = configurations.create("generatedKaitaiAux") {
+    isCanBeConsumed = true
+    isCanBeResolved = false
+}
+
+artifacts {
+    add("generatedKaitaiAux", layout.buildDirectory.dir("generated/sources/kaitaiaux")) {
+        builtBy(genKaitaiAux)
+    }
 }

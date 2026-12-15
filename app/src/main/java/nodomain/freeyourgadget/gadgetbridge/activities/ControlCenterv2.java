@@ -38,6 +38,7 @@ import android.view.ViewGroup;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.appcompat.app.ActionBarDrawerToggle;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
@@ -76,6 +77,7 @@ import java.util.Set;
 
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.R;
+import nodomain.freeyourgadget.gadgetbridge.activities.dashboard.data.DashboardPreferences;
 import nodomain.freeyourgadget.gadgetbridge.activities.debug.DebugActivityV2;
 import nodomain.freeyourgadget.gadgetbridge.activities.discovery.DiscoveryActivityV2;
 import nodomain.freeyourgadget.gadgetbridge.activities.welcome.WelcomeActivity;
@@ -84,6 +86,7 @@ import nodomain.freeyourgadget.gadgetbridge.devices.DeviceManager;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.model.ActivitySample;
 import nodomain.freeyourgadget.gadgetbridge.model.DeviceService;
+import nodomain.freeyourgadget.gadgetbridge.model.HeartRateSample;
 import nodomain.freeyourgadget.gadgetbridge.model.RecordedDataTypes;
 import nodomain.freeyourgadget.gadgetbridge.util.AndroidUtils;
 import nodomain.freeyourgadget.gadgetbridge.util.BarShade;
@@ -91,7 +94,6 @@ import nodomain.freeyourgadget.gadgetbridge.util.DeviceHelper;
 import nodomain.freeyourgadget.gadgetbridge.util.GB;
 import nodomain.freeyourgadget.gadgetbridge.util.GBChangeLog;
 import nodomain.freeyourgadget.gadgetbridge.util.GBPrefs;
-import nodomain.freeyourgadget.gadgetbridge.util.PermissionsUtils;
 
 //TODO: extend AbstractGBActivity, but it requires actionbar that is not available
 public class ControlCenterv2 extends AppCompatActivity
@@ -100,7 +102,7 @@ public class ControlCenterv2 extends AppCompatActivity
     public static final long REALTIME_HR_SAMPLE_TTL_MS = 5_000L;
     public static final int MENU_REFRESH_CODE = 1;
     private boolean isLanguageInvalid = false;
-    private boolean isThemeInvalid = false;
+    private boolean isLayoutInvalid = false;
     private ViewPager2 viewPager;
     private FragmentStateAdapter pagerAdapter;
     private SwipeRefreshLayout swipeLayout;
@@ -138,6 +140,8 @@ public class ControlCenterv2 extends AppCompatActivity
             if (rebuildBottomNav()) {
                 updateBottomNavigationVisibility();
             }
+        } else if ("display_add_device_fab".equals(key) || "display_bottom_navigation_bar".equals(key)) {
+            isLayoutInvalid = true;
         }
     };
 
@@ -148,9 +152,6 @@ public class ControlCenterv2 extends AppCompatActivity
             switch (Objects.requireNonNull(action)) {
                 case GBApplication.ACTION_LANGUAGE_CHANGE:
                     setLanguage(GBApplication.getLanguage(), true);
-                    break;
-                case GBApplication.ACTION_THEME_CHANGE:
-                    isThemeInvalid = true;
                     break;
                 case GBApplication.ACTION_QUIT:
                     finish();
@@ -174,43 +175,46 @@ public class ControlCenterv2 extends AppCompatActivity
             }
         }
     };
-    private boolean pesterWithPermissions = true;
-    private final Map<GBDevice, ActivitySample> currentHRSample = new HashMap<>();
-    private final Map<GBDevice, Long> currentHRSampleReceivedAt = new HashMap<>();
 
-    public ActivitySample getCurrentHRSample(final GBDevice device) {
-        final ActivitySample sample = currentHRSample.get(device);
+    private final Map<GBDevice, Integer> currentHeartRate = new HashMap<>();
+    private final Map<GBDevice, Long> currentHeartRateReceivedAt = new HashMap<>();
+
+    @Nullable
+    public Integer getCurrentHeartRate(final GBDevice device) {
+        final Integer heartRate = currentHeartRate.get(device);
 
         if (!device.getDeviceCoordinator().supportsLiveOnlyHeartRateDisplay(device)) {
-            return sample;
+            return heartRate;
         }
 
-        final Long receivedAt = currentHRSampleReceivedAt.get(device);
+        final Long receivedAt = currentHeartRateReceivedAt.get(device);
 
-        if (sample == null || receivedAt == null) {
+        if (heartRate == null || receivedAt == null) {
             return null;
         }
 
         if (SystemClock.elapsedRealtime() - receivedAt > REALTIME_HR_SAMPLE_TTL_MS) {
-            currentHRSample.remove(device);
-            currentHRSampleReceivedAt.remove(device);
+            currentHeartRate.remove(device);
+            currentHeartRateReceivedAt.remove(device);
             return null;
         }
 
-        return sample;
+        return heartRate;
     }
 
-    private void setCurrentHRSample(final GBDevice device, ActivitySample sample) {
-        if (HeartRateUtils.getInstance().isValidHeartRateValue(sample.getHeartRate())) {
-            currentHRSample.put(device, sample);
-            currentHRSampleReceivedAt.put(device, SystemClock.elapsedRealtime());
+    private void setCurrentHeartRate(final GBDevice device, final int heartRate) {
+        if (HeartRateUtils.getInstance().isValidHeartRateValue(heartRate)) {
+            currentHeartRate.put(device, heartRate);
+            currentHeartRateReceivedAt.put(device, SystemClock.elapsedRealtime());
         }
     }
 
-    private void handleRealtimeSample(final GBDevice device, Serializable extra) {
-        if (extra instanceof ActivitySample) {
-            ActivitySample sample = (ActivitySample) extra;
-            setCurrentHRSample(device, sample);
+    private void handleRealtimeSample(final GBDevice device, final Serializable extra) {
+        // Depending on the device, a realtime sample can be an ActivitySample or a HeartRateSample
+        if (extra instanceof HeartRateSample) {
+            setCurrentHeartRate(device, ((HeartRateSample) extra).getHeartRate());
+        } else if (extra instanceof ActivitySample) {
+            setCurrentHeartRate(device, ((ActivitySample) extra).getHeartRate());
         }
     }
 
@@ -289,7 +293,10 @@ public class ControlCenterv2 extends AppCompatActivity
 
     private void selectDefaultTab() {
         String key = GBApplication.getPrefs().getString("default_main_screen", "dashboard");
-        NavTab tab = NavTab.fromKey(key);
+        selectTab(NavTab.fromKey(key));
+    }
+
+    private void selectTab(final NavTab tab) {
         int index = visibleTabs.indexOf(tab);
         if (index < 0) return;
 
@@ -344,7 +351,7 @@ public class ControlCenterv2 extends AppCompatActivity
             NavTab tab = NavTab.fromItemId(menuItem.getItemId());
             int index = visibleTabs.indexOf(tab);
             if (index >= 0 && !rebuildingNav) {
-                viewPager.setCurrentItem(index, true);
+                viewPager.setCurrentItem(index, AndroidUtils.areAnimationsEnabled(this));
             }
             return true;
         });
@@ -380,6 +387,15 @@ public class ControlCenterv2 extends AppCompatActivity
                 this, drawer, toolbar, R.string.controlcenter_navigation_drawer_open, R.string.controlcenter_navigation_drawer_close);
         drawer.setDrawerListener(toggle);
         toggle.syncState();
+        toolbar.setNavigationOnClickListener(v -> {
+            // The drawer ignores the system's animator duration scale
+            final boolean animate = AndroidUtils.areAnimationsEnabled(this);
+            if (drawer.isDrawerOpen(GravityCompat.START)) {
+                drawer.closeDrawer(GravityCompat.START, animate);
+            } else {
+                drawer.openDrawer(GravityCompat.START, animate);
+            }
+        });
         // Every theme defines its own toolbar_bg
         // Not TypedValue.data: the Dynamic surface colors are color state list resources (lStar),
         // for which data is not a color. MaterialColors resolves those too.
@@ -483,24 +499,16 @@ public class ControlCenterv2 extends AppCompatActivity
         // Set up local intent listener
         IntentFilter filterLocal = new IntentFilter();
         filterLocal.addAction(GBApplication.ACTION_LANGUAGE_CHANGE);
-        filterLocal.addAction(GBApplication.ACTION_THEME_CHANGE);
         filterLocal.addAction(GBApplication.ACTION_QUIT);
         filterLocal.addAction(DeviceService.ACTION_REALTIME_SAMPLES);
         filterLocal.addAction(GBDevice.ACTION_DEVICE_CHANGED);
         filterLocal.addAction(DeviceManager.ACTION_DEVICES_CHANGED);
         LocalBroadcastManager.getInstance(this).registerReceiver(mReceiver, filterLocal);
 
-        // Open the Welcome flow on first run, only check permissions on next runs
+        // Open the Welcome flow on first run
         boolean firstRun = prefs.getBoolean("first_run", true);
         if (firstRun) {
             launchWelcomeActivity();
-        } else {
-            pesterWithPermissions = prefs.getBoolean("permission_pestering", true);
-            if (pesterWithPermissions && !PermissionsUtils.checkAllPermissions(this)) {
-                Intent permissionsIntent = new Intent(this, PermissionsActivity.class);
-                permissionsIntent.putExtra(PermissionsActivity.ARG_SHOW_DO_NOT_ASK_BUTTON, true);
-                startActivity(permissionsIntent);
-            }
         }
 
         final GBChangeLog cl = GBChangeLog.createChangeLog(this);
@@ -577,9 +585,13 @@ public class ControlCenterv2 extends AppCompatActivity
     protected void onResume() {
         super.onResume();
         handleShortcut(getIntent());
-        if (isLanguageInvalid || isThemeInvalid) {
+        if (new DashboardPreferences().hasStartEditingRequest()) {
+            // onResume only runs for the current page, DashboardFragment consumes this
+            selectTab(NavTab.DASHBOARD);
+        }
+        if (isLanguageInvalid || isLayoutInvalid) {
             isLanguageInvalid = false;
-            isThemeInvalid = false;
+            isLayoutInvalid = false;
             recreate();
         }
     }
@@ -594,7 +606,7 @@ public class ControlCenterv2 extends AppCompatActivity
     @Override
     public boolean onNavigationItemSelected(@NonNull final MenuItem item) {
         final DrawerLayout drawer = findViewById(R.id.drawer_layout);
-        drawer.closeDrawer(GravityCompat.START);
+        drawer.closeDrawer(GravityCompat.START, AndroidUtils.areAnimationsEnabled(this));
 
         final int itemId = item.getItemId();
         if (itemId == R.id.action_settings) {

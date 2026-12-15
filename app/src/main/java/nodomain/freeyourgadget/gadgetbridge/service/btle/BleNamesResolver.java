@@ -144,12 +144,11 @@ public class BleNamesResolver {
     /// lookup description for numeric status used by {@link android.bluetooth.BluetoothGattCallback}
     static public String getStatusString(int status) {
         // android.bluetooth.BluetoothGatt's numbers are incomplete
-        // numeric values taken from GattStatus in https://android.googlesource.com/platform/packages/modules/Bluetooth/+/refs/heads/main/system/stack/include/gatt_api.h
+        // numeric values taken from GattStatus in https://cs.android.com/android/platform/superproject/+/android-latest-release:packages/modules/Bluetooth/system/stack/include/gatt_api.h
         switch (status) {
             case BluetoothGatt.GATT_SUCCESS:
                 return "GATT_SUCCESS";
             case 0x01:
-                // GATT_CONN_L2C_FAILURE is also 0x01
                 return "GATT_INVALID_HANDLE";
             case BluetoothGatt.GATT_READ_NOT_PERMITTED:
                 return "GATT_READ_NOT_PERMITTED";
@@ -164,7 +163,6 @@ public class BleNamesResolver {
             case BluetoothGatt.GATT_INVALID_OFFSET:
                 return "GATT_INVALID_OFFSET";
             case BluetoothGatt.GATT_INSUFFICIENT_AUTHORIZATION:
-                // GATT_CONN_TIMEOUT is also 0x08
                 return "GATT_INSUFFICIENT_AUTHORIZATION";
             case 0x09:
                 return "GATT_PREPARE_Q_FULL";
@@ -187,7 +185,6 @@ public class BleNamesResolver {
             case 0x12:
                 return "GATT_DATABASE_OUT_OF_SYNC";
             case 0x13:
-                // GATT_CONN_TERMINATE_PEER_USER is also 0x13
                 return "GATT_VALUE_NOT_ALLOWED";
             case 0x15:
                 return "GATT_CONN_TERMINATED_POWER_OFF";
@@ -239,6 +236,8 @@ public class BleNamesResolver {
                 return "GATT_CANCEL";
             case BluetoothGatt.GATT_CONNECTION_TIMEOUT:
                 return "GATT_CONNECTION_TIMEOUT";
+            case 0xFC:
+                return "GATT_WRITE_REQ_REJECTED";
             case 0xFD:
                 return "GATT_CCC_CFG_ERR";
             case 0xFE:
@@ -284,6 +283,8 @@ public class BleNamesResolver {
                 return "GATT_CONNECTION_TIMEOUT";
             case 0x100:
                 return "GATT_CONN_CANCEL";
+            case 0x101:
+                return "BTA_GATT_CONN_NONE";
             default:
                 return "conn_status_" + status;
         }
@@ -292,148 +293,90 @@ public class BleNamesResolver {
     /// lookup description for numeric {@link android.bluetooth.BluetoothStatusCodes}
     public static String getBluetoothStatusString(int status) {
         // many of the values in BluetoothStatusCodes aren't accessible due to @SystemApi
-        switch (status) {
-            case 0:
-                return "SUCCESS";
-            case 1:
-                return "ERROR_BLUETOOTH_NOT_ENABLED";
-            case 2:
-                return "ERROR_BLUETOOTH_NOT_ALLOWED";
-            case 3:
-                return "ERROR_DEVICE_NOT_BONDED";
-            case 4:
-                return "ERROR_DEVICE_NOT_CONNECTED";
-            case 6:
-                return "ERROR_MISSING_BLUETOOTH_CONNECT_PERMISSION";
-            case 7:
-                return "ERROR_MISSING_BLUETOOTH_SCAN_PERMISSION";
-            case 9:
-                return "ERROR_PROFILE_SERVICE_NOT_BOUND";
-            case 10:
-                return "FEATURE_SUPPORTED";
-            case 11:
-                return "FEATURE_NOT_SUPPORTED";
-            case 12:
-                return "ERROR_NOT_ACTIVE_DEVICE";
-            case 13:
-                return "ERROR_NO_ACTIVE_DEVICES";
-            case 14:
-                return "ERROR_PROFILE_NOT_CONNECTED";
-            case 15:
-                return "ERROR_TIMEOUT";
-            case 16:
-                return "REASON_LOCAL_APP_REQUEST";
-            case 17:
-                return "REASON_LOCAL_STACK_REQUEST";
-            case 18:
-                return "REASON_REMOTE_REQUEST";
-            case 19:
-                return "REASON_SYSTEM_POLICY";
-            case 20:
-                return "ERROR_HARDWARE_GENERIC";
-            case 21:
-                return "ERROR_BAD_PARAMETERS";
-            case 22:
-                return "ERROR_LOCAL_NOT_ENOUGH_RESOURCES";
-            case 23:
-                return "ERROR_REMOTE_NOT_ENOUGH_RESOURCES";
-            case 24:
-                return "ERROR_REMOTE_OPERATION_REJECTED";
-            case 25:
-                return "ERROR_REMOTE_LINK_ERROR";
-            case 26:
-                return "ERROR_ALREADY_IN_TARGET_STATE";
-            case 27:
-                return "ERROR_REMOTE_OPERATION_NOT_SUPPORTED";
-            case 28:
-                return "ERROR_CALLBACK_NOT_REGISTERED";
-            case 29:
-                return "ERROR_ANOTHER_ACTIVE_REQUEST";
-            case 30:
-                return "FEATURE_NOT_CONFIGURED";
-            case 200:
-                return "ERROR_GATT_WRITE_NOT_ALLOWED";
-            case 201:
-                return "ERROR_GATT_WRITE_REQUEST_BUSY";
-            case 400:
-                return "ALLOWED";
-            case 401:
-                return "NOT_ALLOWED";
-            case 1000:
-                return "ERROR_ANOTHER_ACTIVE_OOB_REQUEST";
-            case 1100:
-                return "ERROR_DISCONNECT_REASON_LOCAL_REQUEST";
-            case 1101:
-                return "ERROR_DISCONNECT_REASON_REMOTE_REQUEST";
-            case 1102:
-                return "ERROR_DISCONNECT_REASON_LOCAL";
-            case 1103:
-                return "ERROR_DISCONNECT_REASON_REMOTE";
-            case 1104:
-                return "ERROR_DISCONNECT_REASON_TIMEOUT";
-            case 1105:
-                return "ERROR_DISCONNECT_REASON_SECURITY";
-            case 1106:
-                return "ERROR_DISCONNECT_REASON_SYSTEM_POLICY";
-            case 1107:
-                return "ERROR_DISCONNECT_REASON_RESOURCE_LIMIT_REACHED";
-            case 1108:
-                return "ERROR_DISCONNECT_REASON_CONNECTION_ALREADY_EXISTS";
-            case 1109:
-                return "ERROR_DISCONNECT_REASON_BAD_PARAMETERS";
-            case 1116:
-                return "ERROR_AUDIO_DEVICE_ALREADY_CONNECTED";
-            case 1117:
-                return "ERROR_AUDIO_DEVICE_ALREADY_DISCONNECTED";
-            case 1118:
-                return "ERROR_AUDIO_ROUTE_BLOCKED";
-            case 1119:
-                return "ERROR_CALL_ACTIVE";
-            case 1200:
-                return "ERROR_LE_BROADCAST_INVALID_BROADCAST_ID";
-            case 1201:
-                return "ERROR_LE_BROADCAST_INVALID_CODE";
-            case 1202:
-                return "ERROR_LE_BROADCAST_ASSISTANT_INVALID_SOURCE_ID";
-            case 1203:
-                return "ERROR_LE_BROADCAST_ASSISTANT_DUPLICATE_ADDITION";
-            case 1204:
-                return "ERROR_LE_CONTENT_METADATA_INVALID_PROGRAM_INFO";
-            case 1205:
-                return "ERROR_LE_CONTENT_METADATA_INVALID_LANGUAGE";
-            case 1206:
-                return "ERROR_LE_CONTENT_METADATA_INVALID_OTHER";
-            case 1207:
-                return "ERROR_CSIP_INVALID_GROUP_ID";
-            case 1208:
-                return "ERROR_CSIP_GROUP_LOCKED_BY_OTHER";
-            case 1209:
-                return "ERROR_CSIP_LOCKED_GROUP_MEMBER_LOST";
-            case 1210:
-                return "ERROR_HAP_PRESET_NAME_TOO_LONG";
-            case 1211:
-                return "ERROR_HAP_INVALID_PRESET_INDEX";
-            case 1300:
-                return "ERROR_NO_LE_CONNECTION";
-            case 1301:
-                return "ERROR_DISTANCE_MEASUREMENT_INTERNAL";
-            case 2000:
-                return "RFCOMM_LISTENER_START_FAILED_UUID_IN_USE";
-            case 2001:
-                return "RFCOMM_LISTENER_OPERATION_FAILED_NO_MATCHING_SERVICE_RECORD";
-            case 2002:
-                return "RFCOMM_LISTENER_OPERATION_FAILED_DIFFERENT_APP";
-            case 2003:
-                return "RFCOMM_LISTENER_FAILED_TO_CREATE_SERVER_SOCKET";
-            case 2004:
-                return "RFCOMM_LISTENER_FAILED_TO_CLOSE_SERVER_SOCKET";
-            case 2005:
-                return "RFCOMM_LISTENER_NO_SOCKET_AVAILABLE";
-            case 3000:
-                return "ERROR_NOT_DUAL_MODE_AUDIO_DEVICE";
-            default:
-                return "status_" + status;
-        }
+        return switch (status) {
+            case 0 -> "SUCCESS";
+            case 1 -> "ERROR_BLUETOOTH_NOT_ENABLED";
+            case 2 -> "ERROR_BLUETOOTH_NOT_ALLOWED";
+            case 3 -> "ERROR_DEVICE_NOT_BONDED";
+            case 4 -> "ERROR_DEVICE_NOT_CONNECTED";
+            case 5 -> "ERROR_BLUETOOTH_LOCATION_NOT_ENABLED";
+            case 6 -> "ERROR_MISSING_BLUETOOTH_CONNECT_PERMISSION";
+            case 7 -> "ERROR_MISSING_BLUETOOTH_SCAN_PERMISSION";
+            case 8 -> "ERROR_BLUETOOTH_CONNECT_PERMISSION_RESTRICTED";
+            case 9 -> "ERROR_PROFILE_SERVICE_NOT_BOUND";
+            case 10 -> "FEATURE_SUPPORTED";
+            case 11 -> "FEATURE_NOT_SUPPORTED";
+            case 12 -> "ERROR_NOT_ACTIVE_DEVICE";
+            case 13 -> "ERROR_NO_ACTIVE_DEVICES";
+            case 14 -> "ERROR_PROFILE_NOT_CONNECTED";
+            case 15 -> "ERROR_TIMEOUT";
+            case 16 -> "REASON_LOCAL_APP_REQUEST";
+            case 17 -> "REASON_LOCAL_STACK_REQUEST";
+            case 18 -> "REASON_REMOTE_REQUEST";
+            case 19 -> "REASON_SYSTEM_POLICY";
+            case 20 -> "ERROR_HARDWARE_GENERIC";
+            case 21 -> "ERROR_BAD_PARAMETERS";
+            case 22 -> "ERROR_LOCAL_NOT_ENOUGH_RESOURCES";
+            case 23 -> "ERROR_REMOTE_NOT_ENOUGH_RESOURCES";
+            case 24 -> "ERROR_REMOTE_OPERATION_REJECTED";
+            case 25 -> "ERROR_REMOTE_LINK_ERROR";
+            case 26 -> "ERROR_ALREADY_IN_TARGET_STATE";
+            case 27 -> "ERROR_REMOTE_OPERATION_NOT_SUPPORTED";
+            case 28 -> "ERROR_CALLBACK_NOT_REGISTERED";
+            case 29 -> "ERROR_ANOTHER_ACTIVE_REQUEST";
+            case 30 -> "FEATURE_NOT_CONFIGURED";
+            case 200 -> "ERROR_GATT_WRITE_NOT_ALLOWED";
+            case 201 -> "ERROR_GATT_WRITE_REQUEST_BUSY";
+            case 400 -> "ALLOWED";
+            case 401 -> "NOT_ALLOWED";
+            case 1000 -> "ERROR_ANOTHER_ACTIVE_OOB_REQUEST";
+            case 1100 -> "ERROR_DISCONNECT_REASON_LOCAL_REQUEST";
+            case 1101 -> "ERROR_DISCONNECT_REASON_REMOTE_REQUEST";
+            case 1102 -> "ERROR_DISCONNECT_REASON_LOCAL";
+            case 1103 -> "ERROR_DISCONNECT_REASON_REMOTE";
+            case 1104 -> "ERROR_DISCONNECT_REASON_TIMEOUT";
+            case 1105 -> "ERROR_DISCONNECT_REASON_SECURITY";
+            case 1106 -> "ERROR_DISCONNECT_REASON_SYSTEM_POLICY";
+            case 1107 -> "ERROR_DISCONNECT_REASON_RESOURCE_LIMIT_REACHED";
+            case 1108 -> "ERROR_DISCONNECT_REASON_CONNECTION_ALREADY_EXISTS";
+            case 1109 -> "ERROR_DISCONNECT_REASON_BAD_PARAMETERS";
+            case 1110 -> "ERROR_DISCONNECT_REASON_ADAPTER_SUSPEND";
+            case 1111 -> "ERROR_DISCONNECT_REASON_USER_REQUEST";
+            case 1116 -> "ERROR_AUDIO_DEVICE_ALREADY_CONNECTED";
+            case 1117 -> "ERROR_AUDIO_DEVICE_ALREADY_DISCONNECTED";
+            case 1118 -> "ERROR_AUDIO_ROUTE_BLOCKED";
+            case 1119 -> "ERROR_CALL_ACTIVE";
+            case 1200 -> "ERROR_LE_BROADCAST_INVALID_BROADCAST_ID";
+            case 1201 -> "ERROR_LE_BROADCAST_INVALID_CODE";
+            case 1202 -> "ERROR_LE_BROADCAST_ASSISTANT_INVALID_SOURCE_ID";
+            case 1203 -> "ERROR_LE_BROADCAST_ASSISTANT_DUPLICATE_ADDITION";
+            case 1204 -> "ERROR_LE_CONTENT_METADATA_INVALID_PROGRAM_INFO";
+            case 1205 -> "ERROR_LE_CONTENT_METADATA_INVALID_LANGUAGE";
+            case 1206 -> "ERROR_LE_CONTENT_METADATA_INVALID_OTHER";
+            case 1207 -> "ERROR_CSIP_INVALID_GROUP_ID";
+            case 1208 -> "ERROR_CSIP_GROUP_LOCKED_BY_OTHER";
+            case 1209 -> "ERROR_CSIP_LOCKED_GROUP_MEMBER_LOST";
+            case 1210 -> "ERROR_HAP_PRESET_NAME_TOO_LONG";
+            case 1211 -> "ERROR_HAP_INVALID_PRESET_INDEX";
+            case 1212 -> "ERROR_LE_BROADCAST_CODE_REQUIRED";
+            case 1213 -> "ERROR_LE_BROADCAST_DUPLICATE_SYNC_STREAM_REQUEST";
+            case 1300 -> "ERROR_NO_LE_CONNECTION";
+            case 1301 -> "ERROR_DISTANCE_MEASUREMENT_INTERNAL";
+            case 1400 -> "ERROR_SDP_DISCOVERY_FAILED";
+            case 1401 -> "ERROR_STREAM_CONNECTION_FAILED";
+            case 1402 -> "ERROR_ROLE_SWITCH_FAILED";
+            case 1403 -> "ERROR_AVDTP_DISCOVERY_FAILED";
+            case 1404 -> "ERROR_INSUFFICIENT_RESOURCES";
+            case 1405 -> "ERROR_RFCOMM_CONNECTION_FAILED";
+            case 2000 -> "RFCOMM_LISTENER_START_FAILED_UUID_IN_USE";
+            case 2001 -> "RFCOMM_LISTENER_OPERATION_FAILED_NO_MATCHING_SERVICE_RECORD";
+            case 2002 -> "RFCOMM_LISTENER_OPERATION_FAILED_DIFFERENT_APP";
+            case 2003 -> "RFCOMM_LISTENER_FAILED_TO_CREATE_SERVER_SOCKET";
+            case 2004 -> "RFCOMM_LISTENER_FAILED_TO_CLOSE_SERVER_SOCKET";
+            case 2005 -> "RFCOMM_LISTENER_NO_SOCKET_AVAILABLE";
+            case 3000 -> "ERROR_NOT_DUAL_MODE_AUDIO_DEVICE";
+            default -> "status_" + status;
+        };
     }
 
     /// lookup description for numeric {@link BluetoothGatt#requestConnectionPriority} priorities
@@ -628,6 +571,42 @@ public class BleNamesResolver {
         mServices.put("00000000-deca-fade-deca-deafdecacafe", "(Propr: Apple MFi iAP2 Host)");
         mServices.put("82ff3820-8411-400c-b85a-55bdb32cf060", "(Propr: Huawei SDP)");
         mServices.put("c9770a18-4c3d-453a-8aaf-d7ec7bbd2785", "(Propr: Honor SDP)");
+        mServices.put("fb005c80-02e7-f387-1cad-8acd2d8df0c8", "(Propr: Polar Measurement Data)");
+        mServices.put("0000b610-0000-1000-8000-00805f9b34fb", "(Propr: Tozo Request)");
+        mServices.put("00000000-0000-5749-5448-494e47530000", "(Propr: Withings Scanwatch 2)");
+        mServices.put("00000020-5749-5448-0037-000000000000", "(Propr: Withings Steel HR)");
+        mServices.put("00000020-5749-5448-005d-000000000000", "(Propr: Withings Scanwatch)");
+        mServices.put("00000020-5749-5448-005f-000000000000", "(Propr: Withings Scanwatch Light)");
+        mServices.put("00001337-0000-1000-8000-00805f9b34fb", "(Propr: ATC BLE OEPL)");
+        mServices.put("00001523-1212-efde-1523-785feabcd123", "(Propr: Vibratissimo)");
+        mServices.put("0000a002-0000-1000-8000-00805f9b34fb", "(Propr: Zendure SolarFlow)");
+        mServices.put("0000ae30-0000-1000-8000-00805f9b34fb", "(Propr: Generic Thermal Printer)");
+        mServices.put("0000f618-0000-1000-8000-00805f9b34fb", "(Propr: Nxwear B8)");
+        mServices.put("0000fd06-173c-93d2-488e-fe144d2e12a2", "(Propr: Gree Pack)");
+        mServices.put("0000febb-0000-1000-8000-00805f9b34fb", "(Propr: Ada BLE Filesystem)");
+        mServices.put("0000fed9-0000-1000-8000-00805f9b34fb", "(Propr: Pebble Pairing)");
+        mServices.put("0000fef0-0000-1000-8000-00805f9b34fb", "(Propr: Shokz Control)");
+        mServices.put("0000fef5-0000-1000-8000-00805f9b34fb", "(Propr: Femometer Vinca2)");
+        mServices.put("0000ff00-0000-1000-8000-00805f9b34fb", "(Propr: Marstek B2500)");
+        mServices.put("0000ffb0-0000-1000-8000-00805f9b34fb", "(Propr: Viatom F8 Scale)");
+        mServices.put("0000ffd0-0000-1000-8000-00805f9b34fb", "(Propr: Roidmi FFD0)");
+        mServices.put("0000ffe0-0000-1000-8000-00805f9b34fb", "(Propr: UM25 USB Power Meter)");
+        mServices.put("0f0e0d0c-0b0a-0908-0706-050403020100", "(Propr: Femometer Vinca2 Configuration)");
+        mServices.put("10000057-5749-5448-0037-000000000000", "(Propr: Withings ANCS)");
+        mServices.put("108b5094-4c03-e51c-555e-105d1a1155f0", "(Propr: Fossil Q Hybrid Voice)");
+        mServices.put("30000003-328e-0fbb-c642-1aa6699bdada", "(Propr: Pebble PPoGATT)");
+        mServices.put("3dda0001-957f-7d4a-34a6-74696673696d", "(Propr: Fossil Q Hybrid)");
+        mServices.put("49535343-fe7d-4ae5-8fa9-9fafd205e455", "(Propr: Domyos T540)");
+        mServices.put("56484aae-a8eb-4a97-ac19-a8ea6373e05a", "(Propr: Braun BPW4500 Measurement)");
+        mServices.put("60000001-0000-1000-8000-00805f9b34fb", "(Propr: SoFlow Scooter)");
+        mServices.put("6e400001-b5a3-f393-e0a9-77656c6f6f70", "(Propr: COROS Control)");
+        mServices.put("6e400001-b5a3-f393-e0a9-77757c7f7f70", "(Propr: COROS Notifications)");
+        mServices.put("85ba93a5-09ac-439a-8cc4-1c3f0cb4f29f", "(Propr: BandWP RPC)");
+        mServices.put("8fe5b3d5-2e7f-4a98-2a48-7acc60fe0000", "(Propr: Flipper Zero Serial)");
+        mServices.put("bb647f01-d352-48de-9015-d055b1355d7b", "(Propr: Braun BPW4500 Control)");
+        mServices.put("cd007f80-8b0b-11e6-ae22-56b6b6499611", "(Propr: Cardo BLE)");
+        mServices.put("e49a3001-f69a-11e8-8eb2-f2801f1b9fd1", "(Propr: Zeblaze Stratos 4 Pro Log)");
+        mServices.put("ebe0ccb0-7a0a-4b0c-8a1a-6ff2997da3a6", "(Propr: Mijia LYWSD)");
 
         // common characteristics
         for (GattCharacteristic characteristic : GattCharacteristic.values()) {
@@ -738,6 +717,102 @@ public class BleNamesResolver {
         mCharacteristics.put("6597ed8d-4bda-4c1e-af4b-551c4cf74769", "(Propr: Victron Voltage)");
         mCharacteristics.put("6597ed8c-4bda-4c1e-af4b-551c4cf74769", "(Propr: Victron Current)");
         mCharacteristics.put("65970fff-4bda-4c1e-af4b-551c4cf74769", "(Propr: Victron Charge)");
+        mCharacteristics.put("0000b611-0000-1000-8000-00805f9b34fb", "(Propr: Tozo Command)");
+        mCharacteristics.put("0000b612-0000-1000-8000-00805f9b34fb", "(Propr: Tozo Response)");
+        mCharacteristics.put("fb005c81-02e7-f387-1cad-8acd2d8df0c8", "(Propr: Polar PMD Control Point)");
+        mCharacteristics.put("fb005c82-02e7-f387-1cad-8acd2d8df0c8", "(Propr: Polar PMD Data)");
+        mCharacteristics.put("00000001-0000-1000-8000-00805f9b34fb", "(Propr: Xiaomi MiBeacon Authentication)");
+        mCharacteristics.put("00000001-328e-0fbb-c642-1aa6699bdada", "(Propr: Pebble Connectivity)");
+        mCharacteristics.put("00000002-328e-0fbb-c642-1aa6699bdada", "(Propr: Pebble Pairing Trigger)");
+        mCharacteristics.put("00000003-0000-5749-5448-494e47530000", "(Propr: Withings Scanwatch 2 Write)");
+        mCharacteristics.put("00000003-328e-0fbb-c642-1aa6699bdada", "(Propr: Pebble MTU)");
+        mCharacteristics.put("00000004-0000-1000-8000-00805f9b34fb", "(Propr: Xiaomi MiBeacon Version)");
+        mCharacteristics.put("00000004-0000-5749-5448-494e47530000", "(Propr: Withings Scanwatch 2 App)");
+        mCharacteristics.put("00000005-0000-5749-5448-494e47530000", "(Propr: Withings Scanwatch 2 App Data)");
+        mCharacteristics.put("00000005-328e-0fbb-c642-1aa6699bdada", "(Propr: Pebble Connection Parameters)");
+        mCharacteristics.put("00000010-0000-1000-8000-00805f9b34fb", "(Propr: Xiaomi MiBeacon Authentication Control)");
+        mCharacteristics.put("00000019-0000-1000-8000-00805f9b34fb", "(Propr: Xiaomi Magic Touch Login)");
+        mCharacteristics.put("0000001a-0000-1000-8000-00805f9b34fb", "(Propr: Xiaomi Magic Touch Command)");
+        mCharacteristics.put("0000001b-0000-1000-8000-00805f9b34fb", "(Propr: Xiaomi Magic Touch Report)");
+        mCharacteristics.put("0000001c-0000-1000-8000-00805f9b34fb", "(Propr: Xiaomi Magic Touch Device Info)");
+        mCharacteristics.put("00000024-5749-5448-0037-000000000000", "(Propr: Withings Steel HR Write)");
+        mCharacteristics.put("00000024-5749-5448-005d-000000000000", "(Propr: Withings Scanwatch Write)");
+        mCharacteristics.put("00000024-5749-5448-005f-000000000000", "(Propr: Withings Scanwatch Light Write)");
+        mCharacteristics.put("00001337-0000-1000-8000-00805f9b34fb", "(Propr: ATC BLE OEPL)");
+        mCharacteristics.put("000035f1-0000-1000-8000-00805f9b34fb", "(Propr: GloryFit Pro Command Write)");
+        mCharacteristics.put("000035f2-0000-1000-8000-00805f9b34fb", "(Propr: GloryFit Pro Command Read)");
+        mCharacteristics.put("0000ae01-0000-1000-8000-00805f9b34fb", "(Propr: Generic Thermal Printer Write)");
+        mCharacteristics.put("0000ae02-0000-1000-8000-00805f9b34fb", "(Propr: Generic Thermal Printer Notify)");
+        mCharacteristics.put("0000b001-0000-1000-8000-00805f9b34fb", "(Propr: Nxwear B8 Response)");
+        mCharacteristics.put("0000b002-0000-1000-8000-00805f9b34fb", "(Propr: Nxwear B8 Write)");
+        mCharacteristics.put("0000c304-0000-1000-8000-00805f9b34fb", "(Propr: Zendure SolarFlow Write)");
+        mCharacteristics.put("0000c305-0000-1000-8000-00805f9b34fb", "(Propr: Zendure SolarFlow Read)");
+        mCharacteristics.put("0000fd03-0000-1000-8000-00805f9b34fb", "(Propr: Gree Pack Write)");
+        mCharacteristics.put("0000fd04-0000-1000-8000-00805f9b34fb", "(Propr: Gree Pack Read)");
+        mCharacteristics.put("0000ff02-0000-1000-8000-00805f9b34fb", "(Propr: Marstek B2500 Data)");
+        mCharacteristics.put("0000ffb1-0000-1000-8000-00805f9b34fb", "(Propr: Viatom F8 Write)");
+        mCharacteristics.put("0000ffb2-0000-1000-8000-00805f9b34fb", "(Propr: Viatom F8 Weight)");
+        mCharacteristics.put("0000ffb3-0000-1000-8000-00805f9b34fb", "(Propr: Viatom F8 Device)");
+        mCharacteristics.put("0000ffd1-0000-1000-8000-00805f9b34fb", "(Propr: Roidmi FFD1)");
+        mCharacteristics.put("0000ffd2-0000-1000-8000-00805f9b34fb", "(Propr: Roidmi FFD2 Pack Voltage)");
+        mCharacteristics.put("0000ffd3-0000-1000-8000-00805f9b34fb", "(Propr: Roidmi FFD3)");
+        mCharacteristics.put("0000ffd4-0000-1000-8000-00805f9b34fb", "(Propr: Roidmi FFD4 Gear)");
+        mCharacteristics.put("0000ffd5-0000-1000-8000-00805f9b34fb", "(Propr: Roidmi FFD5 Command)");
+        mCharacteristics.put("0000ffd6-0000-1000-8000-00805f9b34fb", "(Propr: Roidmi FFD6 Device MAC)");
+        mCharacteristics.put("0000ffd7-0000-1000-8000-00805f9b34fb", "(Propr: Roidmi FFD7 Control)");
+        mCharacteristics.put("0000ffd8-0000-1000-8000-00805f9b34fb", "(Propr: Roidmi FFD8 Status)");
+        mCharacteristics.put("0000ffd9-0000-1000-8000-00805f9b34fb", "(Propr: Roidmi FFD9)");
+        mCharacteristics.put("0000ffda-0000-1000-8000-00805f9b34fb", "(Propr: Roidmi FFDA)");
+        mCharacteristics.put("0000ffdb-0000-1000-8000-00805f9b34fb", "(Propr: Roidmi FFDB Sensor)");
+        mCharacteristics.put("0000ffdc-0000-1000-8000-00805f9b34fb", "(Propr: Roidmi FFDC)");
+        mCharacteristics.put("0000ffe1-0000-1000-8000-00805f9b34fb", "(Propr: UM25 USB Power Meter Data)");
+        mCharacteristics.put("0000fff3-0000-1000-8000-00805f9b34fb", "(Propr: BM6 Command Write)");
+        mCharacteristics.put("0000fff4-0000-1000-8000-00805f9b34fb", "(Propr: Custom FFF4 Data)");
+        mCharacteristics.put("0000fff5-0000-1000-8000-00805f9b34fb", "(Propr: DJI FFF5 Data)");
+        mCharacteristics.put("010541ae-efe8-11c0-91c0-105d1a1155f0", "(Propr: Fossil Q Hybrid Voice Status)");
+        mCharacteristics.put("10000028-5749-5448-0037-000000000000", "(Propr: Withings Steel HR App Data)");
+        mCharacteristics.put("10000028-5749-5448-005d-000000000000", "(Propr: Withings Scanwatch App Data)");
+        mCharacteristics.put("10000028-5749-5448-005f-000000000000", "(Propr: Withings Scanwatch Light App Data)");
+        mCharacteristics.put("10000058-5749-5448-0037-000000000000", "(Propr: Withings ANCS Control Point)");
+        mCharacteristics.put("10000059-5749-5448-0037-000000000000", "(Propr: Withings App / ANCS Notification Source)");
+        mCharacteristics.put("10000059-5749-5448-005d-000000000000", "(Propr: Withings Scanwatch App)");
+        mCharacteristics.put("10000059-5749-5448-005f-000000000000", "(Propr: Withings Scanwatch Light App)");
+        mCharacteristics.put("1000005a-5749-5448-0037-000000000000", "(Propr: Withings ANCS Data Source)");
+        mCharacteristics.put("19ed82ae-ed21-4c9d-4145-228e61fe0000", "(Propr: Flipper Zero Serial Response)");
+        mCharacteristics.put("19ed82ae-ed21-4c9d-4145-228e62fe0000", "(Propr: Flipper Zero Serial Write)");
+        mCharacteristics.put("1f1e1d1c-1b1a-1918-1716-151413121110", "(Propr: Femometer Vinca2 Alarm)");
+        mCharacteristics.put("2db34480-bce5-4bb7-9f56-55bd202317c5", "(Propr: Braun BPW4500 Measurement)");
+        mCharacteristics.put("2f2e2d2c-2b2a-2928-2726-252423222120", "(Propr: Femometer Vinca2 Settings)");
+        mCharacteristics.put("30000004-328e-0fbb-c642-1aa6699bdada", "(Propr: Pebble PPoGATT Read)");
+        mCharacteristics.put("30000006-328e-0fbb-c642-1aa6699bdada", "(Propr: Pebble PPoGATT Write)");
+        mCharacteristics.put("3dda0002-957f-7d4a-34a6-74696673696d", "(Propr: Fossil Q Hybrid Basic)");
+        mCharacteristics.put("3dda0003-957f-7d4a-34a6-74696673696d", "(Propr: Fossil Q Hybrid Request)");
+        mCharacteristics.put("3dda0004-957f-7d4a-34a6-74696673696d", "(Propr: Fossil Q Hybrid Response)");
+        mCharacteristics.put("3dda0005-957f-7d4a-34a6-74696673696d", "(Propr: Fossil Q Hybrid Control)");
+        mCharacteristics.put("3dda0006-957f-7d4a-34a6-74696673696d", "(Propr: Fossil Q Hybrid Events)");
+        mCharacteristics.put("3dda0007-957f-7d4a-34a6-74696673696d", "(Propr: Fossil Q Hybrid Upload)");
+        mCharacteristics.put("3f3e3d3c-3b3a-3938-3736-353433323130", "(Propr: Femometer Vinca2 Indication)");
+        mCharacteristics.put("49535343-1e4d-4bd9-ba61-23c647249616", "(Propr: Domyos T540 Notify)");
+        mCharacteristics.put("49535343-8841-43f4-a8d4-ecbe34729bb3", "(Propr: Domyos T540 Write)");
+        mCharacteristics.put("53ebc2ce-344c-4c5d-9d65-4740aa4660cd", "(Propr: Braun BPW4500 Command)");
+        mCharacteristics.put("60000002-0000-1000-8000-00805f9b34fb", "(Propr: SoFlow Scooter Notifications)");
+        mCharacteristics.put("60000003-0000-1000-8000-00805f9b34fb", "(Propr: SoFlow Scooter Write)");
+        mCharacteristics.put("6114ac81-2a71-4acc-ada5-555b63e8c5e1", "(Propr: Braun BPW4500 RTC)");
+        mCharacteristics.put("6e400002-b5a3-f393-e0a9-77656c6f6f70", "(Propr: COROS Control Write)");
+        mCharacteristics.put("6e400002-b5a3-f393-e0a9-77757c7f7f70", "(Propr: COROS Notification Write)");
+        mCharacteristics.put("6e400003-b5a3-f393-e0a9-77656c6f6f70", "(Propr: COROS Control Notify)");
+        mCharacteristics.put("842d2791-0d20-4ce4-1ada-105d1a1155f0", "(Propr: Fossil Q Hybrid Voice Data)");
+        mCharacteristics.put("ada50ce9-67b8-4a97-9d8e-37e1d083156c", "(Propr: BandWP RPC Request)");
+        mCharacteristics.put("adaf0100-4669-6c65-5472-616e73666572", "(Propr: Ada BLE Filesystem Version)");
+        mCharacteristics.put("adaf0200-4669-6c65-5472-616e73666572", "(Propr: Ada BLE Filesystem Transfer)");
+        mCharacteristics.put("cb909093-3559-4b0c-9a7f-3f1773122fdc", "(Propr: BandWP RPC Response)");
+        mCharacteristics.put("cd007f81-8b0b-11e6-ae22-56b6b6499611", "(Propr: Cardo BLE Write)");
+        mCharacteristics.put("cd007f82-8b0b-11e6-ae22-56b6b6499611", "(Propr: Cardo BLE Read)");
+        mCharacteristics.put("df55d475-9a32-457a-9e20-38cf14e853fb", "(Propr: BandWP RPC Notification)");
+        mCharacteristics.put("e49a3002-f69a-11e8-8eb2-f2801f1b9fd1", "(Propr: Zeblaze Stratos 4 Pro Log Write)");
+        mCharacteristics.put("e49a3003-f69a-11e8-8eb2-f2801f1b9fd1", "(Propr: Zeblaze Stratos 4 Pro Log Notify)");
+        mCharacteristics.put("ebe0ccd7-7a0a-4b0c-8a1a-6ff2997da3a6", "(Propr: Mijia LYWSD Comfort Level)");
+        mCharacteristics.put("fef9589f-9c21-4d19-9fc0-105d1a1155f0", "(Propr: Fossil Q Hybrid Voice Notifications)");
 
         mValueFormats.put(52, "32bit float");
         mValueFormats.put(50, "16bit float");

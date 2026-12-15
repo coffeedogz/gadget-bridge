@@ -43,6 +43,7 @@ import org.slf4j.LoggerFactory;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
@@ -71,6 +72,7 @@ import nodomain.freeyourgadget.gadgetbridge.devices.cards.DefaultDeviceCardItems
 import nodomain.freeyourgadget.gadgetbridge.devices.cards.DeviceCardItem;
 import nodomain.freeyourgadget.gadgetbridge.devices.cards.QuickControl;
 import nodomain.freeyourgadget.gadgetbridge.database.DBHelper;
+import nodomain.freeyourgadget.gadgetbridge.di.RootEntryPoints;
 import nodomain.freeyourgadget.gadgetbridge.entities.BaseActivitySummary;
 import nodomain.freeyourgadget.gadgetbridge.entities.CyclingSample;
 import nodomain.freeyourgadget.gadgetbridge.entities.DaoSession;
@@ -92,6 +94,7 @@ import nodomain.freeyourgadget.gadgetbridge.model.BatteryConfig;
 import nodomain.freeyourgadget.gadgetbridge.model.BloodPressureSample;
 import nodomain.freeyourgadget.gadgetbridge.model.BodyEnergySample;
 import nodomain.freeyourgadget.gadgetbridge.model.SolarChargeSample;
+import nodomain.freeyourgadget.gadgetbridge.model.DeviceService;
 import nodomain.freeyourgadget.gadgetbridge.model.DeviceType;
 import nodomain.freeyourgadget.gadgetbridge.model.GpxActivityTrackProvider;
 import nodomain.freeyourgadget.gadgetbridge.model.HeartRateSample;
@@ -110,17 +113,88 @@ import nodomain.freeyourgadget.gadgetbridge.model.WeightSample;
 import nodomain.freeyourgadget.gadgetbridge.model.WorkoutLoadSample;
 import nodomain.freeyourgadget.gadgetbridge.model.heartratezones.HeartRateZonesSpec;
 import nodomain.freeyourgadget.gadgetbridge.service.ServiceDeviceSupport;
+import nodomain.freeyourgadget.gadgetbridge.util.CompanionDeviceUtil;
 import nodomain.freeyourgadget.gadgetbridge.util.FileUtils;
 import nodomain.freeyourgadget.gadgetbridge.util.GB;
 import nodomain.freeyourgadget.gadgetbridge.util.GBPrefs;
 import nodomain.freeyourgadget.gadgetbridge.util.Prefs;
+import nodomain.freeyourgadget.gadgetbridge.util.permissions.DevicePermission;
+import nodomain.freeyourgadget.gadgetbridge.util.permissions.GBPermission;
 import nodomain.freeyourgadget.gadgetbridge.util.preferences.DevicePrefs;
+import nodomain.freeyourgadget.gadgetbridge.util.preferences.ScopedPrefsProvider;
 import nodomain.freeyourgadget.gadgetbridge.widgets.DeviceWidgetsProvider;
 
+/**
+ * The base of every coordinator. It offers the dependencies every coordinator may use through protected getters, such as
+ * {@link #getDeviceService()}.
+ * <p>
+ * A coordinator built through the no-argument constructor looks these dependencies up through {@link RootEntryPoints}
+ * while it's built, so the application must already be registered there; a plain JUnit test stubs that lookup
+ * instead. The other constructor takes them directly. A coordinator never hands its dependencies to a DeviceSupport,
+ * which gets its own through {@code setContext}.
+ */
 public abstract class AbstractDeviceCoordinator implements DeviceCoordinator {
     private static final Logger LOG = LoggerFactory.getLogger(AbstractDeviceCoordinator.class);
 
+    private final DeviceService deviceService;
+    private final ScopedPrefsProvider scopedPrefs;
+    private final DeviceManager deviceManager;
+
     protected Pattern supportedDeviceName = null;
+
+    /**
+     * For coordinators built with {@code new}, including every {@link DeviceType} recipe.
+     *
+     * @throws IllegalStateException if no application is registered with {@link RootEntryPoints}
+     */
+    protected AbstractDeviceCoordinator() {
+        this(lookUpDependencies());
+    }
+
+    private AbstractDeviceCoordinator(final AbstractDeviceCoordinatorEntryPoint dependencies) {
+        this(dependencies.deviceService(), dependencies.scopedPrefs(), dependencies.deviceManager());
+    }
+
+    protected AbstractDeviceCoordinator(@NonNull final DeviceService deviceService,
+                                        @NonNull final ScopedPrefsProvider scopedPrefs,
+                                        @NonNull final DeviceManager deviceManager) {
+        this.deviceService = deviceService;
+        this.scopedPrefs = scopedPrefs;
+        this.deviceManager = deviceManager;
+    }
+
+    private static AbstractDeviceCoordinatorEntryPoint lookUpDependencies() {
+        try {
+            return RootEntryPoints.INSTANCE.get(AbstractDeviceCoordinatorEntryPoint.class);
+        } catch (final IllegalStateException e) {
+            throw new IllegalStateException("A coordinator built with new needs an application registered with "
+                    + "RootEntryPoints; a plain JUnit test adds the MockCoordinatorDependencies rule", e);
+        }
+    }
+
+    /**
+     * The facade for talking to devices. Use {@link DeviceService#forDevice} for a single device.
+     */
+    @NonNull
+    protected DeviceService getDeviceService() {
+        return deviceService;
+    }
+
+    /**
+     * The preferences files scoped to a single device.
+     */
+    @NonNull
+    protected ScopedPrefsProvider getScopedPrefs() {
+        return scopedPrefs;
+    }
+
+    /**
+     * The devices the app knows about.
+     */
+    @NonNull
+    protected DeviceManager getDeviceManager() {
+        return deviceManager;
+    }
 
     /**
      * This method should return a Regexp pattern that will be matched against a found device
@@ -162,6 +236,21 @@ public abstract class AbstractDeviceCoordinator implements DeviceCoordinator {
     @Override
     public Collection<? extends ScanFilter> createBLEScanFilters() {
         return Collections.emptyList();
+    }
+
+    @NonNull
+    @Override
+    public List<ScanFilter> createReconnectScanFilters(@NonNull final GBDevice device) {
+        if (usesRotatingAddress()) {
+            LOG.error("{} uses a rotating address, but has no reconnect scan filters", getClass().getSimpleName());
+            return Collections.emptyList();
+        }
+        return Collections.singletonList(new ScanFilter.Builder().setDeviceAddress(device.getAddress()).build());
+    }
+
+    @Override
+    public boolean usesRotatingAddress() {
+        return false;
     }
 
     protected void setBatteryConfigOnDevice(GBDevice gbDevice) {
@@ -213,7 +302,9 @@ public abstract class AbstractDeviceCoordinator implements DeviceCoordinator {
             DeviceAttributes attrs = deviceAttributesList.get(0);
             gbDevice.setFirmwareVersion(attrs.getFirmwareVersion1());
             gbDevice.setFirmwareVersion2(attrs.getFirmwareVersion2());
-            gbDevice.setVolatileAddress(attrs.getVolatileIdentifier());
+            if (!usesRotatingAddress()) {
+                gbDevice.setVolatileAddress(attrs.getVolatileIdentifier());
+            }
         }
 
         return gbDevice;
@@ -226,7 +317,7 @@ public abstract class AbstractDeviceCoordinator implements DeviceCoordinator {
         LOG.info("Will try to delete device: {}", gbDevice.getName());
         if (gbDevice.isConnected() || gbDevice.isConnecting()) {
             prepareDeviceForDeletion(gbDevice);
-            GBApplication.deviceService(gbDevice).disconnect();
+            getDeviceService().forDevice(gbDevice).disconnect();
         }
         Prefs prefs = getPrefs();
 
@@ -239,7 +330,7 @@ public abstract class AbstractDeviceCoordinator implements DeviceCoordinator {
         }
 
         LOG.debug("Deleting device shared preferences");
-        GBApplication.deleteDeviceSpecificSharedPrefs(gbDevice.getAddress());
+        getScopedPrefs().deleteDeviceSpecificSharedPrefs(gbDevice.getAddress());
 
         LOG.debug("Will delete devices data from database");
         try (DBHandler dbHandler = GBApplication.acquireDB()) {
@@ -835,6 +926,11 @@ public abstract class AbstractDeviceCoordinator implements DeviceCoordinator {
     }
 
     @Override
+    public boolean supportsTrainingStatus(@NonNull GBDevice device) {
+        return false;
+    }
+
+    @Override
     public boolean supportsSolarCharging(@NonNull GBDevice device) {
         return false;
     }
@@ -859,12 +955,14 @@ public abstract class AbstractDeviceCoordinator implements DeviceCoordinator {
             supportsWeightMeasurement(device) ||
             supportsPointAltitudeMeasurement(device) ||
             supportsHydration(device) ||
+            supportsEcgMeasurement(device) ||
             supportsActiveCalories(device) ||
             supportsCyclingData(device) ||
             supportsRespiratoryRate(device) ||
             supportsBloodPressureMeasurement(device) ||
             supportsRacePrediction(device) ||
             supportsTrainingReadiness(device) ||
+            supportsTrainingStatus(device) ||
             supportsSolarCharging(device);
     }
 
@@ -886,6 +984,17 @@ public abstract class AbstractDeviceCoordinator implements DeviceCoordinator {
     @Override
     public boolean supportsGlucoseMeasurement(@NonNull final GBDevice device) {
         return false;
+    }
+
+    @Override
+    public boolean supportsEcgMeasurement(@NonNull final GBDevice device) {
+        return false;
+    }
+
+    @Nullable
+    @Override
+    public EcgDataProvider getEcgDataProvider(@NonNull final GBDevice device, @NonNull final DaoSession session) {
+        return null;
     }
 
     @Override
@@ -1336,6 +1445,64 @@ public abstract class AbstractDeviceCoordinator implements DeviceCoordinator {
         return false;
     }
 
+    @NonNull
+    @Override
+    public List<DevicePermission> getPermissions(@NonNull final GBDevice device) {
+        final Context context = GBApplication.getContext();
+        final List<DevicePermission> permissions = new ArrayList<>();
+
+        final ConnectionType connectionType = getConnectionType();
+        if (connectionType.usesBluetoothLE() || connectionType.usesBluetoothClassic()) {
+            permissions.add(new DevicePermission(GBPermission.BLUETOOTH, DevicePermission.Section.RECOMMENDED));
+        }
+        if (CompanionDeviceUtil.getCompanionAssociations(context).isEmpty()) {
+            permissions.add(new DevicePermission(GBPermission.BATTERY_OPTIMIZATION, DevicePermission.Section.RECOMMENDED));
+        }
+        permissions.add(new DevicePermission(GBPermission.AUTOSTART, DevicePermission.Section.RECOMMENDED));
+        permissions.add(new DevicePermission(GBPermission.GADGETBRIDGE_NOTIFICATIONS, DevicePermission.Section.RECOMMENDED));
+
+        if (supportsAppNotifications(device) || supportsMusicInfo(device) || supportsNavigation(device)) {
+            permissions.add(switch (getDeviceKind(device)) {
+                case HEADPHONES, EARBUDS, SPEAKER -> new DevicePermission(
+                    GBPermission.NOTIFICATION_ACCESS,
+                    DevicePermission.Section.OPTIONAL,
+                    R.string.permission_notifications_aloud_summary
+                );
+                default -> new DevicePermission(GBPermission.NOTIFICATION_ACCESS, DevicePermission.Section.RECOMMENDED);
+            });
+        }
+        if (supportsPhoneCalls(device)) {
+            permissions.add(new DevicePermission(GBPermission.CALLS, DevicePermission.Section.RECOMMENDED));
+        }
+        if (supportsCallControl(device)) {
+            permissions.add(new DevicePermission(GBPermission.CALL_CONTROL, DevicePermission.Section.RECOMMENDED));
+        }
+        if (supportsPhoneCalls(device)) {
+            permissions.add(new DevicePermission(GBPermission.CONTACTS, DevicePermission.Section.RECOMMENDED));
+        } else if (supportsCalendarEvents(device)) {
+            permissions.add(new DevicePermission(GBPermission.CONTACTS, DevicePermission.Section.OPTIONAL));
+        }
+        if (supportsCalendarEvents(device)) {
+            permissions.add(new DevicePermission(GBPermission.CALENDAR, DevicePermission.Section.OPTIONAL));
+        }
+        if (supportsSmsReply(device)) {
+            permissions.add(new DevicePermission(GBPermission.SMS_REPLY, DevicePermission.Section.OPTIONAL));
+        }
+        if (supportsPhoneSilentMode(device) || supportsCallControl(device)) {
+            permissions.add(new DevicePermission(GBPermission.DND_ACCESS, DevicePermission.Section.OPTIONAL));
+        }
+        if (supportsGpsSharing(device)) {
+            permissions.add(new DevicePermission(GBPermission.LOCATION, DevicePermission.Section.OPTIONAL));
+            permissions.add(new DevicePermission(GBPermission.BACKGROUND_LOCATION, DevicePermission.Section.OPTIONAL));
+        }
+        if (supportsInternetAccess(device)) {
+            permissions.add(new DevicePermission(GBPermission.INTERNET_HELPER, DevicePermission.Section.OPTIONAL));
+        }
+
+        permissions.removeIf(permission -> !permission.getPermission().isAvailable(context));
+        return permissions;
+    }
+
     @Override
     public int getOrderPriority() {
         return 0;
@@ -1448,6 +1615,11 @@ public abstract class AbstractDeviceCoordinator implements DeviceCoordinator {
     @Override
     public Set<BarcodeFormat> getSupportedBarcodeFormats(@NonNull final GBDevice device) {
         return Collections.emptySet();
+    }
+
+    @Override
+    public boolean supportsLoyaltyCards(@NonNull final GBDevice device) {
+        return !getSupportedBarcodeFormats(device).isEmpty();
     }
 
     @Override

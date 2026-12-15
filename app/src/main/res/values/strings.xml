@@ -118,9 +118,11 @@
     <!-- Strings related to AppManager -->
     <string name="title_activity_appmanager">App Manager</string>
     <string name="appmanager_cached_watchapps_watchfaces">Apps in cache</string>
+    <string name="appmanager_watchapps_watchfaces_updates">Updates</string>
     <string name="appmanager_installed_watchapps">Installed apps</string>
     <string name="appmanager_installed_watchfaces">Installed watchfaces</string>
     <string name="appmanager_watchface_activate">Activate</string>
+    <string name="appmanager_watchface_active">Active</string>
     <string name="appmanager_app_start">Start</string>
     <string name="appmanager_app_download">Download to cache</string>
     <string name="appmananger_app_delete">Delete</string>
@@ -236,6 +238,7 @@
     <string name="device_card_items_reset_confirmation">Reset the order of the device card items, and restore the removed items?</string>
     <string name="device_card_quick_controls_reset_confirmation">Reset the order of the quick controls, and restore the removed quick controls?</string>
     <string name="pref_header_display">Display</string>
+    <string name="pref_header_watch_apps">Watch Apps</string>
     <string name="pref_header_generic">Generic</string>
     <string name="pref_header_health">Health</string>
     <string name="pref_header_sound_vibration">Sound &amp; Vibration</string>
@@ -260,6 +263,8 @@
     <string name="pref_summary_navigation_allow_unsupported_devices">Send navigation instructions as notifications to devices that do not support navigation</string>
     <string name="pref_title_navigation_right_hand_driving">Right-hand traffic</string>
     <string name="pref_description_navigation_right_hand_driving">Controls which navigation icon is shown for roundabouts.</string>
+    <string name="pref_title_navigation_symbols">Show arrows</string>
+    <string name="pref_description_navigation_symbols">Add a unicode arrow for the next maneuver to the notification title. Disable if the gadget shows empty boxes instead.</string>
     <string name="pref_title_navigation_continuous_updates">Send continuous updates</string>
     <string name="pref_description_navigation_continuous_updates">If enabled, updates are sent continuously to the gadget. If disabled, updates are sent at each turn.</string>
     <string name="pref_title_navigation_update_rate">Update rate for continuous mode (in milliseconds)</string>
@@ -569,7 +574,6 @@
     <string name="pref_summary_sync_calendar">Enables calendar alerts, even when disconnected</string>
     <string name="pref_title_sync_caldendar">Sync calendar events</string>
     <string name="permission_not_granted_contacts">Contacts permission not granted</string>
-    <string name="permission_not_granted_calendar">Calendar permission not granted</string>
     <string name="pref_summary_calendar_sync_choose">Choose which calendars and color labels to sync to the device</string>
     <string name="pref_title_calendar_sync_choose">Calendars to sync</string>
     <string name="pref_title_calendar_sync_colors">Event colors to sync</string>
@@ -757,6 +761,10 @@
     <string name="pref_workout_detection_summary">Detect workout automatically</string>
     <string name="pref_workout_detection_categories_title">Workout Categories</string>
     <string name="pref_workout_detection_categories_summary">Workouts categories to detect automatically</string>
+    <string name="pref_workout_auto_pause_title">Auto pause</string>
+    <string name="pref_workout_auto_pause_summary">Pause a workout while you are not moving</string>
+    <string name="pref_workout_auto_end_title">Auto end</string>
+    <string name="pref_workout_auto_end_summary">End a workout once it looks finished</string>
     <string name="pref_workout_detection_alert_title">Alert</string>
     <string name="pref_workout_detection_alert_summary">Notify when a workout is detected</string>
     <string name="pref_workout_detection_sensitivity">Sensitivity</string>
@@ -982,9 +990,11 @@
     <string name="interval_twenty_minutes">every 20 minutes</string>
     <string name="interval_thirty_minutes">every 30 minutes</string>
     <string name="interval_forty_five_minutes">every 45 minutes</string>
+    <string name="heartrate_bpm_35">35 bpm</string>
     <string name="heartrate_bpm_40">40 bpm</string>
     <string name="heartrate_bpm_45">45 bpm</string>
     <string name="heartrate_bpm_50">50 bpm</string>
+    <string name="heartrate_bpm_55">55 bpm</string>
     <string name="heartrate_bpm_100">100 bpm</string>
     <string name="heartrate_bpm_105">105 bpm</string>
     <string name="heartrate_bpm_110">110 bpm</string>
@@ -1241,6 +1251,13 @@
     <string name="blood_pressure_unknown_user">Unknown user</string>
     <string name="getting_heart_rate">Measuring</string>
     <string name="heart_rate_result">Measurement results</string>
+    <string name="ecg_sample_rate">Sample rate</string>
+    <string name="ecg_sample_rate_value">%1$.0f Hz</string>
+    <string name="ecg_disclaimer_title">Not for medical use.</string>
+    <string name="ecg_disclaimer">This data may be wrong or incomplete, and the interpretation may be different from the manufacturer\'s app.\n\nThis is intended for informational use only. Do not use this data to take any medical action.\n\nIf you do not feel well, contact a medical professional. For chest pain, fainting or acute shortness of breath, call emergency services immediately.</string>
+    <string name="ecg_classification_sinus_rhythm">Sinus rhythm</string>
+    <string name="ecg_classification_inconclusive_hr_under_50">Inconclusive: heart rate under 50</string>
+    <string name="ecg_wrist">Wrist</string>
     <string name="movement_intensity">Movement intensity</string>
     <string name="battery">Battery</string>
     <string name="no_limit">No limit</string>
@@ -1282,6 +1299,7 @@
     <string name="minutes_210">210 minutes</string>
     <string name="minutes_240">240 minutes</string>
     <string name="minutes_255">255 minutes</string>
+    <string name="hours_2">2 hours</string>
     <string name="minutes_360">360 minutes</string>
     <string name="minutes_480">480 minutes</string>
     <string name="liveactivity_live_activity">Live activity</string>
@@ -1322,7 +1340,6 @@
     <string name="sleep_colored_stats_light_avg">Light AVG</string>
     <string name="sleep_colored_stats_rem_avg">REM AVG</string>
     <string name="sleep_colored_stats_awake_avg">Awake AVG</string>
-    <string name="sleep_total_value">Total sleep: %s</string>
     <string name="sleep_avg">Sleep AVG</string>
     <string name="lowest">Lowest</string>
     <string name="highest">Highest</string>
@@ -1455,6 +1472,26 @@
     <string name="ak102_audio_pairing_started">Pairing call audio, accept the pairing request on phone and watch if prompted</string>
     <string name="ak102_audio_connected">Call audio pairing done</string>
     <string name="ak102_audio_unpaired">Call audio unpaired</string>
+
+    <string name="veryfit_prefs_calls_header">Bluetooth calling</string>
+    <string name="veryfit_pref_calls_pair_title">Pair for calls</string>
+    <string name="veryfit_pref_calls_pair_summary">Pair the watch as a Bluetooth headset. Calls from the watch, and incoming calls on it, go over that link</string>
+    <string name="veryfit_pref_calls_unpair_title">Unpair for calls</string>
+    <string name="veryfit_pref_calls_unpair_summary">Remove the headset pairing with the watch</string>
+    <string name="veryfit_pref_cycle_title">Cycle tracking</string>
+    <string name="veryfit_pref_cycle_summary">Menstrual cycle shown on the watch</string>
+    <string name="veryfit_pref_cycle_enabled_title">Track cycle</string>
+    <string name="veryfit_pref_cycle_enabled_summary">Let the watch predict periods and the fertile window</string>
+    <string name="veryfit_pref_cycle_last_period_title">Last period started</string>
+    <string name="veryfit_pref_cycle_period_days_title">Period length (days)</string>
+    <string name="veryfit_pref_cycle_length_days_title">Cycle length (days)</string>
+    <string name="veryfit_pref_cycle_reminder_title">Period reminder</string>
+    <string name="veryfit_pref_cycle_reminder_summary">Remind three days before the next period is due</string>
+    <string name="veryfit_calls_pairing">Pairing for calls, confirm on the phone and the watch if asked</string>
+    <string name="veryfit_calls_pairing_failed">Pairing for calls did not complete</string>
+    <string name="veryfit_calls_paired">Paired for calls</string>
+    <string name="veryfit_calls_unpaired">Unpaired for calls</string>
+    <string name="veryfit_calls_no_address">The watch has not said which address it takes calls on yet</string>
     <string name="ak102_pref_display_items_title">Display items</string>
     <string name="ak102_pref_display_items_summary">Screens shown on the watch</string>
     <string name="stratos4pro_pref_audio_on_call_title">Connect call audio only for calls</string>
@@ -1521,6 +1558,11 @@
     <string name="icelandic">Icelandic</string>
     <string name="latvian">Latvian</string>
     <string name="lithuanian">Lithuanian</string>
+    <string name="bulgarian">Bulgarian</string>
+    <string name="burmese">Burmese</string>
+    <string name="filipino">Filipino</string>
+    <string name="slovak">Slovak</string>
+    <string name="slovenian">Slovenian</string>
     <string name="persian">Persian</string>
     <string name="scandinavian">Scandinavian</string>
     <string name="serbian">Serbian</string>
@@ -1652,6 +1694,10 @@
     <string name="dbmanagementactivity_delete_old_activitydb_confirmation">Really delete the old activity database? Activity data that was not imported will be lost.</string>
     <string name="dbmanagementactivity_old_activity_db_successfully_deleted">Old activity data deleted.</string>
     <string name="dbmanagementactivity_old_activity_db_deletion_failed">Old Activity database deletion failed.</string>
+    <string name="dbmanagementactivity_vacuum_database_title">Vacuum Database?</string>
+    <string name="dbmanagementactivity_vacuum_database_confirmation">This will reclaim space but may take a moment.</string>
+    <string name="dbmanagementactivity_vacuum_successfully_completed">Database vacuum completed.</string>
+    <string name="dbmanagementactivity_vacuum_failed">Vacuum failed: %1$s</string>
     <string name="dbmanagementactivity_overwrite">Overwrite</string>
     <string name="zip_backup_restore_continue">Continue</string>
     <string name="activity_db_management_autoexport_scheduled_yes">AutoExport has (originally) been scheduled for %1$s</string>
@@ -2314,6 +2360,7 @@
     <string name="devicetype_garmin_gpsmap_66s" translatable="false">Garmin GPSMAP 66s</string>
     <string name="devicetype_garmin_gpsmap_66sr" translatable="false">Garmin GPSMAP 66sr</string>
     <string name="devicetype_garmin_gpsmap_h1" translatable="false">Garmin GPSMAP H1</string>
+    <string name="devicetype_garmin_montana_700" translatable="false">Garmin Montana 700</string>
     <string name="devicetype_garmin_etrex_se" translatable="false">Garmin eTrex SE</string>
     <string name="devicetype_garmin_enduro" translatable="false">Garmin Enduro</string>
     <string name="devicetype_garmin_enduro_2" translatable="false">Garmin Enduro 2</string>
@@ -2364,6 +2411,8 @@
     <string name="devicetype_garmin_fenix_9_pro_solar" translatable="false">Garmin Fenix 9 Pro Solar</string>
     <string name="devicetype_garmin_quatix_6" translatable="false">Garmin Quatix 6</string>
     <string name="devicetype_garmin_quatix_6x" translatable="false">Garmin Quatix 6X</string>
+    <string name="devicetype_garmin_quatix_7" translatable="false">Garmin Quatix 7</string>
+    <string name="devicetype_garmin_quatix_7x" translatable="false">Garmin Quatix 7X</string>
     <string name="devicetype_garmin_quatix_8" translatable="false">Garmin Quatix 8</string>
     <string name="devicetype_garmin_tactix_7" translatable="false">Garmin Tactix 7</string>
     <string name="devicetype_garmin_tactix_8" translatable="false">Garmin Tactix 8</string>
@@ -2468,6 +2517,8 @@
     <string name="devicetype_qhybrid" translatable="false">Fossil Q Hybrid</string>
     <string name="devicetype_mykronoz_zetime" translatable="false">MyKronoz ZeTime</string>
     <string name="devicetype_id115" translatable="false">ID115</string>
+    <string name="devicetype_realme_watch_5" translatable="false">realme Watch 5</string>
+    <string name="devicetype_id208_plus" translatable="false">ID208 Plus</string>
     <string name="devicetype_watch9" translatable="false">Watch 9</string>
     <string name="devicetype_watchx" translatable="false">Watch X</string>
     <string name="devicetype_watchxplus" translatable="false">Watch X Plus</string>
@@ -2494,6 +2545,7 @@
     <string name="devicetype_mijia_lywsd03" translatable="false">Mijia Temperature and Humidity Sensor 2</string>
     <string name="devicetype_mijia_xmwsdj04" translatable="false">Mijia Temperature and Humidity Sensor 2 (E-ink)</string>
     <string name="devicetype_mijia_mho_c303" translatable="false">Mijia MHO-C303</string>
+    <string name="devicetype_magic_touch_jj02" translatable="false">Mijia Smart Neck and Shoulder Massager</string>
     <string name="devicetype_makibes_hr3" translatable="false">Makibes HR3</string>
     <string name="devicetype_ovtouch_26" translatable="false">Overmax Touch 2.6</string>
     <string name="devicetype_banglejs" translatable="false">Bangle.js</string>
@@ -2502,6 +2554,7 @@
     <string name="devicetype_polarh9" translatable="false">Polar H9</string>
     <string name="devicetype_polarh10" translatable="false">Polar H10</string>
     <string name="devicetype_sonyswr12" translatable="false">Sony SWR12</string>
+    <string name="devicetype_samsung_gear_fit" translatable="false">Samsung Gear Fit</string>
     <string name="devicetype_waspos" translatable="false">Wasp-OS</string>
     <string name="devicetype_smaq2oss" translatable="false">SMA-Q2 OSS</string>
     <string name="devicetype_fitpro" translatable="false">FitPro</string>
@@ -2511,6 +2564,7 @@
     <string name="devicetype_ak102" translatable="false">AK102</string>
     <string name="devicetype_ak75_pro" translatable="false">AK75 PRO</string>
     <string name="devicetype_ak86" translatable="false">AK86</string>
+    <string name="devicetype_swiss_military_dom4" translatable="false">Swiss Military DOM 4</string>
     <string name="devicetype_domyos_t540" translatable="false">Domyos T540</string>
     <string name="devicetype_concept2_pm5" translatable="false">Concept2 PM5</string>
     <string name="devicetype_even_realities_g1" translatable="false">Even Realities G1</string>
@@ -2547,6 +2601,7 @@
     <string name="devicetype_soundcore_life_tune_xr" translatable="false">Soundcore Life Tune XR</string>
     <string name="devicetype_soundcore_aerofit2" translatable="false">Soundcore AeroFit 2</string>
     <string name="devicetype_soundcore_sport_x20" translatable="false">Soundcore Sport X20</string>
+    <string name="devicetype_soundcore_r50i_nc" translatable="false">Soundcore R50i NC</string>
     <string name="devicetype_soundcore_sleep_a30" translatable="false">Soundcore Sleep A30</string>
     <string name="devicetype_soundcore_p42i" translatable="false">Soundcore P42i</string>
     <string name="devicetype_soundcore_p41i" translatable="false">Soundcore P41i</string>
@@ -2566,6 +2621,8 @@
     <string name="devicetype_soundcore_v20i" translatable="false">Soundcore V20i</string>
     <string name="devicetype_haylou_s35_anc" translatable="false">Haylou S35 ANC</string>
     <string name="devicetype_sennheiser_momentum_in_ear_wireless" translatable="false">Sennheiser MOMENTUM In-Ear Wireless</string>
+    <string name="devicetype_sennheiser_momentum_3_wireless" translatable="false">Sennheiser MOMENTUM 3 Wireless</string>
+    <string name="devicetype_sennheiser_momentum_true_wireless_4" translatable="false">Sennheiser MOMENTUM True Wireless 4</string>
     <string name="devicetype_pixel_buds_a_series" translatable="false">Pixel Buds A-Series</string>
     <string name="devicetype_moondrop_space_travel" translatable="false">Moondrop Space Travel</string>
     <string name="devicetype_moondrop_space_travel_2" translatable="false">Moondrop Space Travel 2</string>
@@ -2596,11 +2653,13 @@
     <string name="devicetype_huawei_band11pro" translatable="false">Huawei Band 11 Pro</string>
     <string name="devicetype_huawei_watch_gt" translatable="false">Huawei Watch GT</string>
     <string name="devicetype_huawei_band2pro" translatable="false">Huawei Band 2 (Pro)</string>
+    <string name="devicetype_huawei_band_a2" translatable="false">Huawei Band A2</string>
     <string name="devicetype_huawei_band3pro" translatable="false">Huawei Band 3 (Pro)</string>
     <string name="devicetype_huawei_band4pro" translatable="false">Huawei Band 4 (Pro)</string>
     <string name="devicetype_huawei_watchgt2" translatable="false">Huawei Watch GT 2 (Pro)</string>
     <string name="devicetype_huawei_watchgt2e" translatable="false">Huawei Watch GT 2e</string>
     <string name="devicetype_huawei_talk_band_b6" translatable="false">Huawei Talk Band B6</string>
+    <string name="devicetype_huawei_talk_band_b7" translatable="false">Huawei Talk Band B7</string>
     <string name="devicetype_huawei_watchd2" translatable="false">Huawei Watch D2</string>
     <string name="devicetype_huawei_watchd3" translatable="false">Huawei Watch D3</string>
     <string name="devicetype_huawei_watchgt3" translatable="false">Huawei Watch GT 3 (Pro)</string>
@@ -2643,6 +2702,7 @@
     <string name="devicetype_redmi_buds_6_lite" translatable="false">Redmi Buds 6 Lite</string>
     <string name="devicetype_redmi_buds_6_pro" translatable="false">Redmi Buds 6 Pro</string>
     <string name="devicetype_redmi_buds_8_active" translatable="false">Redmi Buds 8 Active</string>
+    <string name="devicetype_redmi_buds_8_lite" translatable="false">Redmi Buds 8 Lite</string>
     <string name="devicetype_redmi_smart_band_2" translatable="false">Redmi Smart Band 2</string>
     <string name="devicetype_redmi_smart_band_3" translatable="false">Redmi Smart Band 3</string>
     <string name="devicetype_redmi_watch_2" translatable="false">Redmi Watch 2</string>
@@ -2651,6 +2711,7 @@
     <string name="devicetype_redmi_watch_4" translatable="false">Redmi Watch 4</string>
     <string name="devicetype_redmi_watch_5" translatable="false">Redmi Watch 5</string>
     <string name="devicetype_redmi_watch_6" translatable="false">Redmi Watch 6</string>
+    <string name="devicetype_redmi_watch_6_active" translatable="false">Redmi Watch 6 Active</string>
     <string name="devicetype_redmi_watch_5_active" translatable="false">Redmi Watch 5 Active</string>
     <string name="devicetype_redmi_watch_5_lite" translatable="false">Redmi Watch 5 Lite</string>
     <string name="devicetype_redmi_watch_move" translatable="false">Redmi Watch Move</string>
@@ -2680,6 +2741,7 @@
     <string name="devicetype_colmi_p81" translatable="false">Colmi P81</string>
     <string name="devicetype_itech_active_3" translatable="false">iTECH Active 3</string>
     <string name="devicetype_zl02d" translatable="false">ZL02D</string>
+    <string name="devicetype_liu_jo_energy" translatable="false">Liu Jo Energy</string>
     <string name="devicetype_blackview_r60" translatable="false">Blackview R60</string>
     <string name="devicetype_misirun_c17" translatable="false">Misirun C17</string>
     <string name="devicetype_c20" translatable="false">C20</string>
@@ -2709,6 +2771,7 @@
     <string name="devicetype_igpsport_bsc200" translatable="false">iGPSPORT BSC200</string>
     <string name="devicetype_igpsport_bsc200s" translatable="false">iGPSPORT BSC200S</string>
     <string name="devicetype_igpsport_bsc300" translatable="false">iGPSPORT BSC300</string>
+    <string name="devicetype_igpsport_bsc300t" translatable="false">iGPSPORT BSC300T</string>
     <string name="devicetype_igpsport_bsc500" translatable="false">iGPSPORT BSC500</string>
     <string name="devicetype_igpsport_igs630" translatable="false">iGPSPORT iGS630</string>
     <string name="devicetype_igpsport_igs630s" translatable="false">iGPSPORT iGS630S</string>
@@ -2729,6 +2792,8 @@
     <string name="notification_gps_text">Sending GPS location to %1$d devices</string>
     <string name="devicetype_amazfit_gts" translatable="false">Amazfit GTS</string>
     <string name="devicetype_amazfit_vergel" translatable="false">Amazfit Verge Lite</string>
+    <string name="devicetype_anko_43721177" translatable="false">Anko Smartband LED Watch (K: 43721177 | T: 72466568)</string>
+    <string name="devicetype_anko_43725717" translatable="false">Anko GPS Smart Watch (K: 43725717 | T: 72495698)</string>
     <string name="devicetype_sg2" translatable="false">Lemfo SG2</string>
     <string name="devicetype_lefun" translatable="false">Lefun</string>
     <string name="devicetype_bohemic_smart_bracelet" translatable="false">Bohemic Smart Bracelet</string>
@@ -2738,6 +2803,8 @@
     <string name="devicetype_generic_thermal_printer">Thermal Printer</string>
     <string name="devicetype_garmin_hrm_pro_plus" translatable="false">Garmin HRM-Pro Plus</string>
     <string name="devicetype_generic_headphones">Headphones</string>
+    <string name="devicetype_jbl_tune_buds_2" translatable="false">JBL Tune Buds 2</string>
+    <string name="devicetype_jbl_tune_flex_2" translatable="false">JBL Tune Flex 2</string>
     <string name="devicetype_generic_heart_rate_sensor">Heart Rate Sensor</string>
     <string name="devicetype_generic_weight_scale">Weight Scale</string>
     <string name="devicetype_coospo_h6" translatable="false">Coospo H6</string>
@@ -2746,6 +2813,7 @@
     <string name="devicetype_garmin_hrm_200" translatable="false">Garmin HRM 200</string>
     <string name="devicetype_garmin_hrm_600" translatable="false">Garmin HRM 600</string>
     <string name="devicetype_coospo_h9z" translatable="false">Coospo H9Z</string>
+    <string name="devicetype_coospo_h808s" translatable="false">Coospo H808S</string>
     <string name="devicetype_solarflow">SolarFlow</string>
     <string name="devicetype_braun_bpw4500" translatable="false">Braun iCheck 7 BPW4500</string>
     <string name="devicetype_ls2_4x">LS2-4X</string>
@@ -2776,6 +2844,25 @@
     <string name="metric_garmin_running_lactate_threshold_power">Running Lactate Threshold Power</string>
     <string name="metric_garmin_training_readiness">Training Readiness</string>
     <string name="metric_garmin_dive_readiness">Dive Readiness</string>
+    <string name="metric_garmin_training_status">Training Status</string>
+    <string name="training_status_productive">Productive</string>
+    <string name="training_status_maintaining">Maintaining</string>
+    <string name="training_status_recovery">Recovery</string>
+    <string name="training_status_strained">Strained</string>
+    <string name="training_status_detraining">Detraining</string>
+    <string name="training_status_paused">Paused</string>
+    <string name="training_status_no_status">No Status</string>
+    <string name="training_status_unproductive">Unproductive</string>
+    <string name="training_status_overreaching">Overreaching</string>
+    <string name="training_status_peaking">Peaking</string>
+    <string name="training_status_unknown">Unknown (%d)</string>
+    <string name="training_status_range">%1$s – %2$s</string>
+    <string name="training_status_today">today</string>
+    <string name="training_status_last_7_days">Last 7 days: %1$s</string>
+    <string name="training_status_load">Load</string>
+    <string name="training_status_breakdown">Breakdown</string>
+    <string name="training_status_history">History</string>
+    <string name="training_status_share">%1$d%% · %2$s</string>
     <string name="training_readiness_zone_prime">Prime</string>
     <string name="training_readiness_zone_prime_desc">Best possible</string>
     <string name="training_readiness_zone_high">High</string>
@@ -2928,6 +3015,14 @@
     <string name="zepp_os_watchface_digital_wraith">Digital Wraith</string>
     <string name="zepp_os_watchface_vital_orange">Vital Orange</string>
     <string name="zepp_os_watchface_vital">Vital</string>
+    <string name="zepp_os_watchface_band7_big_digits">Big digits</string>
+    <string name="zepp_os_watchface_band7_outline">Outline</string>
+    <string name="zepp_os_watchface_band7_italic_digits">Italic digits</string>
+    <string name="zepp_os_watchface_band7_shimmer">Shimmer</string>
+    <string name="zepp_os_watchface_band7_colorful_analog">Colorful analog</string>
+    <string name="zepp_os_watchface_band7_sport_big_digits">Sport big digits</string>
+    <string name="zepp_os_watchface_band7_color_bars">Color bars</string>
+    <string name="zepp_os_watchface_band7_graphene">Graphene</string>
     <string name="zepp_os_sun_moon_utc_title">Send sun/moon times in UTC</string>
     <string name="zepp_os_sun_moon_utc_summary">Enable this if your watch is displaying wrong values for sun and moon times</string>
     <string name="yesterdays_activity">Yesterday\'s Activity</string>
@@ -3212,9 +3307,6 @@
     <string name="device_unsupported">UNSUPPORTED</string>
     <string name="device_experimental">EXPERIMENTAL</string>
     <string name="error_background_service_reason">Starting the background service failed because of an exception - click here for more information.\n\nError:</string>
-    <string name="pref_check_permission_show_list">Show permission status</string>
-    <string name="pref_check_permission_status">Check permission status</string>
-    <string name="pref_check_permission_status_summary">Check and ask for missing permissions even when they might not be instantly needed. Disable this only if your devices actually doesn\'t support any of these features. Not granting a permission might cause issues!</string>
     <string name="pref_show_changelog">Show changelog on startup</string>
     <string name="pref_show_changelog_summary">Display the changelog since last version after Gadgetbridge is updated</string>
     <string name="error_exporting_device_preferences">Error exporting device specific preferences</string>
@@ -3844,6 +3936,7 @@
     <string name="devicetype_nothingear1" translatable="false">Nothing Ear (1)</string>
     <string name="devicetype_nothingear2" translatable="false">Nothing Ear (2)</string>
     <string name="devicetype_nothing_ear_a" translatable="false">Nothing Ear (a)</string>
+    <string name="devicetype_nothing_ear_open" translatable="false">Nothing Ear (Open)</string>
     <string name="devicetype_nothingearstick" translatable="false">Nothing Ear (Stick)</string>
     <string name="devicetype_nothing_cmf_buds_2" translatable="false">CMF Buds 2</string>
     <string name="devicetype_nothing_cmf_buds_2a" translatable="false">CMF Buds 2a</string>
@@ -3859,7 +3952,9 @@
     <string name="devicetype_realme_buds_t100" translatable="false">Realme Buds T100</string>
     <string name="devicetype_realme_buds_t200" translatable="false">Realme Buds T200</string>
     <string name="devicetype_realme_buds_t300" translatable="false">Realme Buds T300</string>
+    <string name="devicetype_realme_buds_t500_pro" translatable="false">Realme Buds T500 Pro</string>
     <string name="devicetype_realme_buds_air_5_pro" translatable="false">Realme Buds Air 5 Pro</string>
+    <string name="devicetype_realme_buds_air_6" translatable="false">Realme Buds Air 6</string>
     <string name="devicetype_realme_buds_air_6_pro" translatable="false">Realme Buds Air 6 Pro</string>
     <string name="devicetype_galaxybuds" translatable="false">Galaxy Buds</string>
     <string name="devicetype_galaxybuds_live" translatable="false">Galaxy Buds Live</string>
@@ -3903,6 +3998,7 @@
     <string name="prefs_dolby_summary">Dolby preset for equalizer</string>
     <string name="prefs_game_mode">Game mode</string>
     <string name="prefs_game_mode_summary">Only if your phone supports game mode</string>
+    <string name="prefs_hi_res_codec">Hi-Res codec</string>
     <string name="prefs_touch_lock">Touch Lock</string>
     <string name="prefs_touch_lock_buds2">Touch controls</string>
     <string name="prefs_touch_lock_summary">Disable touch events</string>
@@ -4029,6 +4125,46 @@
     <string name="pref_voice_passthrough_enabled">Passthrough</string>
     <string name="pref_voice_passthrough_enabled_summary">Allow external sounds to pass through to your ears</string>
     <string name="pref_voice_passthrough_level">Passthrough level</string>
+    <string name="pref_spatial_audio_game">Game</string>
+    <string name="pref_latency_mode">Latency Mode</string>
+    <string name="pref_latency_mode_high_quality">High Quality (Audio Mode)</string>
+    <string name="pref_latency_mode_low_latency">Low Latency (Video Mode)</string>
+    <string name="pref_sidetone">Sidetone (Call Feedback)</string>
+    <string name="pref_channel_balance">Stereo Balance (Left / Right)</string>
+    <string name="pref_safe_sound">Volume Limiter (85 dB Cap)</string>
+    <string name="pref_safe_sound_summary">Limits the maximum volume to 85 dB for hearing protection</string>
+    <string name="pref_voice_prompts">Voice Prompts &amp; Tone</string>
+    <string name="pref_voice_prompts_tone">Tone Feedback (Beeps)</string>
+    <string name="pref_leakage_compensation">Leakage Compensation</string>
+    <string name="pref_leakage_compensation_summary">Automatically compensates for sound leakage caused by earbud fit</string>
+    <string name="pref_call_sound_effect">Incoming Voice Effect</string>
+    <string name="pref_call_sound_effect_summary">Adjusts how the other person\'s voice sounds during calls</string>
+    <string name="pref_call_sound_effect_treble">Increased Treble</string>
+    <string name="pref_call_sound_effect_bass">Increased Bass</string>
+    <string name="pref_call_voice_effect">Outgoing Voice Effect</string>
+    <string name="pref_call_voice_effect_summary">Adjusts how your voice sounds to the person you are calling</string>
+    <string name="pref_jbl_call_voice_effect_powerful">Powerful</string>
+    <string name="pref_ear_tips">Ear Tips</string>
+    <string name="pref_ear_tips_open">Open Ear Tips</string>
+    <string name="pref_ear_tips_sealing">Sealing Ear Tips</string>
+    <string name="pref_call_volume_optimizer">Sound Level Optimizer</string>
+    <string name="pref_call_volume_optimizer_summary">Normalizes sudden volume fluctuations during phone calls</string>
+    <string name="pref_jbl_tune_buds_2_asc_cycle">Ambient Sound Control Gesture Cycle</string>
+    <string name="pref_jbl_tune_buds_2_asc_cycle_all">Noise Cancelling / Ambient Aware / Off</string>
+    <string name="pref_jbl_tune_buds_2_asc_cycle_anc_ambient">Noise Cancelling / Ambient Aware</string>
+    <string name="pref_jbl_tune_buds_2_asc_cycle_anc_off">Noise Cancelling / Off</string>
+    <string name="pref_jbl_tune_buds_2_asc_cycle_ambient_off">Ambient Aware / Off</string>
+    <string name="jbl_tune_buds_2_equalizer_band_32">32 Hz</string>
+    <string name="jbl_tune_buds_2_equalizer_band_64">64 Hz</string>
+    <string name="pref_transparency_ambient">Transparency (Ambient)</string>
+    <string name="pref_transparency_level">Transparency level</string>
+    <string name="pref_accidental_touch_prevention">Accidental Touch Prevention</string>
+    <string name="pref_accidental_touch_prevention_summary">When enabled, \"Tap and hold\" replaces \"Tap\" to help prevent accidental touches.</string>
+    <string name="pref_accidental_touch_prevention_firmware_required">Requires earbud firmware %1$s or newer</string>
+    <string name="pref_accidental_touch_prevention_firmware_too_old">Requires a newer earbud firmware</string>
+    <string name="pref_accidental_touch_prevention_firmware_unknown">Waiting for the earbud firmware version</string>
+    <string name="pref_talk_thru">TalkThru (Conversation)</string>
+    <string name="pref_mono_mode_feature_disabled">This feature is temporarily disabled in mono mode.</string>
     <string name="pref_header_heartrate_sleep">Sleep</string>
     <string name="pref_header_heartrate_allday">All-day monitoring</string>
     <string name="pref_header_heartrate_alerts">Heart rate alerts</string>
@@ -4422,6 +4558,9 @@
     <string name="devicetype_onemore_sonoflow_se" translatable="false">1MORE SonoFlow SE</string>
     <string name="devicetype_sony_wena3" translatable="false">Sony Wena 3</string>
     <string name="devicetype_withings_steel_hr" translatable="false">Withings Steel HR</string>
+    <string name="devicetype_withings_scanwatch" translatable="false">Withings ScanWatch</string>
+    <string name="devicetype_withings_scanwatch_2" translatable="false">Withings ScanWatch 2</string>
+    <string name="devicetype_withings_scanwatch_light" translatable="false">Withings ScanWatch Light</string>
     <string name="pref_button_action_disabled">Disabled</string>
     <string name="pref_media_play">Media Play</string>
     <string name="pref_media_pause">Media Pause</string>
@@ -4743,6 +4882,8 @@
     <string name="voice_service_class_title">Voice service class</string>
     <string name="voice_service_class_summary">Full service path handling voice commands</string>
     <string name="voice_service">Voice Service</string>
+    <string name="voice_service_not_found">Voice service not found, check the voice service package and class</string>
+    <string name="voice_service_zepp_os_info">When a voice service is set, opening the voice assistant on the watch records up to 14 seconds of audio and sends it to that app instead of playing it on the phone. The app can reply with text, which is shown on the watch.</string>
     <string name="pref_app_logs_title">App logs</string>
     <string name="pref_app_logs_summary">Enable logs from watch apps</string>
     <string name="pref_app_logs_start_summary">Start logging from watch apps</string>
@@ -4772,6 +4913,7 @@
     <string name="loyalty_cards_sync_summary">Tap to sync the cards to the watch</string>
     <string name="loyalty_cards_sync_watch_request_title">Sync automatically</string>
     <string name="loyalty_cards_sync_watch_request_summary">Allow the watch to sync the latest cards automatically</string>
+    <string name="loyalty_cards_sync_on_change_summary">Automatically sync card changes to the watch</string>
     <string name="loyalty_cards_sync_options">Sync Options</string>
     <string name="loyalty_cards_sync">Sync</string>
     <string name="loyalty_cards_catima">Catima</string>
@@ -4787,9 +4929,68 @@
     <string name="loyalty_cards_syncing">Syncing %d loyalty cards to device</string>
     <string name="withings_calibration_text_hours">Please use the dial below to align the hour hand to the 12.</string>
     <string name="withings_calibration_text_minutes">Now use the dial to align the minute hand to the 12.</string>
-    <string name="withings_calibration_text_activity_target">Finally align the activity hand to 100%. Please be aware that this hand only moves clockwise.</string>
+    <string name="withings_calibration_text_activity_target">Finally, align the activity hand to 100%.</string>
+    <string name="withings_calibration_crown_text_hours">Use the crown on your watch to move the hour hand to the 12.</string>
+    <string name="withings_calibration_crown_text_minutes">Now use the crown to move the minute hand to the 12.</string>
+    <string name="withings_calibration_crown_text_activity_target">Finally, use the crown to move the activity hand to 100%.</string>
+    <string name="withings_calibration_mode_app">App dial</string>
+    <string name="withings_calibration_mode_crown">Watch crown</string>
+    <string name="withings_calibration_confirm">Confirm</string>
     <string name="withings_bt_calibration_previous">Previous</string>
     <string name="withings_bt_calibration_next">Next</string>
+    <string name="withings_scanwatch_pref_screens_title">Watch screens</string>
+    <string name="withings_scanwatch_pref_screens_summary">Choose which screens appear on the watch and drag to reorder them</string>
+
+    <!-- SpO2/respiratory/AFib health feature settings -->
+    <string name="withings_scanwatch_pref_ecg_enable_title">Enable ECG</string>
+    <string name="withings_scanwatch_pref_ecg_enable_summary">Activate ECG once on the watch. This cannot be disabled afterward.</string>
+    <string name="withings_scanwatch_pref_spo2_enable_title">Enable SpO2</string>
+    <string name="withings_scanwatch_pref_spo2_enable_summary">Activate SpO2 once on the watch. This cannot be disabled afterward.</string>
+    <string name="withings_scanwatch_pref_enable_once_locked_summary">Enabled permanently after first activation</string>
+    <string name="withings_scanwatch_pref_spo2_mode_title">Oxygen Saturation (SpO2)</string>
+    <string name="withings_scanwatch_pref_spo2_mode_on_demand">On demand</string>
+    <string name="withings_scanwatch_pref_spo2_mode_sleep">Monitor during sleep</string>
+    <string name="withings_scanwatch_pref_spo2_mode_sleep_summary">Allow automatic measurements during sleep. Please note that this will decrease battery life.
+
+Measures every 30 minutes during sleep.
+The result is the average of all the measurements.</string>
+    <string name="withings_scanwatch_pref_respiratory_scan_title">Respiratory Scan</string>
+    <string name="withings_scanwatch_pref_respiratory_scan_automatic">Automatic (scans some nights, minimal battery impact)</string>
+    <string name="withings_scanwatch_pref_respiratory_scan_always">Always (scans every night, higher battery usage)</string>
+    <string name="withings_scanwatch_pref_afib_day_title">AFib Detection (Daytime)</string>
+    <string name="withings_scanwatch_pref_afib_day_summary">Enable daytime atrial fibrillation detection</string>
+    <string name="withings_scanwatch_pref_afib_night_title">AFib Detection (Night)</string>
+    <string name="withings_scanwatch_pref_afib_night_summary">Enable night-time atrial fibrillation detection</string>
+    <string name="withings_scanwatch_alarm_smart_wakeup_description">The watch will find the best moment to wake you up between the smart wakeup window start and your alarm time, based on your sleep cycle. Set the window to 0 to wake up exactly at the alarm time.</string>
+
+    <!-- Quicklook / glance (raise-to-wake) -->
+    <string name="withings_scanwatch_pref_quicklook_title">Quick look</string>
+    <string name="withings_scanwatch_pref_quicklook_summary">Show time when you raise your wrist</string>
+
+    <!-- Brightness / luminosity -->
+    <string name="withings_scanwatch_pref_auto_brightness_summary">Automatically adjust screen brightness</string>
+    <string name="withings_scanwatch_pref_brightness_level_title">Brightness level</string>
+    <string name="withings_scanwatch_pref_brightness_level_summary">Manual brightness level (0-100)</string>
+
+    <!-- Move hands (move hands to 10:10 when screen turns on) -->
+    <string name="withings_scanwatch_pref_move_hands_summary">Move watch hands to 10:10 when the screen turns on to avoid blocking the display</string>
+
+    <string name="withings_scanwatch_pref_activity_reminder_title">Activity reminder</string>
+    <string name="withings_scanwatch_pref_activity_reminder_summary">The watch can vibrate when it detects long periods of inactivity, to help you stay active</string>
+
+    <!-- Shortcut (long-press crown) settings -->
+    <string name="withings_scanwatch_pref_shortcut_title">Long-press crown shortcut</string>
+    <string name="withings_scanwatch_shortcut_ecg">ECG measurement</string>
+    <string name="withings_scanwatch_shortcut_spo2">SpO2 / Blood oxygen measurement</string>
+    <string name="withings_scanwatch_shortcut_workout_start">Start workout</string>
+    <string name="withings_scanwatch_shortcut_workout_selection">Workout selection</string>
+    <string name="withings_scanwatch_pref_hr_alert_title">High/low resting heart rate alerts</string>
+    <string name="withings_scanwatch_pref_hr_alert_automatic">Automatic (recommended)</string>
+    <string name="withings_scanwatch_pref_hr_alert_custom">Custom threshold</string>
+    <string name="withings_scanwatch_pref_hr_alert_low_title">Low heart rate threshold</string>
+    <string name="withings_scanwatch_pref_hr_alert_low_summary">Alert when resting heart rate drops below this value (bpm)</string>
+    <string name="withings_scanwatch_pref_hr_alert_high_title">High heart rate threshold</string>
+    <string name="withings_scanwatch_pref_hr_alert_high_summary">Alert when resting heart rate exceeds this value (bpm)</string>
     <string name="drag_handle">drag handle</string>
     <string name="find_my_phone_found_it">FOUND IT</string>
     <string name="pref_activity_full_sync_trigger_summary">Trigger a full sync of all activity data</string>
@@ -5024,6 +5225,8 @@
     <string name="scan_scanning_multiple_devices">Scanning %d devices</string>
     <string name="notification_channel_scan_service_name">Scan service</string>
     <string name="unbind_before_pair_title">Already bound</string>
+    <string name="bond_before_pair_title">Pair in Android first</string>
+    <string name="bond_before_pair_message">This device can only be added once it is paired and connected in the Android Bluetooth settings.\n\nPlease pair it there first, then add it again.</string>
     <string name="unbind_before_pair_message">This device is already bound in Android settings, which can make pairing fail for some devices.\n\nIf adding the device fails, please remove it in Android settings and try again.</string>
     <string name="companion_pairing_request_title">Companion device</string>
     <string name="companion_pairing_hint">This device is not paired as companion device. Pair it to improve the connection stability, let Gadgetbridge reconnect, and to enable background functions.</string>
@@ -5215,6 +5418,7 @@
     <string name="pref_auto_reply_calls_delay_summary">Number of seconds after which the call is automatically picked up</string>
     <string name="pref_auto_reply_calls_delay_title">Automatic Answer Delay</string>
     <string name="devicetype_wearfit_hk_generic">Wearfit HK (Generic)</string>
+    <string name="devicetype_wearfit_x9_ultra">Wearfit X9 Ultra</string>
     <string name="pref_speak_notifications_aloud_summary">Notifications will be read aloud through the headphones</string>
     <string name="pref_speak_notifications_aloud_title">Speak Notifications Aloud</string>
     <string name="pref_speak_notifications_focus_exclusive_title">Pause audio of other applications</string>
@@ -5422,7 +5626,6 @@
     <string name="first_start_permissions_desc">Gadgetbridge needs a lot of permissions to perform all its functions. Review the permissions and their purposes below.</string>
     <string name="first_start_permissions_request_all_button">Request all permissions</string>
     <string name="first_start_permissions_do_not_ask_again">Do not ask again</string>
-    <string name="first_start_permissions_do_not_ask_warning_summary">Not granting a permission might cause issues. You can open this screen again from the Settings screen.</string>
     <string name="first_start_permissions_request_button">Request</string>
     <string name="first_start_get_started_title">Get started</string>
     <string name="first_start_get_started_desc">To get started, add your first device directly from this screen, restore a backup or start with a clean database.</string>
@@ -5430,26 +5633,19 @@
     <string name="first_start_get_started_restore_button">Restore backup</string>
     <string name="first_start_get_started_go_to_app_button">Go to the app</string>
     <string name="permission_notifications_summary">Forwarding notifications to connected gadgets</string>
+    <string name="permission_notifications_aloud_summary">Reading notifications aloud</string>
     <string name="permission_manage_dnd_title">Manage Do Not Disturb</string>
     <string name="permission_manage_dnd_summary">Changing DND notification policy</string>
     <string name="permission_displayover_title">Display over other apps</string>
     <string name="permission_displayover_summary">Used by Bangle.js for starting apps and other functionality on your phone</string>
-    <string name="permission_fine_location_title">Fine location</string>
-    <string name="permission_fine_location_summary">Scanning for Bluetooth devices</string>
     <string name="permission_background_location_title">Background location</string>
     <string name="permission_background_location_summary">Scanning for Bluetooth devices in the background and sending the location to certain gadgets</string>
+    <string name="permission_gps_sharing_summary">Sending the phone location to the gadget</string>
     <string name="permission_bluetooth_title">Bluetooth</string>
     <string name="permission_bluetooth_summary">Connecting to Bluetooth devices</string>
-    <string name="permission_bluetooth_admin_title">Bluetooth admin</string>
-    <string name="permission_bluetooth_admin_summary">Discovering and pairing Bluetooth devices</string>
-    <string name="permission_bluetooth_scan_title">Bluetooth scan</string>
-    <string name="permission_bluetooth_scan_summary">Scanning for new Bluetooth devices</string>
-    <string name="permission_bluetooth_connect_title">Bluetooth connect</string>
-    <string name="permission_bluetooth_connect_summary">Connecting to already-paired Bluetooth devices</string>
     <string name="permission_post_notification_title">Post notifications</string>
     <string name="permission_post_notification_summary">Posting ongoing notification which keeps the service running</string>
     <string name="permission_internet_access_title">Internet access</string>
-    <string name="permission_internet_access_summary">Synchronization with online resources</string>
     <string name="permission_contacts_title">Contacts</string>
     <string name="permission_contacts_summary">Sending contacts to gadgets</string>
     <string name="permission_calendar_title">Calendar</string>
@@ -5458,20 +5654,20 @@
     <string name="permission_receive_sms_summary">Forwarding SMS messages to gadgets</string>
     <string name="permission_send_sms_title">Send SMS</string>
     <string name="permission_send_sms_summary">Sending SMS (canned response) from gadgets</string>
-    <string name="permission_read_call_log_title">Read call log</string>
-    <string name="permission_read_call_log_summary">Forwarding call log to gadgets</string>
-    <string name="permission_read_phone_state_title">Read phone state</string>
-    <string name="permission_read_phone_state_summary">Reading status of ongoing calls</string>
-    <string name="permission_call_phone_title">Call phone</string>
-    <string name="permission_call_phone_summary">Initiating phone calls from gadgets</string>
-    <string name="permission_process_outgoing_calls_title">Process outgoing calls</string>
-    <string name="permission_process_outgoing_calls_summary">Reading the number of an outgoing call to display it on a gadget</string>
     <string name="permission_answer_phone_calls_title">Answer phone calls</string>
     <string name="permission_answer_phone_calls_summary">Answering phone calls from gadgets</string>
-    <string name="permission_external_storage_title">External storage</string>
-    <string name="permission_external_storage_summary">Using images, ringtones, app files and more</string>
-    <string name="permission_query_all_packages_title">Query all packages</string>
-    <string name="permission_query_all_packages_summary">Reading names and icons of all installed apps</string>
+    <string name="permission_calls_summary">Forwarding phone calls to gadgets</string>
+    <string name="permissions_section_recommended">Recommended</string>
+    <string name="permissions_section_optional">Optional</string>
+    <string name="permissions_section_granted">Granted</string>
+    <string name="permissions_grant_recommended">Grant recommended</string>
+    <string name="permissions_section_needed_for">Needed for %1$s</string>
+    <string name="permissions_hint">Some recommended permissions are not granted</string>
+    <string name="permissions_hint_grant">Grant</string>
+    <plurals name="permission_hint_missing">
+        <item quantity="one">Permission not granted: %1$s</item>
+        <item quantity="other">Permissions not granted: %1$s</item>
+    </plurals>
     <string name="about_build_details_copied_to_clipboard">Build details copied to clipboard</string>
     <string name="devicetype_marstek_b2500" translatable="false">Marstek B2500</string>
     <string name="battery_discharge_intervals">Battery Discharge Intervals</string>
@@ -5787,6 +5983,8 @@
     <string name="auth_settings">Authentication settings</string>
     <string name="devicetype_shokz_openswim_pro" translatable="false">Shokz OpenSwim Pro</string>
     <string name="devicetype_shokz_openrun_pro_2" translatable="false">Shokz OpenRun Pro 2</string>
+    <string name="devicetype_shokz_openfit_pro" translatable="false">Shokz OpenFit Pro</string>
+    <string name="shokz_dolby_atmos" translatable="false">Dolby Atmos</string>
     <string name="devicetype_battery_monitor" translatable="false">Battery Monitor</string>
     <string name="devicetype_victron_smartshunt" translatable="false">Victron SmartShunt</string>
     <string name="devicetype_dji_osmo_action_4" translatable="false">DJI Osmo Action 4</string>
@@ -5836,6 +6034,15 @@
     <string name="shokz_equalizer_band_3">Band 3</string>
     <string name="shokz_equalizer_band_4">Band 4</string>
     <string name="shokz_equalizer_band_5">Band 5</string>
+    <string name="shokz_equalizer_band_6">Band 6</string>
+    <string name="shokz_equalizer_band_7">Band 7</string>
+    <string name="shokz_equalizer_band_8">Band 8</string>
+    <string name="shokz_equalizer_band_9">Band 9</string>
+    <string name="shokz_equalizer_band_10">Band 10</string>
+    <string name="shokz_equalizer_privacy">Privacy</string>
+    <string name="shokz_head_tracking">Head tracking</string>
+    <string name="shokz_head_tracking_summary">Keeps the Dolby Atmos sound stage in place as you turn your head</string>
+    <string name="shokz_wearing_detection">Wearing detection</string>
     <string name="shokz_controls_long_press_multi_function">Long-press the multi-function button</string>
     <string name="shokz_controls_simultaneous_volume_up_down">Long-press volume up and down simultaneously</string>
     <string name="track_name_required">Track name cannot be empty</string>
@@ -6451,6 +6658,26 @@
     <string name="sennheiser_momentum_voice_answer_summary">Accept or reject an incoming call by saying yes or no</string>
     <string name="sennheiser_momentum_swap_volume_buttons_title">Swap volume buttons</string>
     <string name="sennheiser_momentum_swap_volume_buttons_summary">Reverse the direction of the volume + and - buttons</string>
+    <string name="sennheiser_momentum_3_equalizer_movie">Movie</string>
+    <string name="sennheiser_momentum_3_equalizer_mid">Mid</string>
+    <string name="sennheiser_momentum_3_high_end_title">High-end sound tuning</string>
+    <string name="sennheiser_momentum_3_high_end_summary">Sennheiser\'s reference sound, used instead of the equalizer</string>
+    <string name="sennheiser_momentum_3_noise_control_maximum">Maximum</string>
+    <string name="sennheiser_momentum_3_noise_control_anti_wind">Anti-wind</string>
+    <string name="sennheiser_momentum_3_noise_control_anti_pressure">Anti-pressure</string>
+    <string name="sennheiser_momentum_3_noise_control_transparent_hearing">Transparent hearing</string>
+    <string name="sennheiser_momentum_3_noise_control_maximum_short">Max</string>
+    <string name="sennheiser_momentum_3_noise_control_anti_pressure_short">Pressure</string>
+    <string name="sennheiser_momentum_3_transparent_pause_title">Pause music automatically</string>
+    <string name="sennheiser_momentum_3_transparent_pause_summary">Automatically pauses your music when transparent hearing is activated</string>
+    <string name="sennheiser_gaia_percent_format">%1$.0f %%</string>
+    <string name="sennheiser_gaia_db_format">%1$+.1f dB</string>
+    <string name="sennheiser_gaia_equalizer_band_1" translatable="false">63 Hz</string>
+    <string name="sennheiser_gaia_equalizer_band_2" translatable="false">250 Hz</string>
+    <string name="sennheiser_gaia_equalizer_band_3" translatable="false">1 kHz</string>
+    <string name="sennheiser_gaia_equalizer_band_4" translatable="false">4 kHz</string>
+    <string name="sennheiser_gaia_equalizer_band_5" translatable="false">8 kHz</string>
+    <string name="sennheiser_gaia_auto_answer_summary">Accept an incoming call when you take the earbuds out of the case</string>
 
     <string name="devicetype_f8" translatable="false">F8</string>
     <string name="f8_prefs_users">Users</string>
@@ -6463,6 +6690,38 @@
     <string name="ugreen_spatial_audio_summary">Enable immersive spatial sound effect</string>
     <string name="ugreen_high_quality">Hi-Res Audio Decoding</string>
     <string name="ugreen_high_quality_summary">Enable high-resolution audio decoding (LDAC)</string>
+
+    <string name="devicetype_soundpeats_q3_pro" translatable="false">SOUNDPEATS Q3 Pro</string>
+    <string name="devicetype_baseus_bowie_mc1" translatable="false">Baseus Bowie MC1</string>
+    <string name="baseus_eq_classic" translatable="false">Baseus Classic</string>
+    <string name="baseus_eq_hifi_live">Hi-Fi Live</string>
+    <string name="baseus_eq_rock_classic">Rock Classic</string>
+    <string name="soundpeats_movie_mode">Movie mode</string>
+    <string name="soundpeats_movie_mode_summary">Optimize the sound stage for movies and series</string>
+    <string name="soundpeats_touch_lock">Lock touch controls</string>
+    <string name="soundpeats_eq_preset_treble">Treble enhancement</string>
+    <string name="soundpeats_eq_preset_bass_reduction">Bass reduction</string>
+    <string name="soundpeats_eq_preset_rock">Rock &amp; roll</string>
+    <string name="soundpeats_eq_preset_popular">Popular</string>
+    <string name="soundpeats_eq_preset_folk">Folk</string>
+    <string name="soundpeats_eq_preset_classical">Classical music</string>
+    <string name="soundpeats_eq_preset_acg">ACG</string>
+    <string name="soundpeats_eq_preset_hifi">Hi-Fi</string>
+    <string name="soundpeats_eq_preset_book_whisper">Book whisper</string>
+    <string name="soundpeats_custom_eq">Custom equalizer</string>
+    <string name="soundpeats_custom_eq_save">Save current as profile…</string>
+    <string name="soundpeats_custom_eq_delete">Delete current profile</string>
+    <string name="soundpeats_custom_eq_name">Profile name</string>
+    <string name="soundpeats_eq_master_gain">Master gain</string>
+    <string name="soundpeats_db_value">%1$d dB</string>
+    <string name="soundpeats_custom_eq_edit">Edit custom equalizer</string>
+    <string name="soundpeats_custom_eq_reset">Reset to flat</string>
+    <string name="soundpeats_custom_eq_import">Import parametric EQ…</string>
+    <string name="soundpeats_custom_eq_import_done">Imported %1$d filters</string>
+    <string name="soundpeats_custom_eq_import_failed">No parametric filters found in that file</string>
+    <string name="soundpeats_custom_eq_saved">Profile \"%1$s\" saved</string>
+    <string name="soundpeats_water_drainage">Water drainage</string>
+    <string name="soundpeats_water_drainage_summary">Run the water-ejection routine on the earbuds</string>
 
     <string name="pref_workout_templates_title">Workout templates</string>
     <string name="pref_workout_templates_summary">Create and manage structured workouts</string>
@@ -6551,7 +6810,7 @@
     <string name="workout_power_zone_7">Zone 7</string>
 
     <string name="workout_weight_body_weight">Body weight</string>
-    <string name="workout_weight_percent_1rm">% of 1RM</string>
+    <string name="workout_weight_percent_1rm">%% of 1RM</string>
     <string name="workout_weight_rm">Rep max (RM)</string>
     <string name="workout_weight_load_category">Load category</string>
     <string name="workout_load_heavy">Heavy</string>
@@ -6738,4 +6997,32 @@
     <string name="vendor_data_import_garmin_step_4">Download the zip file to this phone. Do not extract it.</string>
     <string name="vendor_data_import_garmin_step_5">Select the zip file.</string>
     <string name="vendor_data_import_garmin_unknown_product">Garmin product %1$d</string>
+    <string name="appmanager_everything_up_to_date_message">Everything is up to date</string>
+    <!-- Mijia Smart Neck and Shoulder Massager (xiaomi.magic_touch.jj02) -->
+    <string name="magic_touch_jj02_bind_key_title">Cloud token</string>
+    <string name="magic_touch_jj02_bind_key_summary">Required for login and encrypted commands. Enter the 24-character (12-byte) Mi Home cloud token for this massager, not the BLE bind key.</string>
+    <string name="magic_touch_jj02_power_title">Power</string>
+    <string name="magic_touch_jj02_power_summary">Turn the massager on or off</string>
+    <string name="magic_touch_jj02_mode_title">Mode</string>
+    <string name="magic_touch_jj02_mode_gentle">Gentle</string>
+    <string name="magic_touch_jj02_mode_relax">Relax</string>
+    <string name="magic_touch_jj02_mode_stress_relief">Stress Relief</string>
+    <string name="magic_touch_jj02_mode_custom">Custom</string>
+    <string name="magic_touch_jj02_heating_title">Heating</string>
+    <string name="magic_touch_jj02_heating_summary">Heat on or off</string>
+    <string name="magic_touch_jj02_heat_level_title">Heat level</string>
+    <string name="magic_touch_jj02_timer_title">Timer (minutes)</string>
+    <string name="magic_touch_jj02_timer_summary">2–20 minutes</string>
+    <string name="magic_touch_jj02_battery_title">Battery</string>
+    <string name="magic_touch_control_title">Massager control</string>
+    <string name="magic_touch_heat_low">Low (40°C)</string>
+    <string name="magic_touch_heat_high">High (45°C)</string>
+    <string name="magic_touch_custom_name_title">MiOT label</string>
+    <string name="magic_touch_custom_name_summary">Internal on-device label (not the Mi Home title, which is cloud-side)</string>
+    <string name="magic_touch_default_mode_title">Default mode</string>
+    <string name="magic_touch_beep_title">Beep</string>
+    <string name="magic_touch_beep_summary">Beep on button press</string>
+    <string name="magic_touch_head_init_title">Massage head init</string>
+    <string name="magic_touch_unplug_charger">Unplug the charger to control the massager</string>
+    <string name="magic_touch_turn_on_first">Turn the massager on first</string>
 </resources>

@@ -87,6 +87,7 @@ import nodomain.freeyourgadget.gadgetbridge.model.WorkoutLoadSample;
 import nodomain.freeyourgadget.gadgetbridge.model.heartratezones.HeartRateZonesSpec;
 import nodomain.freeyourgadget.gadgetbridge.service.DeviceSupport;
 import nodomain.freeyourgadget.gadgetbridge.service.ServiceDeviceSupport;
+import nodomain.freeyourgadget.gadgetbridge.util.permissions.DevicePermission;
 import nodomain.freeyourgadget.gadgetbridge.vendorimport.VendorDataImporter;
 import nodomain.freeyourgadget.gadgetbridge.widgets.DeviceWidgetsProvider;
 
@@ -215,6 +216,20 @@ public interface DeviceCoordinator {
     Collection<? extends ScanFilter> createBLEScanFilters();
 
     /**
+     * Returns the scan filters that find a given device for a reconnect.
+     * <p>
+     * Defaults to an empty list (device is connected directly by its address).
+     */
+    @NonNull
+    List<ScanFilter> createReconnectScanFilters(@NonNull GBDevice device);
+
+    /**
+     * Whether the BLE address of the device changes when power-cycled.
+     * For such devices, it will only be found with {@link #createReconnectScanFilters(GBDevice)}.
+     */
+    boolean usesRotatingAddress();
+
+    /**
      * Creates a GBDevice from a candidate device. This is used to create a device based on the
      * results of a device scan (bluetooth or otherwise).
      *
@@ -329,6 +344,7 @@ public interface DeviceCoordinator {
     boolean supportsTrainingLoadChronic(@NonNull final GBDevice device);
     boolean supportsRacePrediction(@NonNull final GBDevice device);
     boolean supportsTrainingReadiness(@NonNull final GBDevice device);
+    boolean supportsTrainingStatus(@NonNull final GBDevice device);
     boolean supportsGlucoseMeasurement(@NonNull final GBDevice device);
 
     /**
@@ -438,6 +454,17 @@ public interface DeviceCoordinator {
      * Returns true if storing hydration entries is supported for the device.
      */
     boolean supportsHydration(@NonNull final GBDevice device);
+
+    /**
+     * Returns true if the device supports ECG measurements.
+     */
+    boolean supportsEcgMeasurement(@NonNull final GBDevice device);
+
+    /**
+     * Returns the ECG data provider for the device, or null if the device does not provide ECG data.
+     */
+    @Nullable
+    EcgDataProvider getEcgDataProvider(@NonNull final GBDevice device, @NonNull final DaoSession session);
 
     /**
      * Returns the sample provider for the device being supported.
@@ -886,6 +913,14 @@ public interface DeviceCoordinator {
     boolean suggestUnbindBeforePair();
 
     /**
+     * Whether the device must be bonded in the Android Bluetooth settings before pairing, for example
+     * because it can only be found once it is connected to the phone there.
+     */
+    default boolean requiresBondBeforePair() {
+        return false;
+    }
+
+    /**
      * Returns true if this device is in an experimental state / not tested.
      */
     boolean isExperimental();
@@ -1200,6 +1235,13 @@ public interface DeviceCoordinator {
      */
     boolean supportsGpsSharing(@NonNull final GBDevice device);
 
+    /**
+     * Returns the permissions that the device needs on this phone, with the section (recommended or optional),
+     * and the rationale for each.
+     */
+    @NonNull
+    List<DevicePermission> getPermissions(@NonNull final GBDevice device);
+
     int getOrderPriority();
 
     /**
@@ -1296,6 +1338,8 @@ public interface DeviceCoordinator {
     HeartRateZonesSpec getHeartRateZonesSpec(@NonNull final GBDevice device);
 
     Set<BarcodeFormat> getSupportedBarcodeFormats(@NonNull final GBDevice device);
+
+    boolean supportsLoyaltyCards(@NonNull final GBDevice device);
 
     /**
      * Whether the device can request a sync of loyalty cards.

@@ -28,6 +28,10 @@
 package nodomain.freeyourgadget.gadgetbridge.model;
 
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinatorEntryPoint;
+import nodomain.freeyourgadget.gadgetbridge.devices.redmibuds.RedmiBuds8LiteCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.xiaomi.watches.RedmiWatch6ActiveCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.di.RootEntryPoints;
 import nodomain.freeyourgadget.gadgetbridge.devices.UnknownDeviceCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.aawireless.AAWirelessCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.asteroidos.AsteroidOSDeviceCoordinator;
@@ -52,6 +56,7 @@ import nodomain.freeyourgadget.gadgetbridge.devices.cmfwatchpro.CmfWatchPro2Coor
 import nodomain.freeyourgadget.gadgetbridge.devices.cmfwatchpro.CmfWatchPro3Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.cmfwatchpro.CmfWatchProCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.coospo.CoospoH6Coordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.coospo.CoospoH808SCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.coospo.CoospoH9ZCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.coospo.CoospoHW807Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.coospo.CoospoHW9Coordinator;
@@ -71,6 +76,7 @@ import nodomain.freeyourgadget.gadgetbridge.devices.fitcloud.ak102.Ak102Coordina
 import nodomain.freeyourgadget.gadgetbridge.devices.fitcloud.ak75.Ak75ProCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.fitcloud.ak86.Ak86Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.fitcloud.colmi.ColmiI31Coordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.fitcloud.swissmilitary.SwissMilitaryDom4Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.fitpro.FitProDeviceCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.fitpro.colacao.ColaCao21Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.fitpro.colacao.ColaCao23Coordinator;
@@ -111,6 +117,7 @@ import nodomain.freeyourgadget.gadgetbridge.devices.garmin.gps.GarminGpsmap66sCo
 import nodomain.freeyourgadget.gadgetbridge.devices.garmin.gps.GarminGpsmap66srCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.garmin.gps.GarminGpsmapH1Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.garmin.gps.GarminInReachMini2;
+import nodomain.freeyourgadget.gadgetbridge.devices.garmin.gps.GarminMontana700Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.garmin.hrm.GarminHrm200Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.garmin.hrm.GarminHrm600Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.garmin.hrm.GarminHrmProPlusCoordinator;
@@ -234,6 +241,8 @@ import nodomain.freeyourgadget.gadgetbridge.devices.garmin.watches.lily.GarminLi
 import nodomain.freeyourgadget.gadgetbridge.devices.garmin.watches.lily.GarminLilyCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.garmin.watches.quatix.GarminQuatix6Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.garmin.watches.quatix.GarminQuatix6XCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.garmin.watches.quatix.GarminQuatix7Coordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.garmin.watches.quatix.GarminQuatix7XCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.garmin.watches.quatix.GarminQuatix8Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.garmin.watches.swim.GarminSwim2Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.garmin.watches.tactix.GarminTactix7Coordinator;
@@ -295,6 +304,7 @@ import nodomain.freeyourgadget.gadgetbridge.devices.gloryfit.watches.Y6Coordinat
 import nodomain.freeyourgadget.gadgetbridge.devices.gloryfitpro.watches.DM58Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.gree.GreeAcCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.hama.fit6900.HamaFit6900DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.huawei.huaweibanda2.HuaweiBandA2Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.huaweiwatch6.HuaweiWatch6Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.huaweiwatch6.HuaweiWatch6ProCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.huaweiwatchgt7.HuaweiWatchGT7Coordinator;
@@ -415,6 +425,7 @@ import nodomain.freeyourgadget.gadgetbridge.devices.huawei.huaweiband8.HuaweiBan
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.huaweiband9.HuaweiBand9Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.huaweibandaw70.HuaweiBandAw70Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.huaweitalkbandb6.HuaweiTalkBandB6Coordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.huawei.huaweitalkbandb7.HuaweiTalkBandB7Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.huaweiwatch3.HuaweiWatch3Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.huaweiwatch4pro.HuaweiWatch4ProCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.huaweiwatch5.HuaweiWatch5Coordinator;
@@ -444,6 +455,7 @@ import nodomain.freeyourgadget.gadgetbridge.devices.igpsport.IGPSportBSC100MaxCo
 import nodomain.freeyourgadget.gadgetbridge.devices.igpsport.IGPSportBSC200Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.igpsport.IGPSportBSC200SCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.igpsport.IGPSportBSC300Coordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.igpsport.IGPSportBSC300TCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.igpsport.IGPSportBSC500Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.igpsport.IGPSportBiNaviAirCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.igpsport.IGPSportBiNaviCoordinator;
@@ -455,9 +467,12 @@ import nodomain.freeyourgadget.gadgetbridge.devices.itag.ITagCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.jabra.JabraEvolve255Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.jabra.JabraEvolve265Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.jabra.JabraEvolve65Coordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.jbl.JblTuneBuds2Coordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.jbl.JblTuneFlex2Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.jyou.BFH16DeviceCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.jyou.TeclastH30.TeclastH30Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.jyou.y5.Y5Coordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.keephealth.Anko43721177Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.keephealth.C60DeviceCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.laxasfit.LaxasFitCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.lefun.BohemicSmartBraceletDeviceCoordinator;
@@ -483,6 +498,7 @@ import nodomain.freeyourgadget.gadgetbridge.devices.moondrop.MoondropSpaceTravel
 import nodomain.freeyourgadget.gadgetbridge.devices.moondrop.MoondropSpaceTravelCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.moyoung.AdvanWatchSE1AICoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.moyoung.AltVibeCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.moyoung.Anko43725717Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.moyoung.BettdowFB051Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.moyoung.BlackviewR60Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.moyoung.C20Coordinator;
@@ -499,6 +515,7 @@ import nodomain.freeyourgadget.gadgetbridge.devices.moyoung.ITechActive3Coordina
 import nodomain.freeyourgadget.gadgetbridge.devices.moyoung.KT80Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.moyoung.KsixVentureCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.moyoung.L70Coordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.moyoung.LiuJoEnergyCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.moyoung.MT55Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.moyoung.MisirunC17Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.moyoung.P22B1Coordinator;
@@ -514,6 +531,7 @@ import nodomain.freeyourgadget.gadgetbridge.devices.nothing.CmfBudsPro2Coordinat
 import nodomain.freeyourgadget.gadgetbridge.devices.nothing.Ear1Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.nothing.Ear2Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.nothing.EarACoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.nothing.EarOpenCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.nothing.EarStickCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.nut.NutCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.nxwear.NxWearB8Coordinator;
@@ -535,11 +553,15 @@ import nodomain.freeyourgadget.gadgetbridge.devices.bose.QC35Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.qhybrid.QHybridCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.qnscale.QnScaleCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.realme.RealmeBudsAir5ProCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.realme.RealmeBudsAir6Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.realme.RealmeBudsAir6ProCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.realme.RealmeBudsT100Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.realme.RealmeBudsT110Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.realme.RealmeBudsT200Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.realme.RealmeBudsT300Coordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.realme.RealmeBudsT500ProCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.veryfit.ID208PlusCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.veryfit.RealmeWatch5Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.redmibuds.RedmiBuds3ProCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.redmibuds.RedmiBuds4ActiveCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.redmibuds.RedmiBuds5ProCoordinator;
@@ -554,7 +576,10 @@ import nodomain.freeyourgadget.gadgetbridge.devices.roidmi.RoidmiF8Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.sbm_67.SanitasSBM67Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.sbm_67.SilverCrestSBM67Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.scannable.ScannableDeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.sennheiser.SennheiserMomentum3WirelessCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.sennheiser.SennheiserMomentumInEarWirelessCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.sennheiser.SennheiserMomentumTrueWireless4Coordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.shokz.ShokzOpenFitProCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.shokz.ShokzOpenRunPro2Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.shokz.ShokzOpenSwimProCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.sinilink.SinilinkCoordinator;
@@ -581,6 +606,7 @@ import nodomain.freeyourgadget.gadgetbridge.devices.sony.headphones.coordinators
 import nodomain.freeyourgadget.gadgetbridge.devices.sony.headphones.coordinators.SonyWISP600NCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.sony.reonpocket.SonyReonPocketProCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.sony.wena3.SonyWena3Coordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.samsung_gearfit.GearFitCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.sonyswr12.SonySWR12DeviceCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.soundbrenner.SoundbrennerCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.soundcore.SoundcoreP42iCoordinator;
@@ -607,10 +633,13 @@ import nodomain.freeyourgadget.gadgetbridge.devices.soundcore.SoundcoreLifeTuneX
 import nodomain.freeyourgadget.gadgetbridge.devices.soundcore.SoundcoreMotion300Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.soundcore.SoundcoreMotionPlusCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.soundcore.SoundcoreQ30Coordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.soundcore.SoundcoreR50iNCCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.soundcore.SoundcoreSpaceOneCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.soundcore.SoundcoreSportX20Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.soundcore.sleep_a30.SoundcoreSleepA30Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.soundcore.SoundcoreV20iCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.soundpeats.SoundpeatsQ3ProCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.baseus.BaseusBowieMc1Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.supercars.SuperCarsCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.test.TestDeviceCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.teufel.TeufelMyndCoordinator;
@@ -626,7 +655,12 @@ import nodomain.freeyourgadget.gadgetbridge.devices.vibratissimo.VibratissimoCoo
 import nodomain.freeyourgadget.gadgetbridge.devices.victron.VictronSmartShuntCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.waspos.WaspOSCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.wearfit.WearFitCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.wearfit.devices.WearfitX9UltraCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.withingssteelhr.WithingsSteelHRDeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.xiaomi.magic_touch.MagicTouchJj02Coordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.withingsscanwatch.WithingsScanwatch2DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.withingsscanwatch.WithingsScanwatchDeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.withingsscanwatch.WithingsScanwatchLightDeviceCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.xiaomi.watches.MiBand10Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.xiaomi.watches.MiBand10ProCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.xiaomi.watches.MiBand11ActiveCoordinator;
@@ -753,6 +787,7 @@ public enum DeviceType {
     REDMIBUDS6ACTIVE(RedmiBuds6ActiveCoordinator::new),
     REDMIBUDS6LITE(RedmiBuds6LiteCoordinator::new),
     REDMIBUDS6PRO(RedmiBuds6ProCoordinator::new),
+    REDMIBUDS8LITE(RedmiBuds8LiteCoordinator::new),
     REDMIBUDS8ACTIVE(RedmiBuds8ActiveCoordinator::new),
     REDMIWATCH3ACTIVE(RedmiWatch3ActiveCoordinator::new),
     REDMIWATCH3(RedmiWatch3Coordinator::new),
@@ -766,6 +801,7 @@ public enum DeviceType {
     REDMIWATCH5ACTIVE(RedmiWatch5ActiveCoordinator::new),
     REDMIWATCH5LITE(RedmiWatch5LiteCoordinator::new),
     REDMIWATCH6(RedmiWatch6Coordinator::new),
+    REDMIWATCH6ACTIVE(RedmiWatch6ActiveCoordinator::new),
     REDMIWATCHMOVE(RedmiWatchMoveCoordinator::new),
     XIAOMI_WATCH_S1_ACTIVE(XiaomiWatchS1ActiveCoordinator::new),
     XIAOMI_WATCH_S1_PRO(XiaomiWatchS1ProCoordinator::new),
@@ -827,6 +863,8 @@ public enum DeviceType {
     XWATCH(XWatchCoordinator::new),
     ZETIME(ZeTimeCoordinator::new),
     ID115(ID115Coordinator::new),
+    REALME_WATCH_5(RealmeWatch5Coordinator::new),
+    ID208_PLUS(ID208PlusCoordinator::new),
     WATCH9(Watch9DeviceCoordinator::new),
     WATCHXPLUS(WatchXPlusDeviceCoordinator::new),
     ROIDMI(Roidmi1Coordinator::new),
@@ -856,6 +894,7 @@ public enum DeviceType {
     MIJIA_LYWSD03(MijiaLywsd03Coordinator::new),
     MIJIA_XMWSDJ04(MijiaXmwsdj04Coordinator::new),
     MIJIA_MHO_C303(MijiaMhoC303Coordinator::new),
+    MAGIC_TOUCH_JJ02(MagicTouchJj02Coordinator::new),
     LEFUN(LefunDeviceCoordinator::new),
     VIVITAR_HR_BP_MONITOR_ACTIVITY_TRACKER(VivitarHrBpMonitorActivityTrackerCoordinator::new),
     BOHEMIC_SMART_BRACELET(BohemicSmartBraceletDeviceCoordinator::new),
@@ -866,6 +905,7 @@ public enum DeviceType {
     AK102(Ak102Coordinator::new),
     AK75_PRO(Ak75ProCoordinator::new),
     AK86(Ak86Coordinator::new),
+    SWISS_MILITARY_DOM4(SwissMilitaryDom4Coordinator::new),
     LAXASFIT_Q11(LaxasFitCoordinator::new),
     ITAG(ITagCoordinator::new),
     IKEA_IDASEN(IdasenCoordinator::new),
@@ -904,6 +944,7 @@ public enum DeviceType {
     GARMIN_GPSMAP_66SR(GarminGpsmap66srCoordinator::new),
     GARMIN_GPSMAP_H1(GarminGpsmapH1Coordinator::new),
     GARMIN_ETREX_SE(GarminETrexSeCoordinator::new),
+    GARMIN_MONTANA_700(GarminMontana700Coordinator::new),
     GARMIN_ENDURO(GarminEnduroCoordinator::new),
     GARMIN_ENDURO_2(GarminEnduro2Coordinator::new),
     GARMIN_ENDURO_3(GarminEnduro3Coordinator::new),
@@ -994,6 +1035,8 @@ public enum DeviceType {
     GARMIN_FORERUNNER_970(GarminForerunner970Coordinator::new),
     GARMIN_QUATIX_6(GarminQuatix6Coordinator::new),
     GARMIN_QUATIX_6X(GarminQuatix6XCoordinator::new),
+    GARMIN_QUATIX_7(GarminQuatix7Coordinator::new),
+    GARMIN_QUATIX_7X(GarminQuatix7XCoordinator::new),
     GARMIN_QUATIX_8(GarminQuatix8Coordinator::new),
     GARMIN_TACTIX_7(GarminTactix7Coordinator::new),
     GARMIN_TACTIX_8(GarminTactix8Coordinator::new),
@@ -1066,6 +1109,7 @@ public enum DeviceType {
     AAWIRELESS(AAWirelessCoordinator::new),
     VIBRATISSIMO(VibratissimoCoordinator::new),
     SONY_SWR12(SonySWR12DeviceCoordinator::new),
+    SAMSUNG_GEAR_FIT(GearFitCoordinator::new),
     LIVEVIEW(LiveviewCoordinator::new),
     WASPOS(WaspOSCoordinator::new),
     UM25(UM25Coordinator::new),
@@ -1075,6 +1119,7 @@ public enum DeviceType {
     NOTHING_EAR1(Ear1Coordinator::new),
     NOTHING_EAR2(Ear2Coordinator::new),
     NOTHING_EAR_A(EarACoordinator::new),
+    NOTHING_EAR_OPEN(EarOpenCoordinator::new),
     NOTHING_EAR_STICK(EarStickCoordinator::new),
     NOTHING_CMF_BUDS_2(CmfBuds2Coordinator::new),
     NOTHING_CMF_BUDS_2A(CmfBuds2aCoordinator::new),
@@ -1112,6 +1157,7 @@ public enum DeviceType {
     PIXEL_BUDS_A(PixelBudsACoordinator::new),
     SHOKZ_OPENSWIM_PRO(ShokzOpenSwimProCoordinator::new),
     SHOKZ_OPENRUN_PRO_2(ShokzOpenRunPro2Coordinator::new),
+    SHOKZ_OPENFIT_PRO(ShokzOpenFitProCoordinator::new),
     BM2_BATTERY_MONITOR(Bm2Coordinator::new),
     BM6_BATTERY_MONITOR(Bm6Coordinator::new),
     VICTRON_SMARTSHUNT(VictronSmartShuntCoordinator::new),
@@ -1129,6 +1175,7 @@ public enum DeviceType {
     SOUNDCORE_LIFE_TUNE_XR(SoundcoreLifeTuneXRCoordinator::new),
     SOUNDCORE_AEROFIT2(SoundcoreAeroFit2Coordinator::new),
     SOUNDCORE_SPORT_X20(SoundcoreSportX20Coordinator::new),
+    SOUNDCORE_R50I_NC(SoundcoreR50iNCCoordinator::new),
     SOUNDCORE_SLEEP_A30(SoundcoreSleepA30Coordinator::new),
     SOUNDCORE_A1(SoundcoreA1Coordinator::new),
     SOUNDCORE_A2_NC(SoundcoreA2NCCoordinator::new),
@@ -1147,6 +1194,8 @@ public enum DeviceType {
     SOUNDCORE_P41I(SoundcoreP41iCoordinator::new),
     SOUNDCORE_P42I(SoundcoreP42iCoordinator::new),
     SOUNDCORE_V20I(SoundcoreV20iCoordinator::new),
+    SOUNDPEATS_Q3_PRO(SoundpeatsQ3ProCoordinator::new),
+    BASEUS_BOWIE_MC1(BaseusBowieMc1Coordinator::new),
     HAYLOU_S35_ANC(HaylouS35AncCoordinator::new),
     MOONDROP_SPACE_TRAVEL(MoondropSpaceTravelCoordinator::new),
     MOONDROP_SPACE_TRAVEL_2(MoondropSpaceTravel2Coordinator::new),
@@ -1163,6 +1212,7 @@ public enum DeviceType {
     HONORBAND4(HonorBand4Coordinator::new),
     HONORBAND5(HonorBand5Coordinator::new),
     HUAWEIBANDAW70(HuaweiBandAw70Coordinator::new),
+    HUAWEIBANDA2(HuaweiBandA2Coordinator::new),
     HUAWEIBAND6(HuaweiBand6Coordinator::new),
     HUAWEIWATCHGT(HuaweiWatchGTCoordinator::new),
     HUAWEIBAND2PRO(HuaweiBand2ProCoordinator::new),
@@ -1171,6 +1221,7 @@ public enum DeviceType {
     HUAWEIWATCHGT2(HuaweiWatchGT2Coordinator::new),
     HUAWEIWATCHGT2E(HuaweiWatchGT2eCoordinator::new),
     HUAWEITALKBANDB6(HuaweiTalkBandB6Coordinator::new),
+    HUAWEITALKBANDB7(HuaweiTalkBandB7Coordinator::new),
     HUAWEIBAND7(HuaweiBand7Coordinator::new),
     HONORBAND6(HonorBand6Coordinator::new),
     HONORBAND7(HonorBand7Coordinator::new),
@@ -1247,17 +1298,23 @@ public enum DeviceType {
     REALME_BUDS_T100(RealmeBudsT100Coordinator::new),
     REALME_BUDS_T200(RealmeBudsT200Coordinator::new),
     REALME_BUDS_T300(RealmeBudsT300Coordinator::new),
+    REALME_BUDS_T500_PRO(RealmeBudsT500ProCoordinator::new),
     REALME_BUDS_AIR_5_PRO(RealmeBudsAir5ProCoordinator::new),
+    REALME_BUDS_AIR_6(RealmeBudsAir6Coordinator::new),
     REALME_BUDS_AIR_6_PRO(RealmeBudsAir6ProCoordinator::new),
     SOFLOW_SO6(SoFlowCoordinator::new),
     XIAOMI_SCOOTER_5_MAX(XiaomiScooter5MaxCoordinator::new),
     NINEBOT_KICKSCOOTER(NinebotScooterCoordinator::new),
     XIAOMI_HIPEE_P1(XiaomiHipeeP1Coordinator::new),
     WITHINGS_STEEL_HR(WithingsSteelHRDeviceCoordinator::new),
+    WITHINGS_SCANWATCH(WithingsScanwatchDeviceCoordinator::new),
+    WITHINGS_SCANWATCH_2(WithingsScanwatch2DeviceCoordinator::new),
+    WITHINGS_SCANWATCH_LIGHT(WithingsScanwatchLightDeviceCoordinator::new),
     SONY_WENA_3(SonyWena3Coordinator::new),
     FEMOMETER_VINCA2(FemometerVinca2DeviceCoordinator::new),
     PIXOO(PixooCoordinator::new),
     WEARFIT_HK8_PRO(WearFitCoordinator::new),
+    WEARFIT_X9_ULTRA(WearfitX9UltraCoordinator::new),
     HAMA_FIT6900(HamaFit6900DeviceCoordinator::new),
     XPLORA_XMOVE(XploraXmoveDeviceCoordinator::new),
     YAWELL_R05(YawellR05Coordinator::new),
@@ -1298,6 +1355,7 @@ public enum DeviceType {
     FIREBOLTT_NINJA_PHANTOM(FireBolttNinjaPhantomCoordinator::new),
     VIRAN_C29(ViranC29Coordinator::new),
     ZL02D(ZL02DCoordinator::new),
+    LIU_JO_ENERGY(LiuJoEnergyCoordinator::new),
     R50PRO(R50ProCoordinator::new),
     RAINBUVVY_T97(RainbuvvyT97Coordinator::new),
     MT55(MT55Coordinator::new),
@@ -1309,11 +1367,15 @@ public enum DeviceType {
     EARFUN_AIR_PRO_4(EarFunAirPro4Coordinator::new),
     EARFUN_FREE_PRO_3(EarFunFreePro3Coordinator::new),
     SENNHEISER_MOMENTUM_IN_EAR_WIRELESS(SennheiserMomentumInEarWirelessCoordinator::new),
+    SENNHEISER_MOMENTUM_3_WIRELESS(SennheiserMomentum3WirelessCoordinator::new),
+    SENNHEISER_MOMENTUM_TRUE_WIRELESS_4(SennheiserMomentumTrueWireless4Coordinator::new),
     SCANNABLE(ScannableDeviceCoordinator::new),
     CYCLING_SENSOR(CyclingSensorCoordinator::new),
     BLE_GATT_CLIENT(BleGattClientCoordinator::new),
     MARSTEK_B2500(MarstekB2500DeviceCoordinator::new),
     GENERIC_HEADPHONES(GenericHeadphonesCoordinator::new),
+    JBL_TUNE_BUDS_2(JblTuneBuds2Coordinator::new),
+    JBL_TUNE_FLEX_2(JblTuneFlex2Coordinator::new),
     GENERIC_THERMAL_PRINTER(ThermalPrinterCoordinator::new),
     GENERIC_HEART_RATE(GenericHeartRateCoordinator::new),
     ULTRAHUMAN_RING_AIR(UltrahumanDeviceCoordinator::new),
@@ -1322,6 +1384,7 @@ public enum DeviceType {
     COOSPO_HW9(CoospoHW9Coordinator::new),
     COOSPO_HW807(CoospoHW807Coordinator::new),
     COOSPO_H9Z(CoospoH9ZCoordinator::new),
+    COOSPO_H808S(CoospoH808SCoordinator::new),
     KEEPHEALTH_C60(C60DeviceCoordinator::new),
     GENERIC_WEIGHT_SCALE(GenericWeightScaleCoordinator::new),
     SOLARFLOW(SolarFlowDeviceCoordinator::new),
@@ -1335,6 +1398,7 @@ public enum DeviceType {
     IGPSPORT_BSC200(IGPSportBSC200Coordinator::new),
     IGPSPORT_BSC200S(IGPSportBSC200SCoordinator::new),
     IGPSPORT_BSC300(IGPSportBSC300Coordinator::new),
+    IGPSPORT_BSC300T(IGPSportBSC300TCoordinator::new),
     IGPSPORT_BSC500(IGPSportBSC500Coordinator::new),
     IGPSPORT_IGS630(IGPSportiGS630Coordinator::new),
     IGPSPORT_IGS630S(IGPSportiGS630SCoordinator::new),
@@ -1351,9 +1415,9 @@ public enum DeviceType {
     F8SCALE(F8ScaleCoordinator::new),
     EIGHTBITDO_MICRO(EightBitDoMicroCoordinator::new),
     INNOVO_IP900BP_B(InnovoPulseOximeterCoordinator::new),
+    ANKO_43721177(Anko43721177Coordinator::new),
+    ANKO_43725717(Anko43725717Coordinator::new),
     TEST(TestDeviceCoordinator::new);
-
-    private DeviceCoordinator coordinator;
 
     private final CoordinatorBuilder coordinatorBuilder;
 
@@ -1384,9 +1448,8 @@ public enum DeviceType {
     }
 
     public DeviceCoordinator getDeviceCoordinator() {
-        if (coordinator == null) {
-            coordinator = coordinatorBuilder.build();
-        }
-        return coordinator;
+        return RootEntryPoints.INSTANCE.get(DeviceCoordinatorEntryPoint.class)
+                .deviceCoordinatorFactory()
+                .get(this, coordinatorBuilder::build);
     }
 }

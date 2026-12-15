@@ -76,10 +76,12 @@ public final class HuaweiConstants {
     public static final String HU_BAND2PRO_NAME = "huawei band 2 pro-";
     public static final String HU_BAND3PRO_NAME = "huawei band 3 pro-";
     public static final String HU_BAND4PRO_NAME = "huawei band 4 pro-";
+    public static final String HU_BANDA2_NAME = "huawei band a2-";
     public static final String HU_WATCHGT2_NAME = "huawei watch gt 2-";
     public static final String HU_WATCHGT2E_NAME = "huawei watch gt 2e-";
     public static final String HU_WATCHGT2PRO_NAME = "huawei watch gt 2 pro-";
     public static final String HU_TALKBANDB6_NAME = "huawei b6-";
+    public static final String HU_TALKBANDB7_NAME = "huawei b7-";
     public static final String HU_BAND7_NAME = "huawei band 7-";
     public static final String HU_BAND8_NAME = "huawei band 8-";
     public static final String HU_BAND9_NAME = "huawei band 9-";

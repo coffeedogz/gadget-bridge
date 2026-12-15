@@ -19,6 +19,10 @@ package nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.activity.imp
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
+import static org.mockito.Mockito.mock;
+
+import android.content.Context;
 
 import org.junit.Assume;
 import org.junit.Test;
@@ -49,6 +53,14 @@ public class WorkoutDetailsSummaryConsistencyTest {
     /** Relative tolerance for summed steps and integrated distance. The summary counts a few
      *  seconds the DETAILS file does not record. */
     private static final double TOTAL_TOLERANCE = 0.03;
+
+    /** Treadmill v5 records the distance of each second in whole dm, and on the captured run
+     *  (#6335, Mi Band 8) they sum to 4.3% under the summary distance. */
+    private static final double TREADMILL_V5_DISTANCE_TOLERANCE = 0.05;
+
+    /** Heart rate the per-second records may miss the summary extremes by, in bpm. The summary
+     *  covers seconds the DETAILS file does not record. */
+    private static final int HR_TOLERANCE = 5;
 
     private static final String RAW_DIR_ENV = "GB_XIAOMI_RAW_DIR";
 
@@ -123,6 +135,85 @@ public class WorkoutDetailsSummaryConsistencyTest {
                 "mHxQaAgG2QD3///+/kf/AAEBAJh8UGjefFBoPwAAAD8AAACbAAAAEgAOAJYBAAAMAQAAOwEAANu2DUHzf1ZBkgAAAGoAiwCi"
                         + "AJmqigAAAAAAAAAAAAAAAAAAAAAAAAAAZmZmPwAAAAAAAAADABsAAAAAAAAhAAAAHgAAAAAAAAAAAAAAAAAAAAAAuAsAAAAA"
                         + "AAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABCAiho");
+    }
+
+    /** Core training (freestyle v4, Smart Band 10 Pro), 14 Nov 2026, 148 s over three sets: the
+     *  band records nothing while the workout is paused between sets. */
+    @Test
+    public void freestyleV4() {
+        assertConsistent("freestyle v4",
+                "B2A3F86A0404A0", "FF BB",
+                new String[]{"33 00 00 00 B2 A3 F8 6A 20 33 00 00 00", "02 00 00 00 EB A3 F8 6A A1 02 00 00 00", "01 00 00 00 EE A3 F8 6A 20 01 00 00 00", "30 00 00 00 29 A4 F8 6A A1 30 00 00 00", "01 00 00 00 5A A4 F8 6A 20 01 00 00 00", "2D 00 00 00 8D A4 F8 6A 20 2D 00 00 00", "00 00 00 00 8D A4 F8 6A A1 00 00 00 00"},
+                new String[]{
+                        "AAAAAAAAAAAAAAAAAAAAAHsAAAB6AAAAeQAAAHkAAAB4AAAAeAAAAHgAAAB5AAAAeQAAAHgAAAB4AAAAeAAAAHgAAAB4AAAA"
+                                + "dwAAAHcAAAB3AQAAdwAAAHYAAAB2AAAAdgAAAHYAAAB2AAAAdgAAAHYAAAB2AAAAdgAAAHYAAAB2AAAAdgAAAHcAAAB3AAAA"
+                                + "dwAAAHcAAAB2AAAAdgAAAHYAAAB2AAAAdgEAAHYAAAB3AAAAdgAAAHcAAAB3AAAAeQAAAHoAAAB7AQAA",
+                        "fAAAAH4AAAA=",
+                        "fgAAAA==",
+                        "fgAAAHMAAAB1AAAAdgAAAHgAAAB4AAAAeQAAAHoAAAB7AAAAfAAAAHsAAAB8AAAAfAAAAH0BAAB9AAAAfQAAAH0AAAB9AAAA"
+                                + "fQAAAH0AAAB9AAAAfAAAAHwAAAB8AAAAfAAAAH0AAAB+AAAAfQAAAH0BAAB+AAAAfQAAAH0AAAB9AAAAgQAAAIYAAACHAAAA"
+                                + "iAAAAIoAAACMAAAAiwAAAIsAAACJAAAAigEAAIgAAACHAAAAhgAAAIUAAACGAAAA",
+                        "hgAAAA==",
+                        "fAEAAH4AAACAAAAAgAAAAIIAAACCAAAAgQEAAIEAAACDAAAAgwAAAIAAAACAAAAAgAEAAIAAAACCAAAAggAAAIIAAACFAAAA"
+                                + "hAEAAIUAAACEAAAAhQAAAIUAAACFAAAAhQEAAIcAAACHAAAAhwAAAIcAAACLAAAAiwEAAIsAAACLAAAAiwAAAIsAAACLAAAA"
+                                + "igEAAIoAAACIAAAAiAAAAIYAAACGAAAAhgEAAIUAAACFAAAA",
+                        ""
+                },
+                "sqP4agQLoQD+Bv/384AfsqP4ar2k+GqUAAAADgB/jHMAAAAAAADNzMw+AQAvAAAAAAAAAAAAKwAAAGUAAAAAAAAAAAAAAAAS"
+                        + "AJQAAAAAAAAAAQAAAAAALwEAAAAAAAAAAAIAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB8Zxqh");
+    }
+
+    /** Jump rope v6 (Smart Band 10 Pro), 14 Nov 2026, 567 jumps in four sets with rests: max
+     *  jump rate 172. */
+    @Test
+    public void jumpRopeV6() {
+        assertConsistent("jump rope v6",
+                "9BA0F86A0406B8", "FF FB FF",
+                new String[]{"4B 00 00 00 9C A0 F8 6A 81 6F 00 00 00", "1E 00 00 00 E7 A0 F8 6A 82 00 00 00 00", "4B 00 00 00 05 A1 F8 6A 81 A4 00 00 00", "1E 00 00 00 50 A1 F8 6A 82 13 00 00 00", "4B 00 00 00 6E A1 F8 6A 81 8B 00 00 00", "1E 00 00 00 B9 A1 F8 6A 82 00 00 00 00", "4B 00 00 00 D7 A1 F8 6A 81 7A 00 00 00", "19 00 00 00 22 A2 F8 6A 82 0C 00 00 00"},
+                new String[]{
+                        "fQAAAAAAfQAAAAAAewAAAAAAeQAAAAAAeQAAAAAAeAAAAAAAeAAAAAAAeAAAAAAAeACaAAAHeQGYAAADeQCXAAACewCUAAAC"
+                                + "fQCTAAADfwCTAAAChAGRAAADhQCSAAACiQCRAAADjACQAAACjQCQAAADkACPAAACkAGOAAACkQCMAAADkgCMAAACkgCLAAAC"
+                                + "lACKAAADlQGJAAABlQCJAAADlgCIAAAClgCJAAAClgCKAAADlgGJAAAClwCIAAAClgCIAAADlwCIAAACmAGIAAACmQCKAAAD"
+                                + "mgCJAAACmwCKAAACnAGJAAACnACJAAADnQCJAAACngCIAAACnwGIAAADnwCIAAACoACIAAACnwCJAAADoAGLAAACoACLAAAC"
+                                + "oACLAAADoAGLAAACoACLAAACoQCKAAADoQCJAAACoAGHAAABoACHAAAAogCHAAAAogAAAABAoQEAAAAAoQAAAAAAogAAAAAA"
+                                + "owAAAAAAowEAAAAAowAAAAAAowAAAAAAowAAAAAAogEAAAAAoQAAAAAAoAAAAAAAngAAAAAAnQEAAAAAmwAAAAAAmgAAAAAA"
+                                + "mQAAAAAAlwAAAAAAlwEAAAAA",
+                        "lwAAAAAAlwAAAAAAlwAAAAAAlwAAAAAAmAEAAAAAmAAAAAAAmAAAAAAAmAAAAAAAmAAAAAAAmAEAAAAAmAAAAAAAmQAAAAAA"
+                                + "mAAAAAAAmQAAAAAAmgEAAAAAmwAAAAAAmwAAAAAAmgAAAAAAmgAAAAAAmgAAAAAAmQEAAAAAmAAAAAAAlwAAAAAAlgAAAAAA"
+                                + "lQAAAAAAkwAAAAAAkgAAAAAAkgEAAAAAkQAAAAAAjwAAAAAA",
+                        "jgAAAAAAjAAAAAAAjAAAAAAAiwAAAAAFiwGPAAADigCPAAACiQCPAAACiQCOAAADiQCNAAACiACMAAADiAGMAAACiQCMAAAC"
+                                + "iwCOAAADigCPAAACigCPAAADjACPAAACjAGPAAACjgCNAAADjwCNAAACkACMAAACkQGLAAADkgCLAAACkwCLAAAClQCKAAAC"
+                                + "lwCKAAADmAGKAAACmQCLAAACmgCLAAADmgCLAAACmwGMAAACnACMAAADnACMAAACnACMAAACnQCLAAADnQGLAAACnwCLAAAD"
+                                + "nwCLAAACnwCMAAACoAGMAAADoQCMAAACoACLAAACoACLAAADoQGLAAACoQCLAAACoQCLAAADowCLAAACogGLAAACowCLAAAD"
+                                + "owCMAAACowGMAAADowCMAAACpACMAAACpACMAAADowGPAAACowCSAAADowCWAAADowCZAAACpAGaAAACpACZAAADpACZAAAC"
+                                + "owCZAAADowGXAAACowCXAAAAowAAAABApgEAAAAApwAAAAAApwAAAAAApwAAAAAFqAGMAAACqQCMAAADqQCMAAACqQGMAAAC"
+                                + "qgCLAAADqgCLAAACqgCLAAAC",
+                        "qwGLAAADqgCLAAACqgCMAAACqgGMAAADqgCMAAACqgCMAAADqgGMAAACqQCKAAACqQCKAAAAqQAAAABAqwEAAAAAqgAAAAAA"
+                                + "qgAAAAAAqwEAAAAAqgAAAAAAqgAAAAAAqQAAAAAAqwEAAAAAqQAAAAAAqQAAAAAAqAAAAAAAqQAAAAAAqQEAAAAAqAAAAAAA"
+                                + "qAAAAAAAqAAAAAAAqAAAAAAApwEAAAAApwAAAAAApwAAAAAA",
+                        "pQAAAAAApAAAAAAApAAAAAAApAAAAAAAowEAAAAAogAAAAAAoQAAAAAAoAAAAAAAnwAAAAAAngGKAAAGngCJAAADngCJAAAC"
+                                + "nQCKAAACnACKAAADnACLAAACnAGLAAACnACKAAADnACKAAACngCJAAACoACIAAADoAGIAAACoACIAAACnwCIAAACoACIAAAD"
+                                + "nwGHAAACngCHAAACngCGAAADnQCGAAACnQGGAAACnQCGAAACngCGAAADngCHAAACnwGHAAACnwCIAAADoACIAAACoQCIAAAC"
+                                + "oQGIAAACoQCIAAADoQCIAAACogCKAAACogGJAAADogCJAAACogCKAAACogCJAAACoQGJAAADoQCJAAACoQCJAAACoQCIAAAC"
+                                + "oQGIAAADogCIAAACogCHAAACogCHAAADoQGHAAACoQCDAAACogCDAAAAogAAAABAogEAAAAApQAAAAAApQAAAAAApQAAAAAA"
+                                + "pQEAAAAFpgCIAAADpgCJAAACpgCLAAADpgGLAAACpQCMAAACpQCMAAADpQGNAAACpgCQAAACpgCTAAADpQCXAAADpQGWAAAC"
+                                + "pQCWAAAApQCWAAAApQAAAABA",
+                        "pAEAAAAApAAAAAAApAAAAAAApAEAAAAApAAAAAAAowAAAAAApAAAAAAApAAAAAAApAEAAAAApAAAAAAAowAAAAAAowAAAAAA"
+                                + "ogAAAAAAogEAAAAAogAAAAAAoQAAAAAAoQAAAAAAnwAAAAAAnwEAAAAAngAAAAAAngAAAAAAngAAAAAAngAAAAAAngAAAAAA"
+                                + "ngEAAAAAnQAAAAAAnQAAAAAAnQAAAAAAnAAAAAAAnAEAAAAA",
+                        "mgAAAAAAmgAAAAAAmgAAAAAAmgAAAAAAmAAAAAAAlwEAAAAAlwAAAAAAlwAAAAAAlwAAAAAAlwAAAAAAlgEAAAAAlQAAAAAA"
+                                + "lQAAAAAAlQAAAAAAlQAAAAAAlQAAAAAAlQAAAAAAlAEAAAAAlQAAAAAFlACeAAAClACbAAADlACbAAACkwGZAAADkwCaAAAD"
+                                + "kgCbAAACkgCdAAADkwCdAAADkgChAAADkgGiAAACkgCnAAADkgCqAAADkwCqAAADkwGrAAADlACrAAADlACrAAADlgCqAAAD"
+                                + "lgCpAAACmAGpAAADmACpAAADmwCpAAADmwCpAAADmwGqAAADmwCqAAACnQCpAAADnQClAAADngGhAAADnwChAAACnwCgAAAD"
+                                + "nwCgAAADoAGgAAACoACgAAADoACfAAACoQCZAAABoQCZAAAAoQEAAABAoQAAAAAAogAAAAAAogAAAAAAoQEAAAAApAAAAAAA"
+                                + "pgAAAAAApwAAAAAAqAEAAAAAqAAAAAAAqAAAAAAAqAAAAAAAqAGMAAAGqACLAAADqACLAAACqACLAAACqAGLAAACqACJAAAC"
+                                + "qACJAAADpwCNAAADpwGQAAAC",
+                        "qACYAAADqACVAAACpwGVAAAApwAAAABAqAAAAAAAqAAAAAAApwEAAAAApwAAAAAApwAAAAAApwAAAAAFpwGHAAABpwCDAAAC"
+                                + "pgCDAAAApgAAAABApgEAAAAApgAAAAAApQAAAAAApAAAAAAApAEAAAAApAAAAAAAowAAAAAAowAAAAAAogAAAAAAogAAAAAA"
+                                + "oQEAAAAA"
+                },
+                "m6D4agQHuQD/v//Bfj+coPhqO6L4ap8BAABcAJyreM3MDEADAC8AEQAAADQBAABMAAAADgAAAAAAAAAAAAAAAGsANwIAAFEA"
+                        + "AACsAAAAcwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABZ8BAADNzMw+AQAAAAAAAAAAAAAAAAAAAAcAEgAAAgAAANRgpWE=");
     }
 
     /**
@@ -209,7 +300,7 @@ public class WorkoutDetailsSummaryConsistencyTest {
 
         final BaseActivitySummary summary = new BaseActivitySummary();
         summary.setRawSummaryData(summaryBytes);
-        new WorkoutSummaryParser().parseBinaryData(summary, true);
+        new WorkoutSummaryParser(mock(Context.class, RETURNS_DEEP_STUBS)).parseBinaryData(summary, true);
         assertNotNull(label + ": summary not decoded", summary.getSummaryData());
         final ActivitySummaryData data = ActivitySummaryData.fromJson(summary.getSummaryData());
 
@@ -219,7 +310,13 @@ public class WorkoutDetailsSummaryConsistencyTest {
         boolean hasCadence = false;
         double speedDistance = 0;
         boolean hasDistanceSpeed = false;
+        int minHr = Integer.MAX_VALUE;
+        int maxHr = 0;
         for (final WorkoutDetailRecord r : records) {
+            if (r.hr > 0) {
+                minHr = Math.min(minHr, r.hr);
+                maxHr = Math.max(maxHr, r.hr);
+            }
             if (r.steps != null) {
                 steps += r.steps;
                 hasSteps = true;
@@ -235,17 +332,30 @@ public class WorkoutDetailsSummaryConsistencyTest {
         }
 
         final Number summarySteps = data.getNumber("steps", null);
-        if (hasSteps && summarySteps != null && !within(steps, summarySteps.doubleValue())) {
+        if (hasSteps && summarySteps != null && !within(steps, summarySteps.doubleValue(), TOTAL_TOLERANCE)) {
             failures.add(label + ": steps " + steps + " vs summary " + summarySteps);
         }
         final Number summaryDistance = data.getNumber("distanceMeters", null);
-        if (hasDistanceSpeed && summaryDistance != null && !within(speedDistance, summaryDistance.doubleValue())) {
+        final double distanceTolerance = fileId.getSubtype() == XiaomiActivityFileId.Subtype.SPORTS_TREADMILL
+                && fileId.getVersion() == 5 ? TREADMILL_V5_DISTANCE_TOLERANCE : TOTAL_TOLERANCE;
+        if (hasDistanceSpeed && summaryDistance != null
+                && !within(speedDistance, summaryDistance.doubleValue(), distanceTolerance)) {
             failures.add(String.format("%s: distance from speed %.0f m vs summary %s m",
                     label, speedDistance, summaryDistance));
+        }
+        final Number summaryMaxHr = data.getNumber("maxHR", null);
+        if (maxHr > 0 && summaryMaxHr != null && Math.abs(maxHr - summaryMaxHr.intValue()) > HR_TOLERANCE) {
+            failures.add(label + ": max HR " + maxHr + " vs summary " + summaryMaxHr);
+        }
+        final Number summaryMinHr = data.getNumber("minHR", null);
+        if (maxHr > 0 && summaryMinHr != null && summaryMinHr.intValue() > 0
+                && Math.abs(minHr - summaryMinHr.intValue()) > HR_TOLERANCE) {
+            failures.add(label + ": min HR " + minHr + " vs summary " + summaryMinHr);
         }
         Number summaryMaxCadence = data.getNumber("maxCadence", null);
         if (summaryMaxCadence == null) summaryMaxCadence = data.getNumber("stepRateMax", null);
         if (summaryMaxCadence == null) summaryMaxCadence = data.getNumber("maxStrokeRate", null);
+        if (summaryMaxCadence == null) summaryMaxCadence = data.getNumber("maxJumpRate", null);
         if (summaryMaxCadence != null && summaryMaxCadence.intValue() > 0) {
             if (!hasCadence) {
                 failures.add(label + ": no cadence, summary max " + summaryMaxCadence);
@@ -256,8 +366,8 @@ public class WorkoutDetailsSummaryConsistencyTest {
         return failures;
     }
 
-    private static boolean within(final double actual, final double expected) {
-        return Math.abs(actual - expected) <= Math.max(2, expected * TOTAL_TOLERANCE);
+    private static boolean within(final double actual, final double expected, final double tolerance) {
+        return Math.abs(actual - expected) <= Math.max(2, expected * tolerance);
     }
 
     private static byte[] hex(final String s) {

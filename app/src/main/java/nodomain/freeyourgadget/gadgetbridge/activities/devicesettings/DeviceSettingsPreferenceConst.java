@@ -128,6 +128,7 @@ public class DeviceSettingsPreferenceConst {
 
     public static final String PREF_DEVICE_INTERNET_ACCESS = "device_internet_access";
     public static final String PREF_DEVICE_INTENTS = "device_intents";
+    public static final String PREF_DEVICE_PERMISSIONS = "pref_device_permissions";
 
     public static final String PREF_ACTIVE_NOISE_CANCELLING_TOGGLE = "active_noise_cancelling_toggle";
     public static final String PREF_NOISE_CONTROL_SELECTOR = "noise_control_selector";
@@ -309,6 +310,8 @@ public class DeviceSettingsPreferenceConst {
     public static final String PREF_WORKOUT_DETECTION_CATEGORIES = "workout_detection_categories";
     public static final String PREF_WORKOUT_DETECTION_ALERT = "workout_detection_alert";
     public static final String PREF_WORKOUT_DETECTION_SENSITIVITY = "workout_detection_sensitivity";
+    public static final String PREF_WORKOUT_AUTO_PAUSE = "workout_auto_pause";
+    public static final String PREF_WORKOUT_AUTO_END = "workout_auto_end";
 
     public static final String PREF_GPS_MODE_PRESET = "pref_gps_mode_preset";
     public static final String PREF_GPS_BAND = "pref_gps_band";
@@ -347,6 +350,7 @@ public class DeviceSettingsPreferenceConst {
     public static final String PREF_NOTIFICATION_WAKE_ON_OPEN = "notification_wake_on_open";
     public static final String PREF_AUTOREMOVE_NOTIFICATIONS = "autoremove_notifications";
     public static final String PREF_NAVIGATION_CONTINUOUS_UPDATES = "navigation_continuous_updates";
+    public static final String PREF_NAVIGATION_SYMBOLS = "navigation_symbols";
     public static final String PREF_NAVIGATION_UPDATE_RATE = "navigation_update_rate";
     public static final String PREF_SCREEN_ON_ON_NOTIFICATIONS = "screen_on_on_notifications";
     public static final String PREF_SCREEN_ON_ON_NOTIFICATIONS_TIMEOUT = "screen_on_on_notifications_timeout";
@@ -429,6 +433,7 @@ public class DeviceSettingsPreferenceConst {
     public static final String PREF_HEADPHONES_EQUALIZER = "pref_headphones_equalizer";
     public static final String PREF_HEADPHONES_LOW_LATENCY = "pref_headphones_low_latency";
     public static final String PREF_NOTHING_EAR1_SPATIAL_AUDIO = "pref_nothing_spatial_audio";
+    public static final String PREF_NOTHING_EAR1_LDAC = "pref_nothing_ldac";
 
     public static final String PREF_UGREEN_ANC_MODE = "ugreen_anc_mode";
     public static final String PREF_UGREEN_LAST_ACTIVE_ANC = "ugreen_last_active_anc";
@@ -438,7 +443,21 @@ public class DeviceSettingsPreferenceConst {
     public static final String PREF_UGREEN_GAME_MODE = "ugreen_game_mode";
     public static final String PREF_UGREEN_DUAL_CONNECT = "ugreen_dual_connect";
     public static final String PREF_UGREEN_SPATIAL_AUDIO = "ugreen_spatial_audio";
+    public static final String PREF_BASEUS_BASS_BOOST = "baseus_bass_boost";
+    public static final String PREF_BASEUS_LOW_LATENCY = "baseus_low_latency";
     public static final String PREF_UGREEN_HIGH_QUALITY = "ugreen_high_quality";
+
+    public static final String PREF_SOUNDPEATS_ANC_MODE = "soundpeats_anc_mode";
+    public static final String PREF_SOUNDPEATS_GAME_MODE = "soundpeats_game_mode";
+    public static final String PREF_SOUNDPEATS_MOVIE_MODE = "soundpeats_movie_mode";
+    public static final String PREF_SOUNDPEATS_DUAL_CONNECT = "soundpeats_dual_connect";
+    public static final String PREF_SOUNDPEATS_TOUCH_LOCK = "soundpeats_touch_lock";
+    public static final String PREF_SOUNDPEATS_PROMPT_VOLUME = "soundpeats_prompt_volume";
+    public static final String PREF_SOUNDPEATS_EQ_PRESET = "soundpeats_eq_preset";
+    public static final String PREF_SOUNDPEATS_EQ_MASTER = "soundpeats_eq_master";
+    /** Virtual key: applies the unsaved profile being edited instead of the selected one. */
+    public static final String PREF_SOUNDPEATS_EQ_DRAFT = "soundpeats_eq_draft";
+    public static final String PREF_SOUNDPEATS_WATER_DRAINAGE = "soundpeats_water_drainage";
 
     public static final String PREF_HUAWEI_FREEBUDS_INEAR = "pref_freebuds_inear_detection";
     public static final String PREF_HUAWEI_FREEBUDS_AUDIOMODE = "pref_freebuds_audiomode";
@@ -486,13 +505,13 @@ public class DeviceSettingsPreferenceConst {
     public static final String PREF_GALAXY_BUDS_3_PRO_ANSWER_CALL="pref_galaxy_buds_3_pro_answer_call";
     public static final String PREF_GALAXY_BUDS_3_PRO_DECLINE_CALL="pref_galaxy_buds_3_pro_decline_call";
     public static final String PREF_GALAXY_BUDS_3_PRO_EARBUD_LIGHTS="pref_galaxy_buds_3_pro_earbud_lights";
-    
+
     // Galaxy Buds3 Pro checkbox-based noise control switching (left earbud)
     public static final String PREF_GALAXY_BUDS_TOUCH_LEFT_SWITCH_ANC="pref_galaxy_buds_touch_left_switch_anc";
     public static final String PREF_GALAXY_BUDS_TOUCH_LEFT_SWITCH_AMBIENT="pref_galaxy_buds_touch_left_switch_ambient";
     public static final String PREF_GALAXY_BUDS_TOUCH_LEFT_SWITCH_ADAPTIVE="pref_galaxy_buds_touch_left_switch_adaptive";
     public static final String PREF_GALAXY_BUDS_TOUCH_LEFT_SWITCH_OFF="pref_galaxy_buds_touch_left_switch_off";
-    
+
     // Galaxy Buds3 Pro checkbox-based noise control switching (right earbud)
     public static final String PREF_GALAXY_BUDS_TOUCH_RIGHT_SWITCH_ANC="pref_galaxy_buds_touch_right_switch_anc";
     public static final String PREF_GALAXY_BUDS_TOUCH_RIGHT_SWITCH_AMBIENT="pref_galaxy_buds_touch_right_switch_ambient";
@@ -623,6 +642,27 @@ public class DeviceSettingsPreferenceConst {
     public static final String PREF_SENNHEISER_MOMENTUM_VOICE_PROMPTS = "pref_sennheiser_momentum_voice_prompts";
     public static final String PREF_SENNHEISER_MOMENTUM_VOICE_ANSWER = "pref_sennheiser_momentum_voice_answer";
     public static final String PREF_SENNHEISER_MOMENTUM_SWAP_VOLUME_BUTTONS = "pref_sennheiser_momentum_swap_volume_buttons";
+    public static final String PREF_SENNHEISER_MOMENTUM_3_EQUALIZER = "pref_sennheiser_momentum_3_equalizer";
+    public static final String PREF_SENNHEISER_MOMENTUM_3_EQUALIZER_BASS = "pref_sennheiser_momentum_3_equalizer_bass";
+    public static final String PREF_SENNHEISER_MOMENTUM_3_EQUALIZER_MID = "pref_sennheiser_momentum_3_equalizer_mid";
+    public static final String PREF_SENNHEISER_MOMENTUM_3_EQUALIZER_TREBLE = "pref_sennheiser_momentum_3_equalizer_treble";
+    public static final String PREF_SENNHEISER_MOMENTUM_3_HIGH_END = "pref_sennheiser_momentum_3_high_end";
+    public static final String PREF_SENNHEISER_MOMENTUM_3_NOISE_CONTROL = "pref_sennheiser_momentum_3_noise_control";
+    public static final String PREF_SENNHEISER_MOMENTUM_3_TRANSPARENT_PAUSE = "pref_sennheiser_momentum_3_transparent_pause";
+    public static final String PREF_SENNHEISER_GAIA_NOISE_CONTROL = "pref_sennheiser_gaia_noise_control";
+    public static final String PREF_SENNHEISER_GAIA_ANTI_WIND = "pref_sennheiser_gaia_anti_wind";
+    public static final String PREF_SENNHEISER_GAIA_TRANSPARENCY_LEVEL = "pref_sennheiser_gaia_transparency_level";
+    public static final String PREF_SENNHEISER_GAIA_EQUALIZER = "pref_sennheiser_gaia_equalizer";
+    public static final String PREF_SENNHEISER_GAIA_EQUALIZER_BAND_1 = "pref_sennheiser_gaia_equalizer_band_1";
+    public static final String PREF_SENNHEISER_GAIA_EQUALIZER_BAND_2 = "pref_sennheiser_gaia_equalizer_band_2";
+    public static final String PREF_SENNHEISER_GAIA_EQUALIZER_BAND_3 = "pref_sennheiser_gaia_equalizer_band_3";
+    public static final String PREF_SENNHEISER_GAIA_EQUALIZER_BAND_4 = "pref_sennheiser_gaia_equalizer_band_4";
+    public static final String PREF_SENNHEISER_GAIA_EQUALIZER_BAND_5 = "pref_sennheiser_gaia_equalizer_band_5";
+    public static final String PREF_SENNHEISER_GAIA_BASS_BOOST = "pref_sennheiser_gaia_bass_boost";
+    public static final String PREF_SENNHEISER_GAIA_SMART_PAUSE = "pref_sennheiser_gaia_smart_pause";
+    public static final String PREF_SENNHEISER_GAIA_CALL_TRANSPARENCY = "pref_sennheiser_gaia_call_transparency";
+    public static final String PREF_SENNHEISER_GAIA_AUTO_ANSWER = "pref_sennheiser_gaia_auto_answer";
+    public static final String PREF_SENNHEISER_GAIA_TOUCH_LOCK = "pref_sennheiser_gaia_touch_lock";
 
     public static final String PREF_SONY_AMBIENT_SOUND_CONTROL_BUTTON_MODE = "pref_sony_ambient_sound_control_button_mode";
     public static final String PREF_SONY_FOCUS_VOICE = "pref_sony_focus_voice";
@@ -685,8 +725,17 @@ public class DeviceSettingsPreferenceConst {
     public static final String PREF_SHOKZ_EQUALIZER_CUSTOM_BAND_3 = "pref_shokz_equalizer_custom_band_3";
     public static final String PREF_SHOKZ_EQUALIZER_CUSTOM_BAND_4 = "pref_shokz_equalizer_custom_band_4";
     public static final String PREF_SHOKZ_EQUALIZER_CUSTOM_BAND_5 = "pref_shokz_equalizer_custom_band_5";
+    public static final String PREF_SHOKZ_EQUALIZER_CUSTOM_BAND_6 = "pref_shokz_equalizer_custom_band_6";
+    public static final String PREF_SHOKZ_EQUALIZER_CUSTOM_BAND_7 = "pref_shokz_equalizer_custom_band_7";
+    public static final String PREF_SHOKZ_EQUALIZER_CUSTOM_BAND_8 = "pref_shokz_equalizer_custom_band_8";
+    public static final String PREF_SHOKZ_EQUALIZER_CUSTOM_BAND_9 = "pref_shokz_equalizer_custom_band_9";
+    public static final String PREF_SHOKZ_EQUALIZER_CUSTOM_BAND_10 = "pref_shokz_equalizer_custom_band_10";
     public static final String PREF_SHOKZ_CONTROLS_LONG_PRESS_MULTI_FUNCTION = "shokz_controls_long_press_multi_function";
     public static final String PREF_SHOKZ_CONTROLS_SIMULTANEOUS_VOLUME_UP_DOWN = "shokz_controls_simultaneous_volume_up_down";
+    public static final String PREF_SHOKZ_NOISE_CANCELLING_LEVEL = "pref_shokz_noise_cancelling_level";
+    public static final String PREF_SHOKZ_DOLBY_ATMOS = "pref_shokz_dolby_atmos";
+    public static final String PREF_SHOKZ_HEAD_TRACKING = "pref_shokz_head_tracking";
+    public static final String PREF_SHOKZ_WEARING_DETECTION = "pref_shokz_wearing_detection";
 
     public static final String PREF_OVERRIDE_FEATURES_ENABLED = "override_features_enabled";
     public static final String PREF_OVERRIDE_FEATURES_LIST = "override_features_list";
@@ -787,6 +836,8 @@ public class DeviceSettingsPreferenceConst {
     public static final String PREF_HOURLY_CHIME_END = "hourly_chime_end";
 
     public static final String PREF_VOICE_SERVICE_LANGUAGE = "voice_service_language";
+    public static final String PREF_VOICE_SERVICE_PACKAGE = "voice_service_package";
+    public static final String PREF_VOICE_SERVICE_CLASS = "voice_service_class";
 
     public static final String PREF_FAKE_ANDROID_ID = "fake_android_id";
 

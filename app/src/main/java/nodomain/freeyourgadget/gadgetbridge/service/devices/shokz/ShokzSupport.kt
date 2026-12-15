@@ -44,7 +44,7 @@ class ShokzSupport : AbstractHeadphoneBTBRDeviceSupport(LOG, MAX_MTU) {
     private val timeoutHandler = Handler(Looper.getMainLooper())
 
     private val shokzCoordinator: ShokzCoordinator?
-        get() = gbDevice.deviceCoordinator as? ShokzCoordinator
+        get() = getDevice().deviceCoordinator as? ShokzCoordinator
 
     private var lastMultipointDevices: List<MultipointDevice> = emptyList()
 
@@ -52,7 +52,7 @@ class ShokzSupport : AbstractHeadphoneBTBRDeviceSupport(LOG, MAX_MTU) {
     // is no notification for battery changes. Keep polling periodically so the UI doesn't get stuck
     // showing a stale level.
     private val batteryPollHandler = Handler(Looper.getMainLooper())
-    private val batteryPollRunnable = Runnable { queueCommand(ShokzCommand.BATTERY_GET) }
+    private val batteryPollRunnable = Runnable { queueBatteryCommands() }
 
     init {
         addSupportedService(UUID_SERVICE_SHOKZ)
@@ -62,7 +62,7 @@ class ShokzSupport : AbstractHeadphoneBTBRDeviceSupport(LOG, MAX_MTU) {
         return true
     }
 
-    override fun setContext(gbDevice: GBDevice, btAdapter: BluetoothAdapter, context: Context) {
+    override fun setContext(gbDevice: GBDevice, btAdapter: BluetoothAdapter?, context: Context) {
         super.setContext(gbDevice, btAdapter, context)
         setupMultipointBroadcastReceiver()
     }
@@ -87,8 +87,12 @@ class ShokzSupport : AbstractHeadphoneBTBRDeviceSupport(LOG, MAX_MTU) {
         if (supportsMp3) {
             queueCommand(ShokzCommand.MEDIA_SOURCE_GET)
         }
-        queueCommand(ShokzCommand.BATTERY_GET)
-        queueCommand(ShokzCommand.EQUALIZER_GET)
+        queueBatteryCommands()
+        if (shokzCoordinator?.supportsEqualizerV2() == true) {
+            queueCommand(ShokzCommand.EQUALIZER_V2_GET)
+        } else {
+            queueCommand(ShokzCommand.EQUALIZER_GET)
+        }
         queueCommand(ShokzCommand.PLAYBACK_STATUS_GET)
         queueCommand(ShokzCommand.VOLUME_GET)
         if (supportsMp3) {
@@ -96,6 +100,19 @@ class ShokzSupport : AbstractHeadphoneBTBRDeviceSupport(LOG, MAX_MTU) {
         }
         if (supportsControls) {
             queueCommand(ShokzCommand.CONTROLS_GET)
+        }
+        if (shokzCoordinator?.supportsNoiseCancelling() == true) {
+            queueCommand(ShokzCommand.NOISE_CANCELLING_GET)
+            queueCommand(ShokzCommand.NOISE_CANCELLING_LEVEL_GET)
+        }
+        if (shokzCoordinator?.supportsDolbyAtmos() == true) {
+            queueCommand(ShokzCommand.DOLBY_ATMOS_GET)
+        }
+        if (shokzCoordinator?.supportsHeadTracking() == true) {
+            queueCommand(ShokzCommand.HEAD_TRACKING_GET)
+        }
+        if (shokzCoordinator?.supportsWearingDetection() == true) {
+            queueCommand(ShokzCommand.WEARING_DETECTION_GET)
         }
         queueCommand(ShokzCommand.LANGUAGE_GET)
 
@@ -196,12 +213,23 @@ class ShokzSupport : AbstractHeadphoneBTBRDeviceSupport(LOG, MAX_MTU) {
             DeviceSettingsPreferenceConst.PREF_SHOKZ_EQUALIZER_CUSTOM_BAND_2,
             DeviceSettingsPreferenceConst.PREF_SHOKZ_EQUALIZER_CUSTOM_BAND_3,
             DeviceSettingsPreferenceConst.PREF_SHOKZ_EQUALIZER_CUSTOM_BAND_4,
-            DeviceSettingsPreferenceConst.PREF_SHOKZ_EQUALIZER_CUSTOM_BAND_5 -> setCustomEqualizer()
+            DeviceSettingsPreferenceConst.PREF_SHOKZ_EQUALIZER_CUSTOM_BAND_5,
+            DeviceSettingsPreferenceConst.PREF_SHOKZ_EQUALIZER_CUSTOM_BAND_6,
+            DeviceSettingsPreferenceConst.PREF_SHOKZ_EQUALIZER_CUSTOM_BAND_7,
+            DeviceSettingsPreferenceConst.PREF_SHOKZ_EQUALIZER_CUSTOM_BAND_8,
+            DeviceSettingsPreferenceConst.PREF_SHOKZ_EQUALIZER_CUSTOM_BAND_9,
+            DeviceSettingsPreferenceConst.PREF_SHOKZ_EQUALIZER_CUSTOM_BAND_10 -> setCustomEqualizer()
 
             DeviceSettingsPreferenceConst.PREF_MEDIA_SOURCE -> setMediaSource()
             DeviceSettingsPreferenceConst.PREF_MEDIA_PLAYBACK_MODE -> setMediaPlaybackMode()
             DeviceSettingsPreferenceConst.PREF_SHOKZ_CONTROLS_LONG_PRESS_MULTI_FUNCTION,
             DeviceSettingsPreferenceConst.PREF_SHOKZ_CONTROLS_SIMULTANEOUS_VOLUME_UP_DOWN -> setControls()
+
+            DeviceSettingsPreferenceConst.PREF_ACTIVE_NOISE_CANCELLING_TOGGLE -> setNoiseCancelling()
+            DeviceSettingsPreferenceConst.PREF_SHOKZ_NOISE_CANCELLING_LEVEL -> setNoiseCancellingLevel()
+            DeviceSettingsPreferenceConst.PREF_SHOKZ_DOLBY_ATMOS -> setDolbyAtmos()
+            DeviceSettingsPreferenceConst.PREF_SHOKZ_HEAD_TRACKING -> setHeadTracking()
+            DeviceSettingsPreferenceConst.PREF_SHOKZ_WEARING_DETECTION -> setWearingDetection()
 
             DeviceSettingsPreferenceConst.PREF_BATTERY_POLLING_ENABLE,
             DeviceSettingsPreferenceConst.PREF_BATTERY_POLLING_INTERVAL -> rearmBatteryPollTimer()
@@ -233,30 +261,33 @@ class ShokzSupport : AbstractHeadphoneBTBRDeviceSupport(LOG, MAX_MTU) {
 
         LOG.info("Setting equalizer to {}", equalizer)
 
-        val args = if (equalizer == ShokzEqualizer.CUSTOM) {
-            customEqualizerArgs()
-        } else {
-            shokzCoordinator?.equalizerArgs(equalizer)
-                ?: byteArrayOf(equalizer.code.toByte(), 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00)
+        if (equalizer == ShokzEqualizer.CUSTOM) {
+            setCustomEqualizer()
+            return
         }
+        val args = shokzCoordinator?.equalizerArgs(equalizer)
+            ?: byteArrayOf(equalizer.code.toByte(), 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00)
         queueCommand(ShokzCommand.EQUALIZER_SET, args)
     }
 
     private fun setCustomEqualizer() {
         LOG.info("Setting custom equalizer bands")
-        queueCommand(ShokzCommand.EQUALIZER_SET, customEqualizerArgs())
+        val command = if (shokzCoordinator?.supportsEqualizerV2() == true) {
+            ShokzCommand.EQUALIZER_CUSTOM_SET
+        } else {
+            ShokzCommand.EQUALIZER_SET
+        }
+        queueCommand(command, customEqualizerArgs())
     }
 
     private fun customEqualizerArgs(): ByteArray {
-        val bands = intArrayOf(
-            devicePrefs.getInt(DeviceSettingsPreferenceConst.PREF_SHOKZ_EQUALIZER_CUSTOM_BAND_1, 0),
-            devicePrefs.getInt(DeviceSettingsPreferenceConst.PREF_SHOKZ_EQUALIZER_CUSTOM_BAND_2, 0),
-            devicePrefs.getInt(DeviceSettingsPreferenceConst.PREF_SHOKZ_EQUALIZER_CUSTOM_BAND_3, 0),
-            devicePrefs.getInt(DeviceSettingsPreferenceConst.PREF_SHOKZ_EQUALIZER_CUSTOM_BAND_4, 0),
-            devicePrefs.getInt(DeviceSettingsPreferenceConst.PREF_SHOKZ_EQUALIZER_CUSTOM_BAND_5, 0),
-        )
-        return shokzCoordinator?.customEqualizerArgs(bands)
-            ?: byteArrayOf(ShokzEqualizer.CUSTOM.code.toByte(), 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00)
+        val coordinator = shokzCoordinator
+            ?: return byteArrayOf(ShokzEqualizer.CUSTOM.code.toByte(), 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00)
+        val bands = ShokzCoordinator.CUSTOM_EQUALIZER_BAND_KEYS
+            .take(coordinator.customEqualizerBandCount())
+            .map { devicePrefs.getInt(it, 0).coerceIn(-5, 5) }
+            .toIntArray()
+        return coordinator.customEqualizerArgs(bands)
     }
 
     private fun setMediaSource() {
@@ -320,6 +351,69 @@ class ShokzSupport : AbstractHeadphoneBTBRDeviceSupport(LOG, MAX_MTU) {
             ShokzCommand.CONTROLS_SET,
             byteArrayOf(controls.code.toByte(), 0x00, 0x00, 0x00)
         )
+    }
+
+    private fun setNoiseCancelling() {
+        val enabled = devicePrefs.getBoolean(DeviceSettingsPreferenceConst.PREF_ACTIVE_NOISE_CANCELLING_TOGGLE, false)
+        LOG.info("Setting noise cancelling to {}", enabled)
+        queueCommand(ShokzCommand.NOISE_CANCELLING_SET, intArgs(if (enabled) 1 else 0))
+    }
+
+    private fun setNoiseCancellingLevel() {
+        val level = devicePrefs.getInt(DeviceSettingsPreferenceConst.PREF_SHOKZ_NOISE_CANCELLING_LEVEL, 100)
+            .coerceIn(0, 100)
+        LOG.info("Setting noise cancelling level to {}", level)
+        queueCommand(ShokzCommand.NOISE_CANCELLING_LEVEL_SET, intArgs(level))
+    }
+
+    private fun setDolbyAtmos() {
+        val enabled = devicePrefs.getBoolean(DeviceSettingsPreferenceConst.PREF_SHOKZ_DOLBY_ATMOS, false)
+        LOG.info("Setting Dolby Atmos to {}", enabled)
+        queueCommand(ShokzCommand.DOLBY_ATMOS_SET, intArgs(if (enabled) 1 else 0))
+        if (!enabled && shokzCoordinator?.supportsHeadTracking() == true) {
+            queueCommand(ShokzCommand.HEAD_TRACKING_SET, intArgs(0))
+            evaluateGBDeviceEvent(
+                GBDeviceEventUpdatePreferences(DeviceSettingsPreferenceConst.PREF_SHOKZ_HEAD_TRACKING, false)
+            )
+        }
+    }
+
+    private fun setHeadTracking() {
+        val enabled = devicePrefs.getBoolean(DeviceSettingsPreferenceConst.PREF_SHOKZ_HEAD_TRACKING, false)
+        LOG.info("Setting head tracking to {}", enabled)
+        queueCommand(ShokzCommand.HEAD_TRACKING_SET, intArgs(if (enabled) 1 else 0))
+    }
+
+    private fun setWearingDetection() {
+        val enabled = devicePrefs.getBoolean(DeviceSettingsPreferenceConst.PREF_SHOKZ_WEARING_DETECTION, true)
+        LOG.info("Setting wearing detection to {}", enabled)
+        queueCommand(ShokzCommand.WEARING_DETECTION_SET, intArgs(if (enabled) 1 else 0))
+    }
+
+    private fun intArgs(value: Int): ByteArray =
+        ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putInt(value).array()
+
+    private fun queueBatteryCommands() {
+        queueCommand(ShokzCommand.BATTERY_GET)
+        if (shokzCoordinator?.supportsTws() == true) {
+            queueCommand(ShokzCommand.BATTERY_CASE_GET)
+        }
+    }
+
+    /**
+     * Most responses start with a zero status byte, followed by the actual value.
+     */
+    private fun readValueAfterZero(command: ShokzCommand, buf: ByteBuffer): Int? {
+        if (buf.remaining() < 2) {
+            LOG.warn("Payload too short for {}", command)
+            return null
+        }
+        val zero = buf.get().toInt()
+        if (zero != 0) {
+            LOG.warn("Unexpected non-zero byte 0x{} for {}", zero.toHexString(), command)
+            return null
+        }
+        return buf.get().toInt() and 0xff
     }
 
     private fun isMultipointDevicesResponse(payload: ByteArray): Boolean {
@@ -386,7 +480,7 @@ class ShokzSupport : AbstractHeadphoneBTBRDeviceSupport(LOG, MAX_MTU) {
         handleCommand(command, args)
 
         return pendingMessage?.let { msg ->
-            (msg.command.code or MASK_RESPONSE) == command.code
+            msg.command.group == command.group && (msg.command.code or MASK_RESPONSE) == command.code
         } ?: false
     }
 
@@ -413,7 +507,7 @@ class ShokzSupport : AbstractHeadphoneBTBRDeviceSupport(LOG, MAX_MTU) {
                 versionInfoEvent.fwVersion = firmware
                 evaluateGBDeviceEvent(versionInfoEvent)
 
-                gbDevice.setUpdateState(GBDevice.State.INITIALIZED, context)
+                getDevice().setUpdateState(GBDevice.State.INITIALIZED, context)
             }
 
             ShokzCommand.MEDIA_SOURCE_RET -> {
@@ -445,19 +539,113 @@ class ShokzSupport : AbstractHeadphoneBTBRDeviceSupport(LOG, MAX_MTU) {
                     LOG.warn("Unexpected non-zero byte 0x{} for {}", zero.toHexString(), command)
                     return
                 }
-                val batteryPercentage = ((buf.get().toInt() and 0xff) + 1) * 10
+                val batteryCount = if (shokzCoordinator?.supportsTws() == true) 2 else 1
+                for (batteryIndex in 0 until batteryCount) {
+                    if (!buf.hasRemaining()) {
+                        break
+                    }
+                    val raw = buf.get().toInt() and 0xff
+                    if (raw > 9) {
+                        LOG.warn("Ignoring unexpected battery value 0x{} for battery {}", raw.toHexString(), batteryIndex)
+                        continue
+                    }
+                    val batteryPercentage = (raw + 1) * 10
 
-                LOG.info("Got battery: {}%", batteryPercentage)
+                    LOG.info("Got battery {}: {}%", batteryIndex, batteryPercentage)
 
-                val batteryInfoEvent = GBDeviceEventBatteryInfo()
-                batteryInfoEvent.level = batteryPercentage
-                evaluateGBDeviceEvent(batteryInfoEvent)
+                    val batteryInfoEvent = GBDeviceEventBatteryInfo()
+                    batteryInfoEvent.batteryIndex = batteryIndex
+                    batteryInfoEvent.level = batteryPercentage
+                    evaluateGBDeviceEvent(batteryInfoEvent)
+                }
 
                 rearmBatteryPollTimer()
             }
 
-            ShokzCommand.EQUALIZER_RET, ShokzCommand.EQUALIZER_ACK -> {
-                if (command == ShokzCommand.EQUALIZER_RET) {
+            ShokzCommand.BATTERY_CASE_RET -> {
+                val batteryPercentage = readValueAfterZero(command, buf) ?: return
+                if (batteryPercentage > 100) {
+                    LOG.warn("Ignoring unexpected case battery value {}", batteryPercentage)
+                    return
+                }
+
+                LOG.info("Got case battery: {}%", batteryPercentage)
+
+                val batteryInfoEvent = GBDeviceEventBatteryInfo()
+                batteryInfoEvent.batteryIndex = 2
+                batteryInfoEvent.level = batteryPercentage
+                evaluateGBDeviceEvent(batteryInfoEvent)
+            }
+
+            ShokzCommand.NOISE_CANCELLING_RET -> {
+                val mode = readValueAfterZero(command, buf) ?: return
+                LOG.info("Got noise cancelling mode: {}", mode)
+                evaluateGBDeviceEvent(
+                    GBDeviceEventUpdatePreferences(
+                        DeviceSettingsPreferenceConst.PREF_ACTIVE_NOISE_CANCELLING_TOGGLE,
+                        mode == 1
+                    )
+                )
+            }
+
+            ShokzCommand.NOISE_CANCELLING_LEVEL_RET -> {
+                val level = readValueAfterZero(command, buf) ?: return
+                LOG.info("Got noise cancelling level: {}", level)
+                evaluateGBDeviceEvent(
+                    GBDeviceEventUpdatePreferences(
+                        DeviceSettingsPreferenceConst.PREF_SHOKZ_NOISE_CANCELLING_LEVEL,
+                        level.coerceIn(0, 100)
+                    )
+                )
+            }
+
+            ShokzCommand.DOLBY_ATMOS_RET -> {
+                val enabled = readValueAfterZero(command, buf) ?: return
+                LOG.info("Got Dolby Atmos: {}", enabled)
+                evaluateGBDeviceEvent(
+                    GBDeviceEventUpdatePreferences(
+                        DeviceSettingsPreferenceConst.PREF_SHOKZ_DOLBY_ATMOS,
+                        enabled == 1
+                    )
+                )
+            }
+
+            ShokzCommand.HEAD_TRACKING_RET -> {
+                val enabled = readValueAfterZero(command, buf) ?: return
+                LOG.info("Got head tracking: {}", enabled)
+                evaluateGBDeviceEvent(
+                    GBDeviceEventUpdatePreferences(
+                        DeviceSettingsPreferenceConst.PREF_SHOKZ_HEAD_TRACKING,
+                        enabled == 1
+                    )
+                )
+            }
+
+            ShokzCommand.WEARING_DETECTION_RET -> {
+                val enabled = readValueAfterZero(command, buf) ?: return
+                LOG.info("Got wearing detection: {}", enabled)
+                evaluateGBDeviceEvent(
+                    GBDeviceEventUpdatePreferences(
+                        DeviceSettingsPreferenceConst.PREF_SHOKZ_WEARING_DETECTION,
+                        enabled == 1
+                    )
+                )
+            }
+
+            ShokzCommand.NOISE_CANCELLING_ACK,
+            ShokzCommand.NOISE_CANCELLING_LEVEL_ACK,
+            ShokzCommand.DOLBY_ATMOS_ACK,
+            ShokzCommand.HEAD_TRACKING_ACK,
+            ShokzCommand.WEARING_DETECTION_ACK,
+            ShokzCommand.EQUALIZER_CUSTOM_ACK -> {
+                val status = if (buf.remaining() >= 4) buf.getInt() else -1
+                if (status != 0) {
+                    LOG.warn("{} reported status 0x{}", command, status.toHexString())
+                }
+            }
+
+            ShokzCommand.EQUALIZER_RET, ShokzCommand.EQUALIZER_V2_RET, ShokzCommand.EQUALIZER_ACK -> {
+                if (command != ShokzCommand.EQUALIZER_ACK) {
                     val zero = buf.get().toInt()
                     if (zero != 0) {
                         LOG.warn("Unexpected non-zero byte 0x{} for {}", zero.toHexString(), command)
@@ -490,15 +678,18 @@ class ShokzSupport : AbstractHeadphoneBTBRDeviceSupport(LOG, MAX_MTU) {
                     equalizer.name.lowercase()
                 )
 
-                if (equalizer == ShokzEqualizer.CUSTOM && buf.remaining() >= 5) {
-                    val bandKeys = listOf(
-                        DeviceSettingsPreferenceConst.PREF_SHOKZ_EQUALIZER_CUSTOM_BAND_1,
-                        DeviceSettingsPreferenceConst.PREF_SHOKZ_EQUALIZER_CUSTOM_BAND_2,
-                        DeviceSettingsPreferenceConst.PREF_SHOKZ_EQUALIZER_CUSTOM_BAND_3,
-                        DeviceSettingsPreferenceConst.PREF_SHOKZ_EQUALIZER_CUSTOM_BAND_4,
-                        DeviceSettingsPreferenceConst.PREF_SHOKZ_EQUALIZER_CUSTOM_BAND_5,
-                    )
-                    for (bandKey in bandKeys) {
+                // EQUALIZER_V2_RET always carries a band count and the custom bands, even while
+                // a fixed preset is active.
+                val bandCount = if (command == ShokzCommand.EQUALIZER_V2_RET && buf.hasRemaining()) {
+                    buf.get().toInt() and 0xff
+                } else {
+                    5
+                }
+                val bandKeys = ShokzCoordinator.CUSTOM_EQUALIZER_BAND_KEYS
+                if (equalizer == ShokzEqualizer.CUSTOM &&
+                    bandCount <= bandKeys.size && buf.remaining() >= bandCount
+                ) {
+                    for (bandKey in bandKeys.take(bandCount)) {
                         equalizerEvent.withPreference(bandKey, buf.get().toInt())
                     }
                 }
@@ -833,7 +1024,7 @@ class ShokzSupport : AbstractHeadphoneBTBRDeviceSupport(LOG, MAX_MTU) {
         @RequiresPermission(Manifest.permission.BLUETOOTH_CONNECT)
         override fun onReceive(context: Context?, intent: Intent?) {
             val device = intent?.getParcelableCompat<GBDevice>(GBDevice.EXTRA_DEVICE)
-            if (device?.address != gbDevice.address) {
+            if (device?.address != getDevice().address) {
                 return // not for this device
             }
 

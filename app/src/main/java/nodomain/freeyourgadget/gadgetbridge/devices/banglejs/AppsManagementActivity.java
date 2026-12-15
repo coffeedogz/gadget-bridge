@@ -74,6 +74,15 @@ public class AppsManagementActivity extends AbstractGBActivity {
     /// used by showSaveFileDialog for file data
     private byte[] fileSaveData;
 
+    private final OnBackPressedCallback webViewBackCallback = new OnBackPressedCallback(false) {
+        @Override
+        public void handleOnBackPressed() {
+            if (webView != null) {
+                webView.goBack();
+            }
+        }
+    };
+
     // Request code for creating a PDF document.
     private static final int CHOOSE_FILE = 0;
     private static final int CREATE_FILE = 1;
@@ -101,19 +110,7 @@ public class AppsManagementActivity extends AbstractGBActivity {
         // only leave the activity once there is no WebView history left.
         // Without this the system back finishes the activity immediately,
         // closing the whole app instead of the WebView's current view.
-        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
-            @Override
-            public void handleOnBackPressed() {
-                if (webView != null && webView.canGoBack()) {
-                    webView.goBack();
-                    return;
-                }
-                // Nothing to go back to in the WebView - use the default
-                // behaviour (finish the activity).
-                setEnabled(false);
-                getOnBackPressedDispatcher().onBackPressed();
-            }
-        });
+        getOnBackPressedDispatcher().addCallback(this, webViewBackCallback);
     }
 
     @Override
@@ -237,26 +234,6 @@ public class AppsManagementActivity extends AbstractGBActivity {
                         .build());
     }
 
-    /**
-     * {@link AbstractGBActivity} pads the content view by the system-bar insets, but the
-     * bottom edge needs one more correction. While the keyboard is up,
-     * {@code navigationBars()} reports the keyboard's height (so {@code systemBars()}
-     * grows from the navigation bar's height to the keyboard's), and padding by that would
-     * shorten the content view by the keyboard - while the WebView already makes room for
-     * it by shrinking the page's visual viewport. Pad by the part of the bottom the
-     * keyboard does not cover.
-     */
-    private void applyContentInsets() {
-        final View content = findViewById(android.R.id.content);
-        ViewCompat.setOnApplyWindowInsetsListener(content, (view, windowInsets) -> {
-            final Insets bars = windowInsets.getInsets(
-                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
-            final Insets ime = windowInsets.getInsets(WindowInsetsCompat.Type.ime());
-            view.setPadding(bars.left, bars.top, bars.right, Math.max(0, bars.bottom - ime.bottom));
-            return windowInsets;
-        });
-    }
-
     private void initViews() {
         webView = findViewById(R.id.webview);
         applyWebViewInsets();
@@ -288,6 +265,12 @@ public class AppsManagementActivity extends AbstractGBActivity {
             @Override
             public void onPageFinished(WebView view, String weburl){
                 //webView.loadUrl("javascript:showToast('WebView in Espruino')");
+            }
+
+            @Override
+            public void doUpdateVisitedHistory(final WebView view, final String url, final boolean isReload) {
+                super.doUpdateVisitedHistory(view, url, isReload);
+                webViewBackCallback.setEnabled(view.canGoBack());
             }
 
             @Override

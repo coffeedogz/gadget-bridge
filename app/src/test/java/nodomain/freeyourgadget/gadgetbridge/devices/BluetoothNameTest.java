@@ -25,10 +25,20 @@ public class BluetoothNameTest extends TestBase {
             put("BSC 100Max", DeviceType.IGPSPORT_BSC100MAX); // #7168
             put("UGREEN HiTune Max5c", DeviceType.UGREEN_HITUNE_MAX_5C);
             put("UGREEN HiTune Max 5c", DeviceType.UGREEN_HITUNE_MAX_5C);
+            put("Bowie MC1", DeviceType.BASEUS_BOWIE_MC1); // #7340
+            put("Baseus Bowie MC1", DeviceType.BASEUS_BOWIE_MC1); // #7340
+            put("Bowie MC1 Pro", null); // #7340
+            put("Baseus Bowie MC1 Pro", null); // #7340
+            put("SOUNDPEATS Q3 Pro", DeviceType.SOUNDPEATS_Q3_PRO); // #7285
             put("Active 2 NFC (Round)", DeviceType.AMAZFITACTIVE2NFC);
             put("Amazfit Balance 3", DeviceType.AMAZFITBALANCE3); // #6895
             put("Balance 3", DeviceType.AMAZFITBALANCE3); // #6895
             put("Amazfit Band 7", DeviceType.AMAZFITBAND7); // #2945
+            put("ScanWatch 5D", DeviceType.WITHINGS_SCANWATCH); // #3595
+            put("ScanWatch 2A", DeviceType.WITHINGS_SCANWATCH);
+            put("ScanWatch 2 52", DeviceType.WITHINGS_SCANWATCH_2); // #3595
+            put("ScanWatch CA", DeviceType.WITHINGS_SCANWATCH);
+            put("ScanWatch Light", DeviceType.WITHINGS_SCANWATCH_LIGHT);
             put("Amazfit GTR 3 Pro", DeviceType.AMAZFITGTR3PRO); // #2442
             put("Amazfit GTS", DeviceType.AMAZFITGTS); // #5391
             put("Amazfit GTS 3", DeviceType.AMAZFITGTS3); // #2442
@@ -105,6 +115,7 @@ public class BluetoothNameTest extends TestBase {
             put("S10", DeviceType.QECNATO_S10);
             put("S52", DeviceType.S52);
             put("ZL02D", DeviceType.ZL02D);
+            put("LIUJO ENERGY", DeviceType.LIU_JO_ENERGY); // #7521
             put("R11C_B200", DeviceType.YAWELL_R11);
             put("R11_B200", DeviceType.YAWELL_R11);
             put("iP900BPB", DeviceType.INNOVO_IP900BP_B); // #7134
@@ -118,12 +129,22 @@ public class BluetoothNameTest extends TestBase {
             put("Domyos-TC-9610", DeviceType.DOMYOS_T540);
             put("MOMENTUM M2 IEBT", DeviceType.SENNHEISER_MOMENTUM_IN_EAR_WIRELESS);
             put("MOMENTUM M2 AEBT", null); // the over-ear MOMENTUM Wireless, not tested
+            put("MOMENTUM 3", DeviceType.SENNHEISER_MOMENTUM_3_WIRELESS);
+            put("MOMENTUM TW 4", DeviceType.SENNHEISER_MOMENTUM_TRUE_WIRELESS_4);
+            put("MOMENTUM 4", null); // the over-ear MOMENTUM 4, not supported
             put("Polar H10 96C0B12D", DeviceType.POLARH10);
+            put("808S 0007734", DeviceType.COOSPO_H808S);
+            put("H808S-1A2B3C", DeviceType.COOSPO_H808S);
+            put("H808S", DeviceType.COOSPO_H808S);
+            put("h808s-4d5e6f", DeviceType.COOSPO_H808S);
+            put("COOSPO H808S-1A2B3C", DeviceType.COOSPO_H808S);
             put("Forerunner 165 Music", DeviceType.GARMIN_FORERUNNER_165_MUSIC);
             put("Forerunner 170", DeviceType.GARMIN_FORERUNNER_170); // #6276
             put("Forerunner 170 Music", DeviceType.GARMIN_FORERUNNER_170_MUSIC);
             put("R60", DeviceType.BLACKVIEW_R60);
             put("eTrex SE", DeviceType.GARMIN_ETREX_SE);
+            put("Montana 700 #3123456780", DeviceType.GARMIN_MONTANA_700); // #7283
+            put("Montana 700", DeviceType.GARMIN_MONTANA_700); // #7283
             put("GPSMAP H1", DeviceType.GARMIN_GPSMAP_H1); // #6122
             put("GPSMAP 66S", DeviceType.GARMIN_GPSMAP_66S); // matrix
             put("GPSMAP 66S #1234512345", DeviceType.GARMIN_GPSMAP_66S); // matrix
@@ -133,12 +154,14 @@ public class BluetoothNameTest extends TestBase {
             put("Xiaomi Smart Band 10 8C9F", DeviceType.MIBAND10);
             put("Venu X1", DeviceType.GARMIN_VENU_X1);
             put("Redmi Watch 5 163A", DeviceType.REDMIWATCH5);
+            put("Redmi Watch 6 Active 1E9E", DeviceType.REDMIWATCH6ACTIVE);
             put("Descent Mk3 43mm", DeviceType.GARMIN_DESCENT_MK3);
             put("Descent G1", DeviceType.GARMIN_DESCENT_G1); // #5915
             put("Descent G2", DeviceType.GARMIN_DESCENT_G2);
             put("Active 2 NFC (Round)-4B84", DeviceType.AMAZFITACTIVE2NFC);
             put("Redmi Buds 6", DeviceType.REDMIBUDS6); // #6061
             put("Redmi Buds 6 Pro", DeviceType.REDMIBUDS6PRO);
+            put("REDMI Buds 8 Lite", DeviceType.REDMIBUDS8LITE); // #6047
             put("Xiaomi Watch S5 46mm AB01", DeviceType.XIAOMI_WATCH_S5); // #7197
             put("Xiaomi Watch S4 AB01", DeviceType.XIAOMI_WATCH_S4);
             put("Xiaomi Watch 5 AB01", DeviceType.XIAOMI_WATCH_5); // #6614
@@ -149,7 +172,9 @@ public class BluetoothNameTest extends TestBase {
             put("HUAWEI WATCH GT 7-06B", DeviceType.HUAWEIWATCHGT7); // #6731
             put("HUAWEI Band 11-CEF", DeviceType.HUAWEIBAND11); // #5839
             put("HUAWEI Band 11 Pro-C5A", DeviceType.HUAWEIBAND11PRO); // #5989
+            put("HUAWEI band A2-AFC", DeviceType.HUAWEIBANDA2); // #7280
             put("HUAWEI FreeClip 2", DeviceType.HUAWEI_FREECLIP2);
+            put("HUAWEI B7-99A", DeviceType.HUAWEITALKBANDB7); // #7308
             put("Edge Explore", DeviceType.GARMIN_EDGE_EXPLORE); // #4855
             put("Edge Explore 2", DeviceType.GARMIN_EDGE_EXPLORE_2); // #4855
             put("Redmi Smart Band 3 CCF1", DeviceType.REDMISMARTBAND3);
@@ -162,6 +187,7 @@ public class BluetoothNameTest extends TestBase {
             put("fenix 6S", DeviceType.GARMIN_FENIX_6S);
             put("xiaomi.scooter.5max", DeviceType.XIAOMI_SCOOTER_5_MAX);
             put("NAGVF2421C0000", DeviceType.NINEBOT_KICKSCOOTER); // #7136
+            put("xiaomi.magic_touch.jj02", DeviceType.MAGIC_TOUCH_JJ02); // #7112
             put("R50Pro", DeviceType.R50PRO);
             put("P22B1", DeviceType.P22B1);
             put("SBM67", DeviceType.SILVERCREST_SBM_67);
@@ -201,6 +227,7 @@ public class BluetoothNameTest extends TestBase {
             put("tactix 7", DeviceType.GARMIN_TACTIX_7); // #5782
             put("tactix 8 - 51mm", DeviceType.GARMIN_TACTIX_8); // #5772
             put("AK75 PRO", DeviceType.AK75_PRO); // #6446
+            put("DOM4", DeviceType.SWISS_MILITARY_DOM4);
             put("Forerunner 265S", DeviceType.GARMIN_FORERUNNER_265S);
             put("Forerunner 935", DeviceType.GARMIN_FORERUNNER_935); // #5870
             put("Forerunner 955", DeviceType.GARMIN_FORERUNNER_955); // #4124
@@ -260,6 +287,8 @@ public class BluetoothNameTest extends TestBase {
             put("realme Buds T110", DeviceType.REALME_BUDS_T110);
             put("realme Buds T200", DeviceType.REALME_BUDS_T200); // #6258
             put("realme Buds T300", DeviceType.REALME_BUDS_T300); // #6258
+            put("realme Buds T500 Pro", DeviceType.REALME_BUDS_T500_PRO);
+            put("realme Buds Air6", DeviceType.REALME_BUDS_AIR_6);
             put("realme Buds Air6 Pro", DeviceType.REALME_BUDS_AIR_6_PRO);
             put("Redmi Smart Band 2 604D", DeviceType.REDMISMARTBAND2); // #3274
             put("vívosmart 5", DeviceType.GARMIN_VIVOSMART_5); // #3269
@@ -287,10 +316,15 @@ public class BluetoothNameTest extends TestBase {
             put("WF-1000XM4", DeviceType.SONY_WF_1000XM4); // #2925
             put("Xiaomi Smart Band 7 Pro", DeviceType.MIBAND7PRO); // #2781
             put("Galaxy Buds Pro (B352)", DeviceType.GALAXY_BUDS_PRO); // #2642
+            put("Gear Fit", DeviceType.SAMSUNG_GEAR_FIT);
+            put("Gear Fit (ABCD)", DeviceType.SAMSUNG_GEAR_FIT);
+            put("Gear Fit2", null); // Gear Fit 2 runs Tizen and is not supported
+            put("Gear Fit 2", null); // Gear Fit 2 runs Tizen and is not supported
             put("Redmi Watch 2 Lite 31A5", DeviceType.REDMIWATCH2LITE); // #2637
             put("honor Watch-7EE", DeviceType.HONORMAGICWATCH); // #5816
             put("HONOR Band 10-DEO", DeviceType.HONORBAND10); // #6027
             put("HUAWEI Band 6-A47", DeviceType.HUAWEIBAND6); // #2569
+            put("HUAWEI Band 10-CF0", DeviceType.HUAWEIBAND10); // #7483
             put("WATCH Ultimate 2-D96", DeviceType.HUAWEIWATCHULTIMATE2); // matrix
             put("716", DeviceType.FITPRO);
             put("LH716", DeviceType.FITPRO);
@@ -321,6 +355,7 @@ public class BluetoothNameTest extends TestBase {
             put("ROIDMI Cleaner F1", DeviceType.ROIDMI_F8); // #6674
             put("Xiaomi Smart Band 10 Pro AB01", DeviceType.MIBAND10PRO); // #6248
             put("SmartShunt HQ2303UCHFV", DeviceType.VICTRON_SMARTSHUNT); // #6263
+            put("soundcore R50i NC", DeviceType.SOUNDCORE_R50I_NC); // #5559
             put("Soundcore Life Tune", DeviceType.SOUNDCORE_LIFE_TUNE); // #6396
             put("Soundcore Life Tune XR", DeviceType.SOUNDCORE_LIFE_TUNE_XR); // #6396
             put("OsmoAction4-ABCD", DeviceType.DJI_OSMO_ACTION_4);
@@ -337,6 +372,11 @@ public class BluetoothNameTest extends TestBase {
             put("F8", DeviceType.F8SCALE); // #5748
             put("Stratos 4 Pro", DeviceType.ZEBLAZE_STRATOS_4_PRO); // #6884
             put("Stratos 4 Pro 2", null); // #6884
+            put("X9 UItra", DeviceType.WEARFIT_X9_ULTRA); // #3700
+            put("Anko43721177", DeviceType.ANKO_43721177); // #6571
+            put("Anko72466568", DeviceType.ANKO_43721177); // #6571 (unconfirmed)
+            put("Anko43725717", DeviceType.ANKO_43725717); // #6572
+            put("Anko72495698", DeviceType.ANKO_43725717); // #6572 (unconfirmed)
         }};
 
         for (Map.Entry<String, DeviceType> e : bluetoothNameToExpectedType.entrySet()) {

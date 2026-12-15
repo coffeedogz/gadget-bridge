@@ -24,6 +24,8 @@ import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.compon
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.deviceSettings
 import nodomain.freeyourgadget.gadgetbridge.devices.AbstractBLClassicDeviceCoordinator
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator
+import nodomain.freeyourgadget.gadgetbridge.devices.cards.QuickControl
+import nodomain.freeyourgadget.gadgetbridge.devices.cards.QuickControls
 import nodomain.freeyourgadget.gadgetbridge.devices.nothing.prefs.NothingAudioMode
 import nodomain.freeyourgadget.gadgetbridge.devices.nothing.prefs.NothingEqualizer
 import nodomain.freeyourgadget.gadgetbridge.devices.nothing.prefs.NothingTapAction
@@ -105,6 +107,27 @@ abstract class AbstractEarCoordinator : AbstractBLClassicDeviceCoordinator() {
                         }
                     )
                 }
+                if (supportsCustomEqualizer()) {
+                    category(
+                        key = "pref_nothing_custom_eq",
+                        title = R.string.nothing_equalizer_custom,
+                        visibleWhen = { prefs ->
+                            prefs.getString(DeviceSettingsPreferenceConst.PREF_HEADPHONES_EQUALIZER, "") ==
+                                NothingEqualizer.CUSTOM.name.lowercase()
+                        },
+                    ) {
+                        CUSTOM_EQUALIZER_BANDS.forEach { (key, title) ->
+                            seekbar(
+                                key = key,
+                                title = title,
+                                icon = R.drawable.ic_graphic_eq,
+                                min = -6,
+                                max = 6,
+                                defaultValue = 0,
+                            )
+                        }
+                    }
+                }
                 if (supportsUltraBass()) {
                     switchSetting(
                         key = "pref_nothing_ultra_bass_enabled",
@@ -130,6 +153,15 @@ abstract class AbstractEarCoordinator : AbstractBLClassicDeviceCoordinator() {
                         title = R.string.nothing_prefs_spatial_audio_title,
                         summary = R.string.nothing_prefs_spatial_audio_summary,
                         icon = R.drawable.ic_surround,
+                        defaultValue = false,
+                    )
+                }
+                if (supportsLdac()) {
+                    switchSetting(
+                        key = "pref_nothing_ldac",
+                        title = R.string.soundcore_ldac_mode_title,
+                        summary = R.string.soundcore_ldac_mode_summary,
+                        icon = R.drawable.ic_music_note,
                         defaultValue = false,
                     )
                 }
@@ -184,6 +216,16 @@ abstract class AbstractEarCoordinator : AbstractBLClassicDeviceCoordinator() {
         return R.drawable.ic_device_nothingear
     }
 
+    override fun getQuickControls(device: GBDevice): List<QuickControl> {
+        if (audioModes.isEmpty()) {
+            return emptyList()
+        }
+        return QuickControls.fromDeviceSettings(
+            device = device,
+            keys = listOf(DeviceSettingsPreferenceConst.PREF_NOTHING_EAR1_AUDIOMODE)
+        )
+    }
+
     abstract fun incrementCounter(): Boolean
 
     open fun supportsInEarDetection(): Boolean {
@@ -205,6 +247,10 @@ abstract class AbstractEarCoordinator : AbstractBLClassicDeviceCoordinator() {
 
     open fun supportsUltraBass(): Boolean {
         return false
+    }
+
+    open fun supportsCustomEqualizer(): Boolean {
+        return equalizerPresets.contains(NothingEqualizer.CUSTOM)
     }
 
     /**
@@ -240,7 +286,19 @@ abstract class AbstractEarCoordinator : AbstractBLClassicDeviceCoordinator() {
         return false
     }
 
+    open fun supportsLdac(): Boolean {
+        return false
+    }
+
     //helpers for the DSL above
+
+    private companion object {
+        val CUSTOM_EQUALIZER_BANDS = listOf(
+            NothingBudsPreferences.PREF_NOTHING_CUSTOM_EQ_BASS to R.string.haylou_s35_anc_eq_bass,
+            NothingBudsPreferences.PREF_NOTHING_CUSTOM_EQ_MID to R.string.sennheiser_momentum_3_equalizer_mid,
+            NothingBudsPreferences.PREF_NOTHING_CUSTOM_EQ_TREBLE to R.string.ugreen_equalizer_treble,
+        )
+    }
 
     enum class Side(val key: String, val title: Int) {
         LEFT("oppo_touch_header_left", R.string.left_earbud),

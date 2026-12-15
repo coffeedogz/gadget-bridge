@@ -22,6 +22,7 @@
     along with this program.  If not, see <https://www.gnu.org/licenses/>. */
 package nodomain.freeyourgadget.gadgetbridge.externalevents;
 
+import android.annotation.SuppressLint;
 import android.app.ActivityOptions;
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -363,6 +364,7 @@ public class NotificationListener extends NotificationListenerService {
         onNotificationPosted(sbn, null);
     }
 
+    @SuppressLint("ThreadConstraint")
     @Override
     public void onNotificationPosted(StatusBarNotification sbn, RankingMap rankingMap) {
         logNotification(sbn, true);
@@ -843,11 +845,28 @@ public class NotificationListener extends NotificationListenerService {
 
         NotificationCompat.MessagingStyle messagingStyle = NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(notification);
         if (messagingStyle != null) {
+            final CharSequence conversationTitle = messagingStyle.getConversationTitle();
+            if (conversationTitle != null) {
+                final String sanitizedConversationTitle = sanitizeUnicode(conversationTitle.toString());
+                if (!StringUtils.isBlank(sanitizedConversationTitle)) {
+                    notificationSpec.setConversationTitle(sanitizedConversationTitle);
+                }
+            }
             List<NotificationCompat.MessagingStyle.Message> messages = messagingStyle.getMessages();
             if (!messages.isEmpty()) {
                 // Get the last message (assumed to be the most recent)
                 NotificationCompat.MessagingStyle.Message lastMessage = messages.get(messages.size() - 1);
 
+                final androidx.core.app.Person senderPerson = lastMessage.getPerson();
+                if (senderPerson != null && !StringUtils.isBlank(senderPerson.getName())) {
+                    final String senderName = sanitizeUnicode(senderPerson.getName().toString());
+                    notificationSpec.setConversationSender(senderName);
+                }
+
+                final CharSequence messageText = lastMessage.getText();
+                if (!StringUtils.isBlank(messageText)) {
+                    notificationSpec.setConversationBody(sanitizeUnicode(messageText.toString()));
+                }
                 if (supportedPictureMimeTypes.contains(lastMessage.getDataMimeType()) && lastMessage.getDataUri() != null) {
                     ContentResolver contentResolver = getContentResolver();
 
@@ -963,30 +982,29 @@ public class NotificationListener extends NotificationListenerService {
             final MusicStateSpec stateSpec = MediaManager.extractMusicStateSpec(playbackState);
             final MusicSpec musicSpec = MediaManager.extractMusicSpec(metadata);
 
-            // finally, tell the device about it
-            if (mSetMusicInfoRunnable != null) {
-                mHandler.removeCallbacks(mSetMusicInfoRunnable);
-            }
-            mSetMusicInfoRunnable = () -> GBApplication.deviceService().onSetMusicInfo(musicSpec);
-            mHandler.postDelayed(mSetMusicInfoRunnable, 100);
-
-            if (stateSpec != null) {
-                if (mSetMusicStateRunnable != null) {
-                    mHandler.removeCallbacks(mSetMusicStateRunnable);
-                }
-                mSetMusicStateRunnable = new Runnable() {
-                    @Override
-                    public void run() {
-                        GBApplication.deviceService().onSetMusicState(stateSpec);
-                    }
-                };
-            }
-            mHandler.postDelayed(mSetMusicStateRunnable, 100);
+            scheduleMusicUpdate(musicSpec, stateSpec);
 
             return true;
         } catch (final NullPointerException | SecurityException e) {
             LOG.error("Failed to handle media session notification", e);
             return false;
+        }
+    }
+
+    void scheduleMusicUpdate(final MusicSpec musicSpec, final MusicStateSpec stateSpec) {
+        if (mSetMusicInfoRunnable != null) {
+            mHandler.removeCallbacks(mSetMusicInfoRunnable);
+        }
+        mSetMusicInfoRunnable = () -> GBApplication.deviceService().onSetMusicInfo(musicSpec);
+        mHandler.postDelayed(mSetMusicInfoRunnable, 100);
+
+        if (mSetMusicStateRunnable != null) {
+            mHandler.removeCallbacks(mSetMusicStateRunnable);
+            mSetMusicStateRunnable = null;
+        }
+        if (stateSpec != null) {
+            mSetMusicStateRunnable = () -> GBApplication.deviceService().onSetMusicState(stateSpec);
+            mHandler.postDelayed(mSetMusicStateRunnable, 100);
         }
     }
 
