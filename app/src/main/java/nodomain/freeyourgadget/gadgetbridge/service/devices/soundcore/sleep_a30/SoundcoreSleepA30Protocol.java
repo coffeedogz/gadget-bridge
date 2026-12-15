@@ -60,6 +60,27 @@ import nodomain.freeyourgadget.gadgetbridge.util.Prefs;
 public class SoundcoreSleepA30Protocol extends SoundcoreProtocolImplV1 {
     private static final Logger LOG = LoggerFactory.getLogger(SoundcoreSleepA30Protocol.class);
     private static final short CMD_SET_TIME = (short) 0xA601;
+    private static final short CMD_GET_ALARMS = (short) 0x0114;
+    private static final short CMD_SET_ALARM = (short) 0x8114;
+    private static final short CMD_DELETE_ALARM = (short) 0x8214;
+    private static final short CMD_NOTIFY_ANC_ENABLED = (short) 0x0706;
+    private static final short CMD_SET_ANC_ENABLED = (short) 0x8706;
+    private static final short CMD_NOTIFY_LISTENING_MODE = (short) 0x1401;
+    private static final short CMD_SET_LISTENING_MODE = (short) 0xa901;
+    private static final short CMD_SET_LOCAL_PLAYBACK = (short) 0x0213;
+    private static final short CMD_NOTIFY_LOCAL_AUDIO = (short) 0x0313;
+    private static final short CMD_SET_LOCAL_VOLUME = (short) 0x0513;
+    private static final short CMD_SET_SNORE_MASKING = (short) 0x0613;
+    private static final short CMD_SET_SLEEP_AUDIO = (short) 0x8515;
+    private static final short CMD_SET_SLEEP_AUTO_SWITCH = (short) 0x8f15;
+    private static final short CMD_GET_SLEEP_SETTINGS = (short) 0x0315;
+    private static final short CMD_GET_SLEEP_STAGES = (short) 0x0415;
+    private static final short CMD_GET_SLEEP_SESSIONS = (short) 0x8815;
+    private static final short CMD_SET_CALLS_ENABLED = (short) 0x7510;
+    private static final short CMD_SET_POWER_OFF_TONE = (short) 0x9e10;
+    private static final short CMD_SET_ANC_TONE = (short) 0x7710;
+    private static final short CMD_SET_MODE_TONE = (short) 0x9f10;
+    private static final short CMD_SET_DEFAULT_LISTENING_MODE = (short) 0x9510;
     private static final short CMD_SET_SLEEP_TRACKING = (short) 0x8415;
     private static final short CMD_ACK_SLEEP_SESSIONS = (short) 0x8915;
     private static final short CMD_ACK_SLEEP_STAGES = (short) 0x8315;
@@ -138,8 +159,7 @@ public class SoundcoreSleepA30Protocol extends SoundcoreProtocolImplV1 {
         return super.encodeDeviceInfoRequest();
     }
 
-    @Override
-    public void postInitializeDeviceRequests(final TransactionBuilder builder) {
+    void appendInitializationRequests(final TransactionBuilder builder) {
         builder.sleep(200);
         builder.write(encodeAlarmsRequest());
         builder.sleep(100);
@@ -148,7 +168,6 @@ public class SoundcoreSleepA30Protocol extends SoundcoreProtocolImplV1 {
         builder.write(encodeRequest(CMD_NOTIFY_LISTENING_MODE));
     }
 
-    @Override
     @Nullable
     public byte[] encodeLocalPlayback(final boolean playing) {
         return localAudioSelector == null ? null : encodeCommand(CMD_SET_LOCAL_PLAYBACK,
@@ -158,12 +177,29 @@ public class SoundcoreSleepA30Protocol extends SoundcoreProtocolImplV1 {
     // PATCH: Somehow when switching from BT -> Local, volume gets reset to zero
     // Although in device reading (connecting) we see the volume is set to a non-zero.
     // Mitigation here: Force to send the device volume after switching to Local mode.
-    @Override
     public byte[] encodeListeningMode(final boolean local) {
         final int volume = getDevicePrefs().getInt(PREF_SOUNDCORE_LOCAL_VOLUME, 10);
-        final byte[] mode = super.encodeListeningMode(local);
+        final byte[] mode = encodeBooleanCommand(CMD_SET_LISTENING_MODE, local);
         if (!local) return mode;
         return concatenate(mode, encodeLocalVolume(volume));
+    }
+
+    private byte[] encodeLocalVolume(final int volume) {
+        if (volume < 0 || volume > 65) {
+            throw new IllegalArgumentException("Local volume must be 0..65");
+        }
+        return encodeByteCommand(CMD_SET_LOCAL_VOLUME, (byte) volume);
+    }
+
+    @Nullable
+    private byte[] encodeSleepAudio(final String action) {
+        if ("keep".equals(action)) return encodeBooleanCommand(CMD_SET_SLEEP_AUTO_SWITCH, false);
+        if (!"local".equals(action) && !"pause".equals(action)) return null;
+        final byte[] enable = encodeBooleanCommand(CMD_SET_SLEEP_AUTO_SWITCH, true);
+        final byte[] configure = encodeCommand(CMD_SET_SLEEP_AUDIO,
+                new byte[]{(byte) 0xff, (byte) 0xff, (byte) 0xff, encodeBoolean("local".equals(action))});
+        final byte[] readback = encodeRequest(CMD_GET_SLEEP_SETTINGS);
+        return concatenate(concatenate(enable, configure), readback);
     }
 
     @Override
@@ -447,7 +483,6 @@ public class SoundcoreSleepA30Protocol extends SoundcoreProtocolImplV1 {
         return encodeControlFunction(right, (byte) (triple ? 5 : 0), (byte) ((previous << 4) | function.getCode()));
     }
 
-    @Override
     public byte[] encodeAlarmsRequest() {
         awaitingAlarmRead = true;
         return encodeRequest(CMD_GET_ALARMS);
@@ -534,7 +569,7 @@ public class SoundcoreSleepA30Protocol extends SoundcoreProtocolImplV1 {
                         PREF_SOUNDCORE_LISTENING_MODE, AudioSource.BLUETOOTH.toString()))) return null;
                 return encodeLocalPlayback(!prefs.getBoolean(PREF_SOUNDCORE_LOCAL_PLAYBACK, false));
             case PREF_SOUNDCORE_AMBIENT_SOUND_CONTROL:
-                return encodeAncEnabled(AmbientSoundMode.NOISE_CANCELLING.toString().equals(
+                return encodeBooleanCommand(CMD_SET_ANC_ENABLED, AmbientSoundMode.NOISE_CANCELLING.toString().equals(
                         prefs.getString(config, AmbientSoundMode.OFF.toString())));
             case PREF_SOUNDCORE_LISTENING_MODE:
                 return encodeListeningMode(AudioSource.LOCAL.toString().equals(

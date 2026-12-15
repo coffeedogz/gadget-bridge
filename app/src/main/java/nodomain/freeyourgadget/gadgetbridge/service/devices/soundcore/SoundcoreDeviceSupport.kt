@@ -198,7 +198,6 @@ open class SoundcoreDeviceSupport : AbstractHeadphoneSerialDeviceSupportV2<Sound
             builder.sleep(300)
             builder.write(*mDeviceProtocol.encodeSessionInitRequest())
         }
-        mDeviceProtocol.postInitializeDeviceRequests(builder)
         return builder
     }
 

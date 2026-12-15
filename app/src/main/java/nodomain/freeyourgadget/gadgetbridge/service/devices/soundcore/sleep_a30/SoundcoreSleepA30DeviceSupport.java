@@ -316,12 +316,14 @@ public final class SoundcoreSleepA30DeviceSupport extends SoundcoreDeviceSupport
         super.disconnect();
     }
 
-    @Override public synchronized nodomain.freeyourgadget.gadgetbridge.service.btbr.TransactionBuilder initializeDevice(
-            nodomain.freeyourgadget.gadgetbridge.service.btbr.TransactionBuilder builder) {
+    @Override
+    public synchronized TransactionBuilder initializeDevice(final TransactionBuilder builder) {
         controlBuffer.reset();
         finishHistoryFetch();
         cancelUpload();
-        return super.initializeDevice(builder);
+        final TransactionBuilder initialized = super.initializeDevice(builder);
+        ((SoundcoreSleepA30Protocol) mDeviceProtocol).appendInitializationRequests(initialized);
+        return initialized;
     }
 
     @Override public void dispose() {

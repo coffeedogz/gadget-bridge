@@ -36,7 +36,6 @@ import nodomain.freeyourgadget.gadgetbridge.devices.soundcore.SoundcoreEarbudsCo
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.model.FindDeviceTarget;
 import nodomain.freeyourgadget.gadgetbridge.model.BatteryState;
-import nodomain.freeyourgadget.gadgetbridge.service.btbr.TransactionBuilder;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.soundcore.AbstractSoundcoreProtocol;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.soundcore.SoundcoreEqualizer;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.soundcore.SoundcoreEqualizerPresets;
@@ -51,10 +50,6 @@ public class SoundcoreProtocolImplV1 extends AbstractSoundcoreProtocol {
     public static final short CMD_GET_EXTENDED_INFO = (short) 0x0105;
     // Session handshake sent after CMD_GET_DEVICE_INFO; device ACKs with empty payload
     public static final short CMD_SESSION_INIT = (short) 0x8105;
-
-    public static final short CMD_GET_ALARMS = (short) 0x0114;
-    public static final short CMD_SET_ALARM = (short) 0x8114;
-    public static final short CMD_DELETE_ALARM = (short) 0x8214;
 
     public static final short CMD_NOTIFY_BATTERY_INFO = (short) 0x0301;
     public static final short CMD_NOTIFY_CHARGING_INFO = (short) 0x0401;
@@ -98,26 +93,6 @@ public class SoundcoreProtocolImplV1 extends AbstractSoundcoreProtocol {
     public static final short CMD_SET_EQUALIZER_PRESET = (short) 0x8b02;
     public static final short CMD_POWER_OFF = (short) 0x8901;
 
-    // Sleep A30
-    public static final short CMD_NOTIFY_ANC_ENABLED = (short) 0x0706;
-    public static final short CMD_SET_ANC_ENABLED = (short) 0x8706; // Different from Ambient Sound
-    public static final short CMD_NOTIFY_LISTENING_MODE = (short) 0x1401;
-    public static final short CMD_SET_LISTENING_MODE = (short) 0xa901;
-    public static final short CMD_SET_LOCAL_PLAYBACK = (short) 0x0213;
-    public static final short CMD_NOTIFY_LOCAL_AUDIO = (short) 0x0313;
-    public static final short CMD_SET_LOCAL_VOLUME = (short) 0x0513;
-    public static final short CMD_SET_SNORE_MASKING = (short) 0x0613;
-    public static final short CMD_SET_SLEEP_AUDIO = (short) 0x8515;
-    public static final short CMD_SET_SLEEP_AUTO_SWITCH = (short) 0x8f15;
-    public static final short CMD_GET_SLEEP_SETTINGS = (short) 0x0315;
-    public static final short CMD_GET_SLEEP_STAGES = (short) 0x0415;
-    public static final short CMD_GET_SLEEP_SESSIONS = (short) 0x8815;
-    public static final short CMD_SET_CALLS_ENABLED = (short) 0x7510;
-    public static final short CMD_SET_POWER_OFF_TONE = (short) 0x9e10;
-    public static final short CMD_SET_ANC_TONE = (short) 0x7710;
-    public static final short CMD_SET_MODE_TONE = (short) 0x9f10;
-    public static final short CMD_SET_DEFAULT_LISTENING_MODE = (short) 0x9510;
-
     public static final int battery_case = 0;
     public static final int battery_earphone_left = 1;
     public static final int battery_earphone_right = 2;
@@ -127,12 +102,6 @@ public class SoundcoreProtocolImplV1 extends AbstractSoundcoreProtocol {
 
     public SoundcoreProtocolImplV1(final GBDevice device) {
         super(device);
-    }
-
-    /** Appends optional requests after the base initialization commands. */
-    public void postInitializeDeviceRequests(final TransactionBuilder builder) {
-        final SoundcoreEarbudsCoordinator coordinator =
-                (SoundcoreEarbudsCoordinator) getDevice().getDeviceCoordinator();
     }
 
     @Override
@@ -766,10 +735,6 @@ public class SoundcoreProtocolImplV1 extends AbstractSoundcoreProtocol {
         return encodeRequest(CMD_SESSION_INIT);
     }
 
-    public byte[] encodeAlarmsRequest() {
-        return encodeRequest(CMD_GET_ALARMS);
-    }
-
     @Override
     public byte[] encodeFindDevice(final boolean start) {
         return encodeFindDevice(start, FindDeviceTarget.ALL);
@@ -788,39 +753,8 @@ public class SoundcoreProtocolImplV1 extends AbstractSoundcoreProtocol {
         return encodeCommand(CMD_ENABLE_PAIRING_MODE, new byte[]{0x00, (byte) 0x90});
     }
 
-    public byte[] encodeListeningMode(final boolean local) {
-        return encodeBooleanCommand(CMD_SET_LISTENING_MODE, local);
-    }
-
-    public byte[] encodeLocalPlayback(final boolean playing) {
-        return encodeCommand(CMD_SET_LOCAL_PLAYBACK, new byte[]{0, encodeBoolean(playing)});
-    }
-
-    public byte[] encodeLocalVolume(final int volume) {
-        if (volume < 0 || volume > 65) throw new IllegalArgumentException("Local volume must be 0..65");
-        return encodeByteCommand(CMD_SET_LOCAL_VOLUME, (byte) volume);
-    }
-
-    public byte[] encodeSleepAudio(final String action) {
-        if ("keep".equals(action)) return encodeBooleanCommand(CMD_SET_SLEEP_AUTO_SWITCH, false);
-        if (!"local".equals(action) && !"pause".equals(action)) return null;
-        final byte[] enable = encodeBooleanCommand(CMD_SET_SLEEP_AUTO_SWITCH, true);
-        final byte[] configure = encodeCommand(CMD_SET_SLEEP_AUDIO,
-                new byte[]{(byte) 0xff, (byte) 0xff, (byte) 0xff, encodeBoolean("local".equals(action))});
-        final byte[] readback = encodeRequest(CMD_GET_SLEEP_SETTINGS);
-        final byte[] result = Arrays.copyOf(enable, enable.length + configure.length + readback.length);
-        System.arraycopy(configure, 0, result, enable.length, configure.length);
-        System.arraycopy(readback, 0, result, enable.length + configure.length, readback.length);
-        return result;
-    }
-
     protected byte[] encodeControlFunction(final boolean right, final byte action, final byte function) {
         return encodeCommand(CMD_SET_TAP_CONTROLS_FUNCTION, new byte[]{encodeBoolean(right), action, function});
-    }
-
-    // Uses a different command code, only for ANC ON/OFF.
-    public byte[] encodeAncEnabled(final boolean enabled) {
-        return encodeBooleanCommand(CMD_SET_ANC_ENABLED, enabled);
     }
 
     /** Encodes the audio-mode cycle assigned to a tap control. */
