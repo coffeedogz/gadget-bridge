@@ -16,18 +16,20 @@
     along with this program.  If not, see <https://www.gnu.org/licenses/>. */
 package nodomain.freeyourgadget.gadgetbridge.devices.soundcore.sleep_a30
 
-import java.util.UUID
+import android.content.Context
+import android.net.Uri
+import android.os.Bundle
 import java.util.regex.Pattern
-import nodomain.freeyourgadget.gadgetbridge.GBApplication
 import nodomain.freeyourgadget.gadgetbridge.R
 import nodomain.freeyourgadget.gadgetbridge.activities.charts.DefaultChartsProvider
 import nodomain.freeyourgadget.gadgetbridge.activities.charts.DeviceChartsProvider
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSettingsPreferenceConst
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.LabeledEntry
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator.DeviceKind
+import nodomain.freeyourgadget.gadgetbridge.devices.GenericSleepScoreSampleProvider
+import nodomain.freeyourgadget.gadgetbridge.devices.InstallHandler
 import nodomain.freeyourgadget.gadgetbridge.devices.cards.QuickControl
-import nodomain.freeyourgadget.gadgetbridge.devices.cards.QuickControlOption
 import nodomain.freeyourgadget.gadgetbridge.devices.cards.QuickControlSlider
-import nodomain.freeyourgadget.gadgetbridge.devices.cards.QuickControlToggleGroup
 import nodomain.freeyourgadget.gadgetbridge.devices.cards.QuickControlTrailingAction
 import nodomain.freeyourgadget.gadgetbridge.devices.soundcore.SoundcoreSleepSampleProvider
 import nodomain.freeyourgadget.gadgetbridge.devices.soundcore.SoundcoreEarbudsCoordinator
@@ -43,6 +45,8 @@ class SoundcoreSleepA30Coordinator : SoundcoreEarbudsCoordinator() {
     override fun getSupportedDeviceName(): Pattern = Pattern.compile("soundcore Sleep A30")
 
     override fun getDeviceNameResource(): Int = R.string.devicetype_soundcore_sleep_a30
+
+    override fun getDeviceKind(device: GBDevice): DeviceKind = DeviceKind.EARBUDS
 
     override fun getBatteryProperties(): BatteryProperties = BatteryProperties(multiplier = 10, offset = 1)
 
@@ -100,7 +104,7 @@ class SoundcoreSleepA30Coordinator : SoundcoreEarbudsCoordinator() {
 
     override fun createProtocol(device: GBDevice) = SoundcoreSleepA30Protocol(device)
 
-    override fun findInstallHandler(uri: android.net.Uri, options: android.os.Bundle, context: android.content.Context): nodomain.freeyourgadget.gadgetbridge.devices.InstallHandler? =
+    override fun findInstallHandler(uri: Uri, options: Bundle, context: Context): InstallHandler? =
         SoundcoreSleepA30AudioInstallHandler(uri, context).takeIf { it.isValid }
 
     // Show only Sleep activity chart
@@ -112,10 +116,10 @@ class SoundcoreSleepA30Coordinator : SoundcoreEarbudsCoordinator() {
         SoundcoreSleepSampleProvider(device, session)
 
     override fun getSleepScoreProvider(device: GBDevice, session: DaoSession) =
-        nodomain.freeyourgadget.gadgetbridge.devices.GenericSleepScoreSampleProvider(device, session)
+        GenericSleepScoreSampleProvider(device, session)
 
     override fun getQuickControls(device: GBDevice): List<QuickControl> {
-        val playing = GBApplication.getDevicePrefs(device)
+        val playing = scopedPrefs.getDevicePrefs(device)
             .getBoolean(DeviceSettingsPreferenceConst.PREF_SOUNDCORE_LOCAL_PLAYBACK, false)
 
         return listOf(
@@ -127,7 +131,7 @@ class SoundcoreSleepA30Coordinator : SoundcoreEarbudsCoordinator() {
                 max = 65,
                 defaultValue = 0,
                 visible = { d ->
-                    d.isConnected && GBApplication.getDevicePrefs(d)
+                    d.isConnected && supports(d, Capability.LocalAudioVolume) && scopedPrefs.getDevicePrefs(d)
                         .getString(
                             DeviceSettingsPreferenceConst.PREF_SOUNDCORE_LISTENING_MODE,
                             AudioSource.BLUETOOTH.toString(),
@@ -140,35 +144,16 @@ class SoundcoreSleepA30Coordinator : SoundcoreEarbudsCoordinator() {
                     } else {
                         R.string.soundcore_local_playback
                     },
-                    visible = { _, _ -> true },
+                    visible = { d, _ -> supports(d, Capability.LocalAudioPlayback) },
                     onClick = { d, _ ->
                         if (d.isConnected) {
-                            GBApplication.deviceService(d)
+                            deviceService.forDevice(d)
                                 .onSendConfiguration(SoundcoreSleepA30Protocol.ACTION_TOGGLE_LOCAL_PLAYBACK)
                         }
                     },
                 ),
             ),
-            QuickControlToggleGroup.forPreference(
-                key = DeviceSettingsPreferenceConst.PREF_SOUNDCORE_AMBIENT_SOUND_CONTROL,
-                title = R.string.prefs_noise_control,
-                icon = R.drawable.ic_noise_control_on,
-                defaultValue = AmbientSoundMode.OFF.toString(),
-                options = listOf(
-                    QuickControlOption(
-                        AmbientSoundMode.OFF.toString(),
-                        R.string.sony_ambient_sound_off,
-                        R.drawable.ic_hearing_disabled,
-                    ),
-                    QuickControlOption(
-                        AmbientSoundMode.NOISE_CANCELLING.toString(),
-                        R.string.sony_ambient_sound_noise_cancelling_short,
-                        R.drawable.ic_noise_control_on,
-                    ),
-                ),
-                visible = { it.isConnected },
-            ),
-        )
+        ) + super.getQuickControls(device)
     }
 
     enum class AudioSource(override val label: Int) : LabeledEntry {
