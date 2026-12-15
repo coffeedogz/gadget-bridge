@@ -86,6 +86,10 @@ public class SoundcoreSleepA30Protocol extends SoundcoreProtocolImplV1 {
     private static final short CMD_ACK_SLEEP_STAGES = (short) 0x8315;
 
     public static final String ACTION_TOGGLE_LOCAL_PLAYBACK = "soundcore_toggle_local_playback";
+    public static final int AUTO_STOP_MIN_MINUTES = 1;
+    public static final int AUTO_STOP_MAX_MINUTES = 240;
+    public static final int AUTO_STOP_DEFAULT_MINUTES = 30;
+
     private static final String[] TAP_PREFERENCES = {
             PREF_SOUNDCORE_CONTROL_DOUBLE_TAP_ACTION_LEFT,
             PREF_SOUNDCORE_CONTROL_DOUBLE_TAP_ACTION_RIGHT,
@@ -452,7 +456,7 @@ public class SoundcoreSleepA30Protocol extends SoundcoreProtocolImplV1 {
                                    final GBDeviceEventUpdatePreferences preferences) {
         if (payload.length < offset + 3 || (payload[offset] != 0 && payload[offset] != 1)) return false;
         final int minutes = BLETypeConversions.toUint16(payload, offset + 1);
-        if (minutes < 1 || minutes > 240) return false;
+        if (!isValidAutoStopDuration(minutes)) return false;
         preferences.withPreference(PREF_SOUNDCORE_AUTO_STOP, payload[offset] == 1)
                 .withPreference(PREF_SOUNDCORE_AUTO_STOP_MINUTES, minutes);
         return true;
@@ -460,18 +464,23 @@ public class SoundcoreSleepA30Protocol extends SoundcoreProtocolImplV1 {
 
     boolean encodeAutoStop(final TransactionBuilder builder) {
         final Prefs prefs = getDevicePrefs();
+        final int minutes = prefs.getInt(PREF_SOUNDCORE_AUTO_STOP_MINUTES, AUTO_STOP_DEFAULT_MINUTES);
         return encodeAutoStop(builder, prefs.getBoolean(PREF_SOUNDCORE_AUTO_STOP, false),
-                prefs.getInt(PREF_SOUNDCORE_AUTO_STOP_MINUTES, 30));
+                isValidAutoStopDuration(minutes) ? minutes : AUTO_STOP_DEFAULT_MINUTES);
     }
 
     public boolean encodeAutoStop(final TransactionBuilder builder, final boolean enabled, final int minutes) {
-        if (minutes < 1 || minutes > 240) return false;
+        if (!isValidAutoStopDuration(minutes)) return false;
         // Timer writes use action 0 (stop audio), not the auto-switch sentinel ff ff ff.
         builder.write(encodeCommand(CMD_SET_SLEEP_AUDIO,
                 ByteBuffer.allocate(4).put(encodeBoolean(enabled)).put(BLETypeConversions.fromUint16(minutes)).put((byte) 0).array()));
         builder.sleep(200);
         builder.write(encodeRequest(CMD_GET_SLEEP_SETTINGS));
         return true;
+    }
+
+    private static boolean isValidAutoStopDuration(final int minutes) {
+        return minutes >= AUTO_STOP_MIN_MINUTES && minutes <= AUTO_STOP_MAX_MINUTES;
     }
 
     private static byte[] concatenate(final byte[] first, final byte[] second) {

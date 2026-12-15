@@ -46,6 +46,7 @@ import nodomain.freeyourgadget.gadgetbridge.service.devices.soundcore.SoundcoreD
 import nodomain.freeyourgadget.gadgetbridge.service.devices.soundcore.SoundcoreEqualizer
 import nodomain.freeyourgadget.gadgetbridge.service.devices.soundcore.SoundcoreEqualizerPresets
 import nodomain.freeyourgadget.gadgetbridge.service.devices.soundcore.protocol.impl.v1.SoundcoreProtocolImplV1
+import nodomain.freeyourgadget.gadgetbridge.service.devices.soundcore.sleep_a30.SoundcoreSleepA30Protocol
 
 abstract class SoundcoreEarbudsCoordinator : AbstractBLClassicDeviceCoordinator() {
     enum class Capability {
@@ -691,10 +692,9 @@ abstract class SoundcoreEarbudsCoordinator : AbstractBLClassicDeviceCoordinator(
                                 key = DeviceSettingsPreferenceConst.PREF_SOUNDCORE_AUTO_STOP_MINUTES,
                                 title = R.string.soundcore_auto_stop_minutes,
                                 icon = R.drawable.ic_timer,
-                                min = 0,
-                                max = 150,
-                                step = 5,
-                                defaultValue = 30,
+                                min = SoundcoreSleepA30Protocol.AUTO_STOP_MIN_MINUTES,
+                                max = SoundcoreSleepA30Protocol.AUTO_STOP_MAX_MINUTES,
+                                defaultValue = SoundcoreSleepA30Protocol.AUTO_STOP_DEFAULT_MINUTES,
                                 dependency = DeviceSettingsPreferenceConst.PREF_SOUNDCORE_AUTO_STOP,
                             )
                         }
