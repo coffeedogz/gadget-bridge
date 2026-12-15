@@ -523,6 +523,7 @@ import nodomain.freeyourgadget.gadgetbridge.devices.moyoung.R50ProCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.moyoung.RainbuvvyT97Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.moyoung.ViranC29Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.moyoung.ZL02DCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.moyoung.Z194Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.no1f1.No1F1Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.nothing.CmfBuds2Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.nothing.CmfBuds2PlusCoordinator;
@@ -1353,6 +1354,7 @@ public enum DeviceType {
     FIREBOLTT_NINJA_PHANTOM(FireBolttNinjaPhantomCoordinator::new),
     VIRAN_C29(ViranC29Coordinator::new),
     ZL02D(ZL02DCoordinator::new),
+    Z194(Z194Coordinator::new),
     LIU_JO_ENERGY(LiuJoEnergyCoordinator::new),
     R50PRO(R50ProCoordinator::new),
     RAINBUVVY_T97(RainbuvvyT97Coordinator::new),
