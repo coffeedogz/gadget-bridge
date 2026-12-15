@@ -8,10 +8,8 @@ import nodomain.freeyourgadget.gadgetbridge.util.preferences.DevicePrefs
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
-import org.mockito.ArgumentCaptor
-import org.mockito.Mockito.atLeast
+import org.mockito.Mockito
 import org.mockito.Mockito.mock
-import org.mockito.Mockito.verify
 import org.mockito.Mockito.`when`
 
 class NavigationNotificationSenderTest : TestBase() {
@@ -38,9 +36,12 @@ class NavigationNotificationSenderTest : TestBase() {
     }
 
     private fun sentNotifications(): List<NotificationSpec> {
-        val captor = ArgumentCaptor.forClass(NotificationSpec::class.java)
-        verify(support, atLeast(1)).onNotification(captor.capture())
-        return captor.allValues
+        // onNotification is a Kotlin method with a non-null parameter: matchers such as
+        // ArgumentCaptor.capture() return null at runtime and trip the call-site null check,
+        // so the recorded invocations are inspected directly instead.
+        return Mockito.mockingDetails(support).invocations
+            .filter { it.method.name == "onNotification" }
+            .map { it.getArgument<NotificationSpec>(0) }
     }
 
     @Test
@@ -90,5 +91,50 @@ class NavigationNotificationSenderTest : TestBase() {
 
         sender.onSetNavigationInfo(googleMapsNav("80 m"))
         assertEquals(1, sentNotifications().size)
+    }
+
+    @Test
+    fun reInitializesWhenDistanceResetsWithSameInstruction() {
+        sender.onSetNavigationInfo(googleMapsNav("500 m"))
+        assertEquals(1, sentNotifications().size)
+
+        sender.onSetNavigationInfo(googleMapsNav("90 m"))
+        assertEquals(2, sentNotifications().size)
+
+        sender.onSetNavigationInfo(googleMapsNav("80 m"))
+        assertEquals(2, sentNotifications().size)
+
+        sender.onSetNavigationInfo(googleMapsNav("400 m"))
+        assertEquals(3, sentNotifications().size)
+
+        sender.onSetNavigationInfo(googleMapsNav("90 m"))
+        assertEquals(4, sentNotifications().size)
+    }
+
+    @Test
+    fun staysQuietOnSmallDistanceIncrease() {
+        sender.onSetNavigationInfo(googleMapsNav("90 m"))
+        assertEquals(1, sentNotifications().size)
+
+        sender.onSetNavigationInfo(googleMapsNav("95 m"))
+        assertEquals(1, sentNotifications().size)
+
+        sender.onSetNavigationInfo(googleMapsNav("105 m"))
+        assertEquals(1, sentNotifications().size)
+    }
+
+    @Test
+    fun reInitializesOnShortConsecutiveTurn() {
+        sender.onSetNavigationInfo(googleMapsNav("500 m"))
+        assertEquals(1, sentNotifications().size)
+
+        sender.onSetNavigationInfo(googleMapsNav("90 m"))
+        assertEquals(2, sentNotifications().size)
+
+        sender.onSetNavigationInfo(googleMapsNav("15 m"))
+        assertEquals(2, sentNotifications().size)
+
+        sender.onSetNavigationInfo(googleMapsNav("30 m"))
+        assertEquals(3, sentNotifications().size)
     }
 }

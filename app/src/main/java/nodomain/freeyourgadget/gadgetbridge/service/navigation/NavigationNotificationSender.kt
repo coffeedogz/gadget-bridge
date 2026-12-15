@@ -20,6 +20,7 @@ class NavigationNotificationSender(private val support: AbstractDeviceSupport) {
     private var lastSentAt = 0L
     private var posted = false
     private var googleMapsNearAlertSent = false
+    private var lastSeenGoogleMapsDistanceMeters: Int? = null
 
     fun onSetNavigationInfo(nav: NavigationInfoSpec) {
         if (nav.instruction.isNullOrBlank() && nav.distanceToTurn.isNullOrBlank() && nav.ETA.isNullOrBlank()) {
@@ -29,7 +30,9 @@ class NavigationNotificationSender(private val support: AbstractDeviceSupport) {
 
         val destinationReached = isDestinationReached(nav)
         val googleMapsDecision = if (!destinationReached && nav.source == NavigationInfoSpec.Source.GOOGLE_MAPS) {
-            decideGoogleMapsSend(nav)
+            val decision = decideGoogleMapsSend(nav)
+            lastSeenGoogleMapsDistanceMeters = nav.distanceToTurnMeters
+            decision
         } else {
             null
         }
@@ -87,6 +90,7 @@ class NavigationNotificationSender(private val support: AbstractDeviceSupport) {
     private fun clear() {
         lastSent = null
         googleMapsNearAlertSent = false
+        lastSeenGoogleMapsDistanceMeters = null
         if (!posted) {
             return
         }
@@ -103,10 +107,19 @@ class NavigationNotificationSender(private val support: AbstractDeviceSupport) {
         if (nav.nextAction != last.nextAction || nav.instruction != last.instruction) {
             return GoogleMapsDecision.INITIAL
         }
+        val distance = nav.distanceToTurnMeters
+        val lastSeenDistance = lastSeenGoogleMapsDistanceMeters
+        if (distance != null && lastSeenDistance != null &&
+            distance > lastSeenDistance + GOOGLE_MAPS_TURN_PASSED_MARGIN_METERS
+        ) {
+            return GoogleMapsDecision.INITIAL
+        }
         if (googleMapsNearAlertSent) {
             return GoogleMapsDecision.NONE
         }
-        val distance = nav.distanceToTurnMeters ?: return GoogleMapsDecision.NONE
+        if (distance == null) {
+            return GoogleMapsDecision.NONE
+        }
         return if (distance <= GOOGLE_MAPS_NEAR_ALERT_METERS) {
             GoogleMapsDecision.NEAR_ALERT
         } else {
@@ -150,6 +163,7 @@ class NavigationNotificationSender(private val support: AbstractDeviceSupport) {
         private const val FINISH_DISTANCE_METERS = 15
         private const val NEW_SEGMENT_DISTANCE_METERS = 5
         private const val GOOGLE_MAPS_NEAR_ALERT_METERS = 100
+        private const val GOOGLE_MAPS_TURN_PASSED_MARGIN_METERS = 10
     }
 
     private enum class GoogleMapsDecision {
