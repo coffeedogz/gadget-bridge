@@ -60,6 +60,12 @@ class PebbleAppStoreActivity : AbstractGBActivity()  {
     private lateinit var appStoreDomain: String
     private lateinit var url: String
 
+    private val webViewBackCallback = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() {
+            webView?.goBack()
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_banglejs_apps_management)
@@ -81,19 +87,7 @@ class PebbleAppStoreActivity : AbstractGBActivity()  {
         // only leave the activity once there is no WebView history left.
         // Without this the system back finishes the activity immediately,
         // closing the whole app instead of the WebView's current view.
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                if (webView?.canGoBack() == true) {
-                    webView?.goBack()
-                    return
-                }
-
-                // Nothing to go back to in the WebView—use the default
-                // behavior (finish the activity).
-                isEnabled = false
-                onBackPressedDispatcher.onBackPressed()
-            }
-        })
+        onBackPressedDispatcher.addCallback(this, webViewBackCallback)
     }
 
     override fun onResume() {
@@ -116,7 +110,27 @@ class PebbleAppStoreActivity : AbstractGBActivity()  {
         return downloadExtensions.any { url.endsWith(it, ignoreCase = true) }
     }
 
-    private fun downloadInstallWatchapp(url: Uri) {
+    private fun downloadInstallWatchapp(url: Uri, knownStoreId: String? = null) {
+        // Try to get the app store id from the url and use that for the download
+        if (knownStoreId == null) {
+            val assetPattern = Regex(
+                """^https://appstore-api\.repebble\.com/api/assets/pbw/([a-f0-9]{24})/[\d.]+/[a-f0-9-]+\.pbw$"""
+            )
+            val releasePattern = Regex(
+                """^https://appstore-api\.repebble\.com/api/assets/apps/([a-f0-9]{24})/releases/[\d.]+\.pbw$"""
+            )
+            val appStoreId =
+                assetPattern.matchEntire(url.toString())?.groupValues?.get(1)
+                    ?: releasePattern.matchEntire(url.toString())?.groupValues?.get(1)
+            appStoreId?.let {
+                LOG.debug("Downloading Pebble app with app store ID '$it' from API")
+                downloadInstallWatchappById(it)
+                return
+            }
+        }
+
+        // No app store id found, continue downloading the file
+        LOG.debug("Downloading Pebble app from direct URL: {}", url)
         val filename = url.lastPathSegment ?: "downloaded_file.bin"
         val cacheDir = applicationContext.externalCacheDir
         val targetFile = File(cacheDir, filename)
@@ -138,7 +152,7 @@ class PebbleAppStoreActivity : AbstractGBActivity()  {
             // Find and install pbw file
             val latestRelease = firstAppObject.getJSONObject("latest_release")
             val pbwFile = latestRelease.getString("pbw_file")
-            downloadInstallWatchapp(pbwFile.toUri())
+            downloadInstallWatchapp(pbwFile.toUri(), storeId)
             // Download and cache preview image
             val previewUrl = firstAppObject.getJSONObject("list_image").getString("144x144")
             val cacheDir: File? = PebbleUtils.getPbwCacheDir()
@@ -184,36 +198,6 @@ class PebbleAppStoreActivity : AbstractGBActivity()  {
         }
     }
 
-    /**
-     * {@link AbstractGBActivity} pads the content view by the system-bar insets, but the
-     * bottom edge needs one more correction. While the keyboard is up,
-     * {@code navigationBars()} reports the keyboard's height (so {@code systemBars()}
-     * grows from the navigation bar's height to the keyboard's), and padding by that would
-     * shorten the content view by the keyboard - while the WebView already makes room for
-     * it by shrinking the page's visual viewport. Pad by the part of the bottom the
-     * keyboard does not cover.
-     */
-    private fun applyContentInsets() {
-        val content = findViewById<View>(android.R.id.content)
-
-        ViewCompat.setOnApplyWindowInsetsListener(content) { view, windowInsets ->
-            val bars = windowInsets.getInsets(
-                WindowInsetsCompat.Type.systemBars() or
-                    WindowInsetsCompat.Type.displayCutout()
-            )
-            val ime = windowInsets.getInsets(WindowInsetsCompat.Type.ime())
-
-            view.setPadding(
-                bars.left,
-                bars.top,
-                bars.right,
-                maxOf(0, bars.bottom - ime.bottom)
-            )
-
-            windowInsets
-        }
-    }
-
     @SuppressLint("SetJavaScriptEnabled")
     private fun initViews() {
         webView = findViewById(R.id.webview)
@@ -244,6 +228,11 @@ class PebbleAppStoreActivity : AbstractGBActivity()  {
                 }
 
                 return super.shouldOverrideUrlLoading(wv, request)
+            }
+
+            override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
+                super.doUpdateVisitedHistory(view, url, isReload)
+                webViewBackCallback.isEnabled = view.canGoBack()
             }
 
             override fun onReceivedError(

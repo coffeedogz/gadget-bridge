@@ -91,7 +91,7 @@ public class WorkoutGpsParser extends XiaomiActivityParser {
         final byte[] header = new byte[headerSize];
         buf.get(header);
 
-        LOG.debug("Workout gps Header: {}", GB.hexdump(header));
+        LOG.debug("Workout gps Header: {}", GB.lazyHexdump(header));
 
         if ((buf.limit() - buf.position()) % sampleSize != 0) {
             LOG.warn("Remaining data in the buffer is not a multiple of {}", sampleSize);
@@ -107,7 +107,7 @@ public class WorkoutGpsParser extends XiaomiActivityParser {
                 final float latitude = buf.getFloat();
 
                 final ActivityPoint ap = new ActivityPoint(new Date(ts * 1000L));
-                ap.setLocation(new GPSCoordinate(longitude, latitude, 0));
+                ap.setLocation(new GPSCoordinate(longitude, latitude)); // v1 carries no altitude
                 activityTrack.addTrackPoint(ap);
                 LOG.trace("ActivityPoint V1: ts={} lon={} lat={}", ts, longitude, latitude);
             }

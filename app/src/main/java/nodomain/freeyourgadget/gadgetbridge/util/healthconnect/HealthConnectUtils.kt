@@ -34,6 +34,7 @@ import nodomain.freeyourgadget.gadgetbridge.R
 import nodomain.freeyourgadget.gadgetbridge.database.DBHandler
 import nodomain.freeyourgadget.gadgetbridge.database.DBHelper
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator
+import nodomain.freeyourgadget.gadgetbridge.devices.GenericMetricSampleProvider
 import nodomain.freeyourgadget.gadgetbridge.devices.GlucoseSampleProvider
 import nodomain.freeyourgadget.gadgetbridge.devices.SampleProvider
 import nodomain.freeyourgadget.gadgetbridge.devices.TimeSampleProvider
@@ -44,6 +45,7 @@ import nodomain.freeyourgadget.gadgetbridge.entities.HealthConnectSyncState
 import nodomain.freeyourgadget.gadgetbridge.entities.HealthConnectSyncStateDao
 import nodomain.freeyourgadget.gadgetbridge.entities.HealthConnectWorkoutSyncFailureDao
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
+import nodomain.freeyourgadget.gadgetbridge.model.MetricSample
 import nodomain.freeyourgadget.gadgetbridge.model.ActivitySample
 import nodomain.freeyourgadget.gadgetbridge.model.SleepSession
 import nodomain.freeyourgadget.gadgetbridge.util.GBPrefs
@@ -336,7 +338,12 @@ class HealthConnectUtils {
 
 
                 val metadata = when (dataType) {
-                    HealthConnectPermissionManager.HealthConnectDataType.ACTIVITY -> Metadata.activelyRecorded(device)
+                    HealthConnectPermissionManager.HealthConnectDataType.HYDRATION -> Metadata.manualEntry(device)
+
+                    HealthConnectPermissionManager.HealthConnectDataType.BLOOD_GLUCOSE,
+                    HealthConnectPermissionManager.HealthConnectDataType.BLOOD_PRESSURE,
+                    HealthConnectPermissionManager.HealthConnectDataType.WEIGHT -> Metadata.activelyRecorded(device)
+
                     else -> Metadata.autoRecorded(device)
                 }
 
@@ -490,7 +497,7 @@ class HealthConnectUtils {
                         val syncState = HealthConnectSyncState(
                             deviceFromDb.id!!,
                             dataType.name,
-                            timestampToPersistForThisDataType.epochSecond
+                            syncCursorToStored(timestampToPersistForThisDataType)
                         )
 
                         LOG.info("$HC_SYNC_TAG Updating Health Connect sync state for device {}, data type {} to timestamp: {}", gbDevice.aliasOrName, dataType.name, timestampToPersistForThisDataType)
@@ -546,10 +553,17 @@ class HealthConnectUtils {
         private const val INITIAL_DELAY_MS = 1000L
         internal const val HC_SYNC_TAG = "[HC_SYNC]"
 
+        private const val LEGACY_SECONDS_THRESHOLD = 100_000_000_000L
+
+        internal fun storedSyncCursorToMillis(stored: Long): Long =
+            if (stored < LEGACY_SECONDS_THRESHOLD) stored * 1000L else stored
+
+        internal fun syncCursorToStored(cursor: Instant): Long = cursor.toEpochMilli()
+
         // Floor the sync-start at 2015 (Gadgetbridge predates it). A bogus near-epoch sample
         // timestamp otherwise resolves the start to ~1970 and triggers a full historical resync.
         private const val MIN_VALID_SAMPLE_SECONDS = 1420070400L // 2015-01-01T00:00:00Z
-        private const val MIN_VALID_SAMPLE_MILLIS = MIN_VALID_SAMPLE_SECONDS * 1000
+        internal const val MIN_VALID_SAMPLE_MILLIS = MIN_VALID_SAMPLE_SECONDS * 1000
 
         /**
          * Deletes the sync state of [dataType] for [gbDevice].
@@ -644,16 +658,17 @@ class HealthConnectUtils {
             syncState: HealthConnectSyncState?
         ): Instant? {
             if (syncState != null) {
-                CompanionLogger.info("$HC_SYNC_TAG Found existing sync state for {}({}), last sync was at: {}", gbDevice.aliasOrName, dataType.name, Instant.ofEpochSecond(syncState.lastSyncTimestamp))
-                return Instant.ofEpochSecond(syncState.lastSyncTimestamp)
+                CompanionLogger.info("$HC_SYNC_TAG Found existing sync state for {}({}), last sync was at: {}", gbDevice.aliasOrName, dataType.name, Instant.ofEpochMilli(storedSyncCursorToMillis(syncState.lastSyncTimestamp)))
+                return Instant.ofEpochMilli(storedSyncCursorToMillis(syncState.lastSyncTimestamp))
             }
 
             val initialSyncPrefs = context.getSharedPreferences(GBPrefs.HEALTH_CONNECT_SETTINGS, Context.MODE_PRIVATE)
             val initialSyncStartTs = initialSyncPrefs.getLong(GBPrefs.HEALTH_CONNECT_INITIAL_SYNC_START_TS, -1L)
 
             if (initialSyncStartTs != -1L) {
-                CompanionLogger.info("$HC_SYNC_TAG Using initial sync start timestamp for {}({}): {} ({})", gbDevice.aliasOrName, dataType.name, initialSyncStartTs, Instant.ofEpochSecond(initialSyncStartTs))
-                return Instant.ofEpochSecond(initialSyncStartTs)
+                val start = Instant.ofEpochSecond(initialSyncStartTs).minusSeconds(1)
+                CompanionLogger.info("$HC_SYNC_TAG Using initial sync start timestamp for {}({}): {} ({})", gbDevice.aliasOrName, dataType.name, initialSyncStartTs, start)
+                return start
             }
 
             val firstTs = getFirstSampleTimestamp(deviceCoordinator, gbDevice, db, dataType)
@@ -735,6 +750,10 @@ class HealthConnectUtils {
                     currentSliceStartTs, currentSliceEndTs, grantedPermissions
                 ))
                 HealthConnectPermissionManager.HealthConnectDataType.RESTING_HEART_RATE -> sliceStats.add(RestingHeartRateSyncer.sync(
+                    healthConnectClient, gbDevice, metadata, offset,
+                    currentSliceStartTs, currentSliceEndTs, grantedPermissions
+                ))
+                HealthConnectPermissionManager.HealthConnectDataType.BASAL_METABOLIC_RATE -> sliceStats.add(BasalMetabolicRateSyncer.sync(
                     healthConnectClient, gbDevice, metadata, offset,
                     currentSliceStartTs, currentSliceEndTs, grantedPermissions
                 ))
@@ -861,6 +880,11 @@ class HealthConnectUtils {
             dataType: HealthConnectPermissionManager.HealthConnectDataType
         ): Instant? {
             return when (val provider = getProviderForDataType(deviceCoordinator, device, db, dataType)) {
+                // The metrics table holds every metric: bound the range by the synced metric only,
+                // otherwise samples of other metrics widen it for nothing.
+                is GenericMetricSampleProvider -> {
+                    provider.getLatestSample(MetricSample.Metric.GENERIC_RESTING_METABOLIC_RATE)?.timestamp?.takeIf { it > 0 }?.let { Instant.ofEpochMilli(it) }
+                }
                 is TimeSampleProvider<*> -> {
                     provider.latestSample?.timestamp?.takeIf { it > 0 }?.let { Instant.ofEpochMilli(it) }
                 }
@@ -896,6 +920,7 @@ class HealthConnectUtils {
                 HealthConnectPermissionManager.HealthConnectDataType.HRV -> coordinator.getHrvValueSampleProvider(device, db.daoSession)
                 HealthConnectPermissionManager.HealthConnectDataType.RESPIRATORY_RATE -> coordinator.getRespiratoryRateSampleProvider(device, db.daoSession)
                 HealthConnectPermissionManager.HealthConnectDataType.RESTING_HEART_RATE -> coordinator.getHeartRateRestingSampleProvider(device, db.daoSession)
+                HealthConnectPermissionManager.HealthConnectDataType.BASAL_METABOLIC_RATE -> coordinator.getMetricsSampleProvider(device, db.daoSession)
                 HealthConnectPermissionManager.HealthConnectDataType.BLOOD_GLUCOSE -> GlucoseSampleProvider(device, db.daoSession)
                 HealthConnectPermissionManager.HealthConnectDataType.BLOOD_PRESSURE -> coordinator.getBloodPressureSampleProvider(device, db.daoSession)
                 HealthConnectPermissionManager.HealthConnectDataType.WEIGHT -> coordinator.getWeightSampleProvider(device, db.daoSession)

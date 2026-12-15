@@ -99,19 +99,19 @@ internal object TemperatureSyncer : HealthConnectSyncer {
                     continue
                 }
                 val timestamp = Instant.ofEpochMilli(sample.timestamp)
-                if (!timestamp.isBefore(sliceStartBoundary) && timestamp.isBefore(sliceEndBoundary)) {
+                if (isWithinSliceWriteRange(timestamp, sliceStartBoundary, sliceEndBoundary)) {
                     recordsToInsert.add(
                         BodyTemperatureRecord(
                             time = timestamp,
                             zoneOffset = offset.rules.getOffset(timestamp),
                             temperature = Temperature.celsius(sampleTemp),
                             measurementLocation = sample.temperatureLocation,
-                            metadata = metadata
+                            metadata = Metadata.activelyRecorded(metadata.device!!)
                         )
                     )
                 } else {
                     LOG.trace(
-                        "Skipping Body Temperature sample for device '{}' at {} (value: {}°C) as it's outside slice {} - {}.",
+                        "Skipping Body Temperature sample for device '{}' at {} (value: {}°C) as it's outside the write range ({} - {}].",
                         deviceName,
                         timestamp,
                         sample.temperature,
@@ -140,40 +140,14 @@ internal object TemperatureSyncer : HealthConnectSyncer {
                 val ts = Instant.ofEpochMilli(it.timestamp)
                 val tempC = it.temperature.toDouble()
                 (tempC in MIN_PLAUSIBLE_SKIN_TEMP_C..MAX_PLAUSIBLE_SKIN_TEMP_C) &&
-                        (!ts.isBefore(sliceStartBoundary) && ts.isBefore(sliceEndBoundary))
+                        isWithinSliceWriteRange(ts, sliceStartBoundary, sliceEndBoundary)
             }.sortedBy { it.timestamp }
 
             if (validSkinSamplesInSlice.isNotEmpty()) {
                 val recordStartTime = Instant.ofEpochMilli(validSkinSamplesInSlice.first().timestamp)
                 val recordEndTime = Instant.ofEpochMilli(validSkinSamplesInSlice.last().timestamp).plusSeconds(1)
 
-                // Calculate deltas as change since last measurement, not from baseline
-                val deltas = mutableListOf<SkinTemperatureRecord.Delta>()
-                var previousTempC: Double? = null
-
-                for (sample in validSkinSamplesInSlice) {
-                    val currentTempC = sample.temperature.toDouble()
-                    val deltaValue = if (previousTempC != null) {
-                        currentTempC - previousTempC
-                    } else {
-                        // First measurement: delta from baseline
-                        currentTempC - baselineForCurrentRecord
-                    }
-
-                    if (deltaValue !in -30.0..30.0 || !deltaValue.isFinite()) {
-                        LOG.skipOutOfRange(deviceName, "SkinTemperatureDelta", deltaValue, "-30..30 °C")
-                        previousTempC = currentTempC
-                        continue
-                    }
-
-                    deltas.add(
-                        SkinTemperatureRecord.Delta(
-                            time = Instant.ofEpochMilli(sample.timestamp),
-                            delta = TemperatureDelta.celsius(deltaValue)
-                        )
-                    )
-                    previousTempC = currentTempC
-                }
+                val deltas = skinDeltas(validSkinSamplesInSlice, baselineForCurrentRecord, deviceName)
 
                 if (deltas.isNotEmpty()) {
                     recordsToInsert.add(
@@ -218,7 +192,7 @@ internal object TemperatureSyncer : HealthConnectSyncer {
         val latest = insertedRecords.mapNotNull {
             when (it) {
                 is BodyTemperatureRecord -> it.time
-                is SkinTemperatureRecord -> it.endTime
+                is SkinTemperatureRecord -> it.deltas.lastOrNull()?.time
                 else -> null
             }
         }.maxOrNull()
@@ -228,6 +202,32 @@ internal object TemperatureSyncer : HealthConnectSyncer {
             recordType = "Temperature",
             latestRecordTimestamp = latest
         )
+    }
+
+    /**
+     * Health Connect stores each skin temperature as its difference from the record's baseline,
+     * so readers get the temperature back as baseline + delta.
+     */
+    internal fun skinDeltas(
+        samples: List<TemperatureSample>,
+        baselineC: Double,
+        deviceName: String
+    ): List<SkinTemperatureRecord.Delta> {
+        val deltas = mutableListOf<SkinTemperatureRecord.Delta>()
+        for (sample in samples) {
+            val deltaValue = sample.temperature.toDouble() - baselineC
+            if (deltaValue !in -30.0..30.0 || !deltaValue.isFinite()) {
+                LOG.skipOutOfRange(deviceName, "SkinTemperatureDelta", deltaValue, "-30..30 °C")
+                continue
+            }
+            deltas.add(
+                SkinTemperatureRecord.Delta(
+                    time = Instant.ofEpochMilli(sample.timestamp),
+                    delta = TemperatureDelta.celsius(deltaValue)
+                )
+            )
+        }
+        return deltas
     }
 
     // Helper class to manage dynamic baseline calculation per device

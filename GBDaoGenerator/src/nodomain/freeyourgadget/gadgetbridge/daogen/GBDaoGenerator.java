@@ -52,7 +52,7 @@ import de.greenrobot.daogenerator.ToOne;
  */
 @SuppressWarnings({"UnusedReturnValue", "SameParameterValue", "unused"})
 public class GBDaoGenerator {
-    private static final String OUTPUT_DIR = "app/build/generated/sources/gbdao";
+    private static final String DEFAULT_OUTPUT_DIR = "app/build/generated/sources/gbdao";
     private static final String LEGACY_DIR = "app/src/main/java/nodomain/freeyourgadget/gadgetbridge/entities";
 
     private static final String VALID_FROM_UTC = "validFromUTC";
@@ -105,13 +105,14 @@ public class GBDaoGenerator {
     );
 
     public static void main(String[] args) throws Exception {
-        File outputDir = new File(OUTPUT_DIR);
+        final String outputDirPath = (args.length > 0) ? args[0] : DEFAULT_OUTPUT_DIR;
+        File outputDir = new File(outputDirPath);
         if (!outputDir.exists()) {
             //noinspection ResultOfMethodCallIgnored
             outputDir.mkdirs();
         }
 
-        final Schema schema = new Schema(160, MAIN_PACKAGE + ".entities");
+        final Schema schema = new Schema(164, MAIN_PACKAGE + ".entities");
 
         final List<Entity> sampleProvidersToGenerate = new LinkedList<>();
         final List<Entity> batterySampleProvidersToGenerate = new LinkedList<>();
@@ -182,6 +183,7 @@ public class GBDaoGenerator {
         addLefunBiometricSample(schema, user, device);
         addLefunSleepSample(schema, user, device);
         addSonySWR12Sample(schema, user, device);
+        addGearFitActivitySample(schema, user, device);
         addBangleJSActivitySample(schema, user, device);
         addCasioGBX100Sample(schema, user, device);
         addFitProActivitySample(schema, user, device);
@@ -189,6 +191,10 @@ public class GBDaoGenerator {
         addPineTimeActivitySample(schema, user, device);
         addPolarH10ActivitySample(schema, user, device);
         addWithingsSteelHRActivitySample(schema, user, device);
+        addWithingsScanwatchActivitySample(schema, user, device);
+        addWithingsBreathingDisturbanceSample(schema, user, device);
+        final Entity withingsEcgSummary = addWithingsEcgSummarySample(schema, user, device);
+        addWithingsEcgDataSample(schema, withingsEcgSummary);
         addGenericBloodPressureSample(schema, user, device);
         addHybridHRActivitySample(schema, user, device);
         sampleProvidersToGenerate.add(addHybridHRSpo2Sample(schema, user, device));
@@ -212,6 +218,8 @@ public class GBDaoGenerator {
         sampleProvidersToGenerate.add(addGarminIntensityMinutesSample(schema, user, device));
         sampleProvidersToGenerate.add(addGarminNapSample(schema, user, device));
         sampleProvidersToGenerate.add(addGarminSleepRestlessMomentsSample(schema, user, device));
+        final Entity garminEcgSummary = addGarminEcgSummarySample(schema, user, device);
+        addGarminEcgDataSample(schema, garminEcgSummary);
         addPendingFile(schema, user, device);
         sampleProvidersToGenerate.add(addWena3EnergySample(schema, user, device));
         sampleProvidersToGenerate.add(addWena3BehaviorSample(schema, user, device));
@@ -241,6 +249,8 @@ public class GBDaoGenerator {
         sampleProvidersToGenerate.add(addMoyoungStressSample(schema, user, device));
         sampleProvidersToGenerate.add(addGloryFitStepsSample(schema, user, device));
         sampleProvidersToGenerate.add(addStratos4ProStepsSample(schema, user, device));
+        sampleProvidersToGenerate.add(addVeryFitStepsSample(schema, user, device));
+        sampleProvidersToGenerate.add(addVeryFitWorkoutGpsSample(schema, user, device));
         addKeephealthActivitySample(schema, user, device);
         addKeephealthBloodPressureSample(schema, user, device);
         addKeephealthTemperatureSample(schema, user, device);
@@ -253,6 +263,7 @@ public class GBDaoGenerator {
         addHuaweiTemperatureSample(schema, user, device);
         addHuaweiHrvValuesSample(schema, user, device);
         addHuaweiEmotionsSample(schema, user, device);
+        addHuaweiAltitudeSample(schema, user, device);
 
         addUltrahumanActivitySample(schema, user, device);
         sampleProvidersToGenerate.add(addUltrahumanDeviceStateSample(schema, user, device));
@@ -329,22 +340,20 @@ public class GBDaoGenerator {
         final DeviceDataTablesGenerator deviceDataTablesGenerator = new DeviceDataTablesGenerator(schema, device);
         deviceDataTablesGenerator.validate();
 
-        deleteOldFiles();
+        new DaoGenerator().generateAll(schema, outputDirPath);
 
-        new DaoGenerator().generateAll(schema, OUTPUT_DIR);
-
-        deviceDataTablesGenerator.generate(loadTemplate("gadgetbridge/device-data-tables.ftl"), OUTPUT_DIR);
+        deviceDataTablesGenerator.generate(loadTemplate("gadgetbridge/device-data-tables.ftl"), outputDirPath);
 
         final long start = System.currentTimeMillis();
 
         final Template timeSampleProviderTemplate = loadTemplate("gadgetbridge/time-sample-provider.ftl");
         for (Entity entity : sampleProvidersToGenerate) {
-            generateSampleProvider(timeSampleProviderTemplate, entity);
+            generateSampleProvider(timeSampleProviderTemplate, entity, outputDirPath);
         }
 
         final Template batterySampleProviderTemplate = loadTemplate("gadgetbridge/battery-sample-provider.ftl");
         for (Entity entity : batterySampleProvidersToGenerate) {
-            generateSampleProvider(batterySampleProviderTemplate, entity);
+            generateSampleProvider(batterySampleProviderTemplate, entity, outputDirPath);
         }
 
         long time = System.currentTimeMillis() - start;
@@ -398,65 +407,6 @@ public class GBDaoGenerator {
                             "Fix by calling entity.implementsSerializable() when defining them in " +
                             GBDaoGenerator.class.getSimpleName());
         }
-    }
-
-    private static void deleteOldFiles() throws IOException {
-        // Cleanup the legacy directory to avoid classpath conflicts during build for users that pull the latest changes
-        // FIXME: Remove this eventually, and app/src/main/java/nodomain/freeyourgadget/gadgetbridge/entities/.gitignore as well
-        if (new File(LEGACY_DIR, "DaoSession.java").isFile()) {
-            Files.walkFileTree(new File(LEGACY_DIR).toPath(), new SimpleFileVisitor<>() {
-                @SuppressWarnings("NullableProblems")
-                @Override
-                public FileVisitResult preVisitDirectory(final Path dir, final BasicFileAttributes attrs) {
-                    if (Files.isSymbolicLink(dir)) {
-                        return FileVisitResult.SKIP_SUBTREE;
-                    }
-                    return FileVisitResult.CONTINUE;
-                }
-
-                @SuppressWarnings("NullableProblems")
-                @Override
-                public FileVisitResult visitFile(final Path path, final BasicFileAttributes attrs) throws IOException {
-                    final File file = path.toFile();
-                    if (!file.isFile()) {
-                        return FileVisitResult.SKIP_SUBTREE;
-                    }
-                    if (file.getName().endsWith(".java")) {
-                        if (!file.getName().startsWith("Abstract") && !file.getName().equals("GenericActivitySample.java")) {
-                            System.out.println("Deleting legacy file: " + path);
-                            Files.delete(path);
-                        }
-                    }
-                    return FileVisitResult.CONTINUE;
-                }
-            });
-        }
-
-        Files.walkFileTree(new File(OUTPUT_DIR).toPath(), new SimpleFileVisitor<>() {
-            @SuppressWarnings("NullableProblems")
-            @Override
-            public FileVisitResult preVisitDirectory(final Path dir, final BasicFileAttributes attrs) {
-                if (Files.isSymbolicLink(dir)) {
-                    return FileVisitResult.SKIP_SUBTREE;
-                }
-                return FileVisitResult.CONTINUE;
-            }
-
-            @SuppressWarnings("NullableProblems")
-            @Override
-            public FileVisitResult visitFile(final Path path, final BasicFileAttributes attrs) throws IOException {
-                if (!path.toFile().isFile()) {
-                    return FileVisitResult.SKIP_SUBTREE;
-                }
-                if (path.toString().endsWith(".java")) {
-                    if (Boolean.getBoolean("verbose")) {
-                        System.out.println("Deleting: " + path);
-                    }
-                    Files.delete(path);
-                }
-                return FileVisitResult.CONTINUE;
-            }
-        });
     }
 
     private static Entity addTag(Schema schema) {
@@ -1291,6 +1241,32 @@ public class GBDaoGenerator {
         return hrvValueSample;
     }
 
+    private static Entity addGarminEcgSummarySample(final Schema schema, final Entity user, final Entity device) {
+        final Entity ecgSummary = addEntity(schema, "GarminEcgSummarySample");
+        ecgSummary.addLongProperty("ecgId").primaryKey().autoincrement();
+        final Property deviceId = ecgSummary.addLongProperty("deviceId").notNull().getProperty();
+        ecgSummary.addToOne(device, deviceId);
+        final Property userId = ecgSummary.addLongProperty("userId").notNull().getProperty();
+        ecgSummary.addToOne(user, userId);
+        ecgSummary.addLongProperty("startTimestamp").notNull().index();
+        ecgSummary.addLongProperty("endTimestamp").notNull();
+        ecgSummary.addFloatProperty("sampleRate").notNull();
+        ecgSummary.addIntProperty("averageHeartRate");
+        ecgSummary.addIntProperty("categorization");
+        ecgSummary.addIntProperty("rmssdHrv");
+        ecgSummary.addIntProperty("mountingSide");
+        return ecgSummary;
+    }
+
+    private static Entity addGarminEcgDataSample(final Schema schema, final Entity summaryEntity) {
+        final Entity ecgDataSample = addEntity(schema, "GarminEcgDataSample");
+        final Property ecgId = ecgDataSample.addLongProperty("ecgId").primaryKey().notNull().getProperty();
+        ecgDataSample.addToOne(summaryEntity, ecgId);
+        ecgDataSample.addIntProperty("sampleIndex").notNull().primaryKey();
+        ecgDataSample.addFloatProperty("value").notNull();
+        return ecgDataSample;
+    }
+
     private static Entity addGarminRespiratoryRateSample(Schema schema, Entity user, Entity device) {
         Entity garminRespiratoryRateSample = addEntity(schema, "GarminRespiratoryRateSample");
         addCommonTimeSampleProperties("AbstractRespiratoryRateSample", garminRespiratoryRateSample, user, device);
@@ -1428,6 +1404,19 @@ public class GBDaoGenerator {
         return activitySample;
     }
 
+    private static Entity addGearFitActivitySample(Schema schema, Entity user, Entity device) {
+        Entity activitySample = addEntity(schema, "GearFitActivitySample");
+        activitySample.implementsSerializable();
+        addCommonActivitySampleProperties("AbstractActivitySample", activitySample, user, device);
+        activitySample.addIntProperty(SAMPLE_STEPS).notNull().codeBeforeGetterAndSetter(OVERRIDE);
+        activitySample.addIntProperty("distanceCm").notNull().codeBeforeGetterAndSetter(OVERRIDE);
+        activitySample.addIntProperty("activeCalories").notNull().codeBeforeGetterAndSetter(OVERRIDE);
+        activitySample.addIntProperty(SAMPLE_RAW_KIND).notNull().codeBeforeGetterAndSetter(OVERRIDE);
+        activitySample.addIntProperty(SAMPLE_RAW_INTENSITY).notNull().codeBeforeGetterAndSetter(OVERRIDE);
+        addHeartRateProperties(activitySample);
+        return activitySample;
+    }
+
     private static Entity addCasioGBX100Sample(Schema schema, Entity user, Entity device) {
         Entity activitySample = addEntity(schema, "CasioGBX100ActivitySample");
         activitySample.implementsSerializable();
@@ -1560,6 +1549,24 @@ public class GBDaoGenerator {
         addCommonTimeSampleProperties("AbstractStressSample", stressSample, user, device);
         stressSample.addIntProperty(SAMPLE_STRESS).notNull().codeBeforeGetter(OVERRIDE);
         return stressSample;
+    }
+
+    private static Entity addVeryFitStepsSample(Schema schema, Entity user, Entity device) {
+        Entity stepsSample = addEntity(schema, "VeryFitStepsSample");
+        addCommonTimeSampleProperties("AbstractTimeSample", stepsSample, user, device);
+        stepsSample.addIntProperty("steps").notNull();
+        stepsSample.addIntProperty("distance").notNull();
+        stepsSample.addIntProperty("calories").notNull();
+        stepsSample.addIntProperty("activeMinutes").notNull();
+        return stepsSample;
+    }
+
+    private static Entity addVeryFitWorkoutGpsSample(Schema schema, Entity user, Entity device) {
+        Entity gpsSample = addEntity(schema, "VeryFitWorkoutGpsSample");
+        addCommonTimeSampleProperties("AbstractTimeSample", gpsSample, user, device);
+        gpsSample.addIntProperty("latitude").notNull();
+        gpsSample.addIntProperty("longitude").notNull();
+        return gpsSample;
     }
 
     private static Entity addGloryFitStepsSample(Schema schema, Entity user, Entity device) {
@@ -2249,15 +2256,61 @@ public class GBDaoGenerator {
     private static Entity addWithingsSteelHRActivitySample(Schema schema, Entity user, Entity device) {
         Entity activitySample = addEntity(schema, "WithingsSteelHRActivitySample");
         activitySample.implementsSerializable();
-        addCommonActivitySampleProperties("AbstractActivitySample", activitySample, user, device);
-        activitySample.addIntProperty("duration").notNull();
+        addCommonActivitySampleProperties("AbstractWithingsActivitySample", activitySample, user, device);
+        activitySample.addIntProperty("duration").notNull().codeBeforeGetterAndSetter(OVERRIDE);
         activitySample.addIntProperty(SAMPLE_RAW_KIND).notNull().codeBeforeGetterAndSetter(OVERRIDE);
         activitySample.addIntProperty(SAMPLE_STEPS).notNull().codeBeforeGetterAndSetter(OVERRIDE);
-        activitySample.addIntProperty("distance").notNull();
-        activitySample.addIntProperty("calories").notNull();
+        activitySample.addIntProperty("distance").notNull().codeBeforeGetterAndSetter(OVERRIDE);
+        activitySample.addIntProperty("calories").notNull().codeBeforeGetterAndSetter(OVERRIDE);
         addHeartRateProperties(activitySample);
         activitySample.addIntProperty(SAMPLE_RAW_INTENSITY).notNull().codeBeforeGetterAndSetter(OVERRIDE);
         return activitySample;
+    }
+
+    private static Entity addWithingsScanwatchActivitySample(Schema schema, Entity user, Entity device) {
+        Entity activitySample = addEntity(schema, "WithingsScanwatchActivitySample");
+        activitySample.implementsSerializable();
+        addCommonActivitySampleProperties("AbstractWithingsActivitySample", activitySample, user, device);
+        activitySample.addIntProperty("duration").notNull().codeBeforeGetterAndSetter(OVERRIDE);
+        activitySample.addIntProperty(SAMPLE_RAW_KIND).notNull().codeBeforeGetterAndSetter(OVERRIDE);
+        activitySample.addIntProperty(SAMPLE_STEPS).notNull().codeBeforeGetterAndSetter(OVERRIDE);
+        activitySample.addIntProperty("distance").notNull().codeBeforeGetterAndSetter(OVERRIDE);
+        activitySample.addIntProperty("calories").notNull().codeBeforeGetterAndSetter(OVERRIDE);
+        addHeartRateProperties(activitySample);
+        activitySample.addIntProperty(SAMPLE_RAW_INTENSITY).notNull().codeBeforeGetterAndSetter(OVERRIDE);
+        return activitySample;
+    }
+
+    private static Entity addWithingsEcgSummarySample(final Schema schema, final Entity user, final Entity device) {
+        final Entity ecgSummary = addEntity(schema, "WithingsEcgSummarySample");
+        ecgSummary.addLongProperty("ecgId").primaryKey().autoincrement();
+        final Property deviceId = ecgSummary.addLongProperty("deviceId").notNull().getProperty();
+        ecgSummary.addToOne(device, deviceId);
+        final Property userId = ecgSummary.addLongProperty("userId").notNull().getProperty();
+        ecgSummary.addToOne(user, userId);
+        ecgSummary.addLongProperty("startTimestamp").notNull().index();
+        ecgSummary.addLongProperty("endTimestamp").notNull();
+        ecgSummary.addIntProperty("averageHeartRate").notNull();
+        ecgSummary.addLongProperty("classification").notNull();
+        return ecgSummary;
+    }
+
+    private static Entity addWithingsEcgDataSample(final Schema schema, final Entity summaryEntity) {
+        final Entity ecgDataSample = addEntity(schema, "WithingsEcgDataSample");
+        final Property ecgId = ecgDataSample.addLongProperty("ecgId").primaryKey().notNull().getProperty();
+        ecgDataSample.addToOne(summaryEntity, ecgId);
+        ecgDataSample.addIntProperty("timeDelta").notNull().primaryKey();
+        ecgDataSample.addFloatProperty("value").notNull();
+        return ecgDataSample;
+    }
+
+    private static Entity addWithingsBreathingDisturbanceSample(Schema schema, Entity user, Entity device) {
+        final Entity sample = addEntity(schema, "WithingsBreathingDisturbanceSample");
+        addCommonTimeSampleProperties("AbstractTimeSample", sample, user, device);
+        sample.addIntProperty("duration").notNull();
+        sample.addIntProperty("apneaHypopneaIndex").notNull();
+        sample.addIntProperty("breathingEventProbability").notNull();
+        return sample;
     }
 
     private static Entity addWena3BehaviorSample(Schema schema, Entity user, Entity device) {
@@ -2457,6 +2510,14 @@ public class GBDaoGenerator {
         sample.addIntProperty("originStatus");
         sample.addDoubleProperty("arousalCharacter");
 
+        return sample;
+    }
+
+    private static Entity addHuaweiAltitudeSample(Schema schema, Entity user, Entity device) {
+        Entity sample = addEntity(schema, "HuaweiAltitudeSample");
+        addCommonTimeSampleProperties("AbstractTimeSample", sample, user, device);
+        sample.addLongProperty("lastTimestamp").notNull().index();
+        sample.addDoubleProperty("altitude").notNull();
         return sample;
     }
 
@@ -2851,6 +2912,7 @@ public class GBDaoGenerator {
 
     private static Entity addGenericHeartRateSample(Schema schema, Entity user, Entity device) {
         Entity heartRateSample = addEntity(schema, "GenericHeartRateSample");
+        heartRateSample.implementsSerializable();
         addCommonTimeSampleProperties("AbstractHeartRateSample", heartRateSample, user, device);
         heartRateSample.addIntProperty(SAMPLE_HEART_RATE).codeBeforeGetter(OVERRIDE).notNull();
         return heartRateSample;
@@ -3036,8 +3098,8 @@ public class GBDaoGenerator {
         return weightSampleF8;
     }
 
-    private static void generateSampleProvider(final Template template, final Entity entity) throws Exception {
-        final File outputDir = new File(OUTPUT_DIR + "/nodomain/freeyourgadget/gadgetbridge/devices");
+    private static void generateSampleProvider(final Template template, final Entity entity, final String outputDirPath) throws Exception {
+        final File outputDir = new File(outputDirPath + "/nodomain/freeyourgadget/gadgetbridge/devices");
         //noinspection ResultOfMethodCallIgnored
         outputDir.mkdirs();
         final Map<String, Object> root = new HashMap<>();

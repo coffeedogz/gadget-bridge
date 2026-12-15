@@ -59,6 +59,7 @@ import nodomain.freeyourgadget.gadgetbridge.R;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice.State;
 import nodomain.freeyourgadget.gadgetbridge.service.DeviceSupport;
+import nodomain.freeyourgadget.gadgetbridge.service.btle.actions.RequestMtuAction;
 import nodomain.freeyourgadget.gadgetbridge.service.btle.actions.WriteAction;
 import nodomain.freeyourgadget.gadgetbridge.util.GB;
 
@@ -91,6 +92,7 @@ public final class BtLEQueue implements Thread.UncaughtExceptionHandler {
     private CountDownLatch mWaitForServerActionResultLatch;
     private CountDownLatch mConnectionLatch;
     private BluetoothGattCharacteristic mWaitCharacteristic;
+    private volatile BtLEAction mWaitAction;
     private final NoThrowBluetoothGattCallback<InternalGattCallback> internalGattCallback;
     private final InternalGattServerCallback internalGattServerCallback;
     private final AbstractBTLEDeviceSupport mDeviceSupport;
@@ -191,6 +193,7 @@ public final class BtLEQueue implements Thread.UncaughtExceptionHandler {
                               }
                             }
                             mWaitCharacteristic = action.getCharacteristic();
+                            mWaitAction = action;
                             mWaitForActionResultLatch = new CountDownLatch(1);
                             if (LOG.isDebugEnabled()) {
                                 LOG.debug("exec: #{} for {} {}",
@@ -227,6 +230,7 @@ public final class BtLEQueue implements Thread.UncaughtExceptionHandler {
                 } finally {
                     mWaitForActionResultLatch = null;
                     mWaitCharacteristic = null;
+                    mWaitAction = null;
                 }
             }
             LOG.debug("mDispatchThread: thread {} finished", getThreadLabel());
@@ -283,7 +287,7 @@ public final class BtLEQueue implements Thread.UncaughtExceptionHandler {
         LOG.error("exception in thread {} (threadId={})", t.getName(), t.getId(), e);
 
         // TODO implement actual exception handling for mDispatchThread and mReceiverThread
-        new GBExceptionHandler(null, true).uncaughtException(t, e);
+        new GBExceptionHandler(true).uncaughtException(t, e);
     }
 
     @NonNull
@@ -348,7 +352,8 @@ public final class BtLEQueue implements Thread.UncaughtExceptionHandler {
 
     private boolean connectImp() {
         mPauseTransaction = false;
-        LOG.info("connectImp: Attempting to connect to {} ({})", mGbDevice.getAddress(), mGbDevice.getName());
+        final String connectionAddress = getConnectionAddress();
+        LOG.info("connectImp: Attempting to connect to {} at {} ({})", mGbDevice.getAddress(), connectionAddress, mGbDevice.getName());
         final boolean lowPower = GBApplication.getDevicePrefs(mGbDevice).getConnectionPriorityLowPower();
         // 30 seconds: the longest allowed ATT transaction timeout
         // 32 seconds: the longest allowed BLE connection timeout for an established  connection (supervision timeout)
@@ -359,7 +364,7 @@ public final class BtLEQueue implements Thread.UncaughtExceptionHandler {
         }, lowPower ? 45000L : 5000L);
 
         mBluetoothAdapter.cancelDiscovery();
-        BluetoothDevice remoteDevice = mBluetoothAdapter.getRemoteDevice(mGbDevice.getAddress());
+        BluetoothDevice remoteDevice = mBluetoothAdapter.getRemoteDevice(connectionAddress);
         if(!mSupportedServerServices.isEmpty()) {
             BluetoothManager bluetoothManager = (BluetoothManager) mContext.getSystemService(Context.BLUETOOTH_SERVICE);
             if (bluetoothManager == null) {
@@ -388,6 +393,19 @@ public final class BtLEQueue implements Thread.UncaughtExceptionHandler {
         }
 
         return mBluetoothGatt != null;
+    }
+
+    /**
+     * Returns the address for the GATT connection.
+     * <p>
+     * For a device with a rotating address, this is the address that the last scan found.
+     */
+    private String getConnectionAddress() {
+        final String volatileAddress = mGbDevice.getVolatileAddress();
+        if (volatileAddress != null && mGbDevice.getDeviceCoordinator().usesRotatingAddress()) {
+            return volatileAddress;
+        }
+        return mGbDevice.getAddress();
     }
 
     private void setDeviceConnectionState(final State newState) {
@@ -597,7 +615,7 @@ public final class BtLEQueue implements Thread.UncaughtExceptionHandler {
     private boolean checkCorrectBluetoothDevice(BluetoothDevice device) {
         //BluetoothDevice clientDevice = mBluetoothAdapter.getRemoteDevice(mGbDevice.getAddress());
 
-        if(!device.getAddress().equals(mGbDevice.getAddress())) { // != clientDevice && clientDevice != null) {
+        if(!device.getAddress().equals(getConnectionAddress())) { // != clientDevice && clientDevice != null) {
             LOG.warn("Ignoring request from wrong BluetoothDevice: {}", device.getAddress());
             return false;
         }
@@ -765,7 +783,14 @@ public final class BtLEQueue implements Thread.UncaughtExceptionHandler {
 
             final CountDownLatch latch = mWaitForActionResultLatch;
             if (latch != null) {
-                latch.countDown();
+                if (mWaitAction instanceof RequestMtuAction) {
+                    latch.countDown();
+                } else {
+                    // The MTU exchange was not requested by us (e.g. initiated by the device while a
+                    // read was pending): completing the pending action here would run the next
+                    // action too early, which then fails and aborts the whole transaction
+                    LOG.debug("onMtuChanged: not waiting for an MTU request, not completing {}", mWaitAction);
+                }
             }
         }
 

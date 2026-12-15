@@ -2,12 +2,118 @@
 
 <!-- For contributors: do not modify this file - the project maintainers will update it as needed -->
 
-#### Next version (WIP)
+#### Next release (WIP)
 
-* Initial support for Anker Soundcore Motion+, V20i
+* Initial support for Anko 43721177 and 43725717
+* Initial support for Baseus Bowie MC1
+* Initial support for Coospo H808S
+* Initial support for Garmin Montana 700
+* Initial support for Huawei Band A2, TalkBand B7
+* Initial support for iGPSPORT BSC300T
+* Initial support for Liu Jo Energy (MoYoung / Da Fit)
+* Initial support for Mijia Smart Neck and Shoulder Massager
+* Initial support for Realme Watch 5 (VeryFit)
+* Initial support for Redmi Buds 8 Lite
+* Initial support for Redmi Watch 6 Active
+* Initial support for Samsung Gear Fit
+* Initial support for Sennheiser MOMENTUM 3
+* Initial support for Shokz OpenFit Pro
+* Initial support for Soundpeats Q3 Pro
+* Initial support for Withings ScanWatch / ScanWatch Light / ScanWatch 2
+* Initial support for X9 Ultra (Wearfit)
+* Experimental support for Nothing Ear (open)
+* Experimental support for Realme Buds Air 6, T500 Pro
+* 1MORE SonoFlow (SE): Add noise control quick actions
+* Add automatic sync of loyalty cards
+* Amazfit Band 7: Map default watchface names
+* Avoid sending stale media state
+* Bangle.js: Add support for heart rate variance
+* Bangle.js: Fix health connect trigger on activity sync finish
+* Bangle.js: Send calendar reminders
+* Casio GBD-200: Migrate old paired devices to new implementation
+* Charts: Use material dropdown for generic metric selector
+* CMF Buds Pro 2: Enable low latency, ANC medium/adaptive
+* CMF Buds Pro 2: Enable spatial audio support
+* CMF Buds Pro 2: Find individual earbuds
+* CMF Buds: Custom equalizer bands
+* CMF Watch Pro 2/3: Fix auth key negotiation
+* Coospo: Expose live heart rate
+* Debug: Add database vacuum/defragmentation
+* Enable predictive back gesture
+* Find phone: Show the alert over the lock screen
+* FIT export: Ensure activity summary data is populated
+* Fix BLE scan termination when closing Gadgetbridge
+* Fix companion pairing from device card for some devices
+* Fix crash on Amazon Fire
+* Fix first heart rate sample not being used for average
+* Fix occasional crash when pairing new device
+* Fix zip backup metadata in release builds
+* Garmin CIRQA: Fix wear location configuration
+* Garmin Forerunner 235: Fix ML initialization
+* Garmin: Add charts for training status
+* Garmin: Add new dashboard widgets for ascent, descent, and dive readiness
+* Garmin: Enable ECG charts
+* Garmin: Fix accelerometer on some devices
+* Garmin: Fix conection on some older devices
+* Garmin: Fix custom target pace
+* Garmin: Generate turns from points in GPX track
+* H59: Add button action support
+* H59: Fix connection getting stuck due to MTU change
+* Health Connect: Fix heart rate synced twice on sync boundaries
+* Health Connect: Fix recording mode for some data types
+* Health Connect: Fix syncing multiple sleep sessions on the same hour
+* Health Connect: Sync basal metabolic rate
+* Huami: Fix activity parsing crash when trace logs are enabled
+* Huawei Band 10: Fix battery level
+* Huawei FreeBuds 6: Enable noise cancelling and ANC levels
+* Huawei: Enable ECG charts
+* Huawei: Fix automatic HR and SpO2 settings when forced
+* Huawei: Fix TruSleep PPG peak deltas decoding
+* Huawei: Fix workout sync on some watches
+* Huawei: Include capabilities in zip export / import
+* Huawei: Sync altitude data (no UI)
+* ID115: Add alarms
+* Mi Band 6: Improve workout details parsing
+* Nothing Ear/CMF Buds: Add noise control quick actions
+* Pebble: Add SpO2 support
+* Pebble: Fix connection sequence number reset
+* Pebble: Fix keyboard in app config
+* Replace initial permissions request with per-device permissions
+* Respect system animations being disabled
+* Test Device: Add ECG support
+* UNA Watch: Persist full workout FIT files
+* Update minSdk to 24 (Android 7 / Nougat)
+* Withings Steel HR: Bug fixes and improvements
+* Xiaomi-protobuf: Fix altitude decoding for some devices
+* Xiaomi-protobuf: Ignore invalid daily samples sent by the watch
+* Xiaomi-protobuf: Improve activity and workout sync
+* Zepp OS: Allow forwarding assistant voice to an external voice service
+* Zepp OS: Disable screenshots for Zepp OS 1.0 devices
+* Zepp OS: Fix display items on recent watches
+
+#### 2026.11.1
+
+* Charts: Show sleep period chart total last, below a divider
+* Dashboard: Center axis labels under their bars
+* Dashboard: Fix manage widgets setting
+* Dashboard: Fix tiles reshuffling on long press
+* Dashboard: Improve support for large font sizes
+* Dashboard: Show awake sleep in the day widget
+* Dashboard: Use HRV weekly average chart color for the line
+* Dashboard: Use the sleep chart theme colors in widgets
+* Endurain: Fix SSO login callback
+* Fix crash on weather processing on Android < 13
+* Garmin: Fix regression in web request URL encoding
+* Health Connect: Fix skin temperature deltas relative to the baseline
+* Zepp OS: Improve BTBR packet handling
+
+#### 2026.11.0
+
+* Initial support for Anker Soundcore Motion+, R50i NC, V20i
 * Initial support for Bettdow FB051 (MoYoung / Da Fit)
 * Initial support for Beurer BM59
 * Initial support for BRAZ/7HARRY (FitPro)
+* Initial support for Casio GG-B100
 * Initial support for Colmi P10
 * Initial support for Fire-Boltt 069, KW19-B, Ninja Phantom (MoYoung / Da Fit)
 * Initial support for GE Fit Plus (QN-Scale)
@@ -18,11 +124,14 @@
 * Initial support for some other iTag versions
 * Initial support for T70 (GloryFit)
 * Initial support for Teufel Mynd
-* Initial support for Xiaomi Smart Band 11, Watch S5
+* Initial support for Xiaomi Smart Band 11, Smart Band 11 Active, Watch S5
 * Initial support for Yawell Y27 AI Health WatchPad
 * Initial support for Zeblaze Stratos 4 Pro
 * Experimental support for Anker Soundcore Space One
 * Experimental support for Concept2 PM5
+* Experimental support for Coros Pace 3
+* Experimental support for Garmin Quatix 7 / 7X
+* Experimental support for Segway Ninebot F2 Pro KickScooter
 * Experimental support for 15 Anker Soundcore devices
 * Refresh design for alarms list and details
 * Refresh design for app manager
@@ -81,6 +190,7 @@
 * Deprecate SMS Receiver
 * Device list: Fix some crashes and resets
 * Discovery: Add device candidate details screen
+* Dismiss the welcome screen after the first device is paired
 * DJI Osmo Action 4: Add camera gallery via Wi-Fi
 * Do not display changelog on the very first run
 * Endurain: Add support for Endurain 0.20
@@ -95,6 +205,7 @@
 * Fix some settings in subscreens not working
 * Fossil: Add quick settings
 * Garmin: Add card item to send waypoints
+* Garmin: Add Intent API to send watch messages
 * Garmin: Add notification for app and watch crashes on debug builds
 * Garmin: Add support for custom apps for navigation and loyalty cards
 * Garmin: Add workout templates extra reps, load category
@@ -103,6 +214,7 @@
 * Garmin: Display workout set exercise name if available
 * Garmin: Dynamically check music and find devices capabilities
 * Garmin: Estimate sleep for older watches
+* Garmin: Fix request MIME type for some web requests
 * Garmin: Fix workout templates step names
 * Garmin: Improve JSON request decoding
 * Garmin: Improve PRG install process
@@ -113,6 +225,7 @@
 * Garmin: Send waypoints from Plus Codes
 * H59: Add notification and incoming call support
 * Health Connect: Do not sync samples with a timestamp in the future
+* Health Connect: Export strength workout sets as exercise segments
 * Health Connect: Implement deletion of activities
 * Health Connect: Map aerobics to exercise class and CrossFit to boot camp
 * Health Connect: Skip weight samples with a value of zero
@@ -120,6 +233,7 @@
 * Huami / Zepp OS: Fix elevation correction
 * Huami: Enable SpO2 / Stress / PAI for devices that have it
 * Huami: Fix overlapping sleep sessions
+* Huami: Fix parsing of accelerometer data for older non-Zepp-OS devices
 * Huawei: Enable Sleep Breath feature
 * Hydration: Refresh dashboard after manual entry
 * iGPSPORT: Always send notification name and content
@@ -128,6 +242,7 @@
 * Maps: Fix tiles on preference change
 * Mi Body Composition Scale: Fix missing impedance
 * Mi Watch Color Sport: Improve workout parsing
+* Navigation: Optional arrow in generic navigation notifications
 * Notifications: Add Khmer and Thai transliterations
 * Notifications: Allow forwarding local-only notifications
 * Notifications: Allow ignoring app list for VoIP calls
@@ -136,8 +251,11 @@
 * Oppo Headphones: Add ANC level support
 * Oppo Headphones: Add quick controls
 * Pebble: Add preference for choosing which app store to use
+* Pebble: Allow starting/activating apps and watchfaces from the app manager
 * Pebble: Fix back button closing the app store
 * Pebble: Fix double-counting insets in the app store WebView
+* Pebble: Pebble: Add tab for app/watchface updates to app manager
+* Polar H9/H10: Enable support for live data
 * Quick Settings: Long press to device settings
 * Rename "Keep activity data on device" developer setting
 * Revamp app notifications configuration
@@ -153,6 +271,7 @@
 * Test Device: Fix feature overrides when multiple test devices exist
 * Test device: Fix test HR samples
 * Test device: Improve configuration of enabled features
+* Test Device: Improve random data generation
 * Throttle device list updates
 * Update some old dialogs to Material 3
 * Weather: Optimise solar calculations
@@ -168,6 +287,7 @@
 * Workouts: Add statistics overview
 * Workouts: Simplify weight column for whole KGs
 * Workouts: Update filter screen to Material 3
+* Xiaomi-protobuf: Add Intent API to send watch messages
 * Xiaomi-protobuf: Add settings for irregular heart rhythm alert and sleep breathing rate
 * Xiaomi-protobuf: Always allow raw summary, details and GPS sharing
 * Xiaomi-protobuf: Fix NPE when fetching body energy samples
@@ -180,6 +300,7 @@
 * Yawell/Colmi: Fix sync getting stuck and blocking calls
 * Zepp OS: Allow importing shared workout template JSON
 * Zepp OS: Enable HRV if BioCharge app is available
+* Zepp OS: Export swim intervals as FIT length records
 * Zepp OS: Optimise notification image conversion
 * Zepp OS: Respect notification picture orientation
 * Zepp OS: Sync calendar from watch to phone

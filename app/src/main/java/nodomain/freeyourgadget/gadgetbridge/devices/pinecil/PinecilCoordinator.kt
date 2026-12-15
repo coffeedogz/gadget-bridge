@@ -40,8 +40,8 @@ class PinecilCoordinator : AbstractBLEDeviceCoordinator() {
 
     override fun getBondingStyle(): Int = BONDING_STYLE_LAZY
 
-    override fun getDeviceSupportClass(device: GBDevice): Class<out DeviceSupport> =
-        PinecilDeviceSupport::class.java
+    override fun createDeviceSupport(device: GBDevice): DeviceSupport =
+        PinecilDeviceSupport()
 
     override fun getDeviceNameResource(): Int = R.string.devicetype_pinecil
 

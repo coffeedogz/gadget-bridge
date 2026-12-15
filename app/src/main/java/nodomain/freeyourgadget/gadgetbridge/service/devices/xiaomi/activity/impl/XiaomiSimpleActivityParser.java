@@ -16,6 +16,8 @@
     along with this program.  If not, see <https://www.gnu.org/licenses/>. */
 package nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.activity.impl;
 
+import android.content.Context;
+
 import static nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries.SWIM_STYLE;
 import static nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries.TIME_END;
 import static nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries.TIME_START;
@@ -36,7 +38,6 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.IntPredicate;
 
-import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.activities.workouts.entries.ActivitySummaryProgressEntry;
 import nodomain.freeyourgadget.gadgetbridge.devices.xiaomi.XiaomiWorkoutType;
 import nodomain.freeyourgadget.gadgetbridge.entities.BaseActivitySummary;
@@ -67,13 +68,13 @@ public class XiaomiSimpleActivityParser {
         this.dataEntries = dataEntries;
     }
 
-    public void parse(final BaseActivitySummary summary, final ByteBuffer buf) {
+    public void parse(final Context context, final BaseActivitySummary summary, final ByteBuffer buf) {
         final ActivitySummaryData summaryData = new ActivitySummaryData();
 
         final byte[] header = new byte[headerSize];
         buf.get(header);
 
-        LOG.debug("Header: {}", GB.hexdump(header));
+        LOG.trace("Header: {}", GB.lazyHexdump(header));
 
         final Map<String, Number> hrZones = new HashMap<>(5);
 
@@ -85,11 +86,11 @@ public class XiaomiSimpleActivityParser {
             final Number value = dataEntry.get(buf);
             final int fieldSize = buf.position() - before;
             if (value == null) {
-                LOG.debug("Field {} = {} unknown bytes, skipping", i, fieldSize);
+                LOG.trace("Field {} = {} unknown bytes, skipping", i, fieldSize);
                 continue;
             }
 
-            LOG.debug("Field {} = {} as {} ({}b)", i, value, dataEntry, fieldSize);
+            LOG.trace("Field {} = {} as {} ({}b)", i, value, dataEntry, fieldSize);
 
             // Each bit in the header marks whether the data is valid or not, in order of the fields
             final boolean validData = (header[i / 8] & (1 << (7 - (i % 8)))) != 0;
@@ -153,8 +154,8 @@ public class XiaomiSimpleActivityParser {
                     final int zoneTime = Objects.requireNonNull(hrZones.get(zoneKey)).intValue();
 
                     final int resolvedColor;
-                    if (zoneColor != 0 && GBApplication.getContext() != null) {
-                        resolvedColor = GBApplication.getContext().getResources().getColor(zoneColor);
+                    if (zoneColor != 0) {
+                        resolvedColor = context.getResources().getColor(zoneColor);
                     } else {
                         resolvedColor = 0;
                     }
@@ -239,13 +240,15 @@ public class XiaomiSimpleActivityParser {
             return this;
         }
 
+        /** Unsigned 16-bit value. */
         public Builder addShort(final String key, final String unit) {
-            dataEntries.add(new XiaomiSimpleDataEntry(key, unit, ByteBuffer::getShort));
+            dataEntries.add(new XiaomiSimpleDataEntry(key, unit, buf -> buf.getShort() & 0xffff));
             return this;
         }
 
+        /** Unsigned 16-bit value. */
         public Builder addShort(final String key, final String unit, final double multiplier) {
-            dataEntries.add(new XiaomiSimpleDataEntry(key, unit, ByteBuffer::getShort, multiplier));
+            dataEntries.add(new XiaomiSimpleDataEntry(key, unit, buf -> buf.getShort() & 0xffff, multiplier));
             return this;
         }
 
