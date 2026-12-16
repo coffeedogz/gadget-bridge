@@ -443,6 +443,53 @@ public class WorkoutDetailsParserTest {
         assertEquals(Integer.valueOf(79), infos.get(2).getStrokes());
     }
 
+    @Test
+    public void testMergeOntoTrackPreservesRowingPhaseMetadata() {
+        final int ts1 = 1700005000;
+        final int ts2 = ts1 + 350;
+        final int ts3 = ts2 + 400;
+        final byte[] bytes = buildBytes(4,
+                new Segment(ts1, new int[][]{
+                        {140, 0, 32},
+                        {142, 0, 33},
+                }, 0x81, 48),
+                new Segment(ts2, new int[][]{
+                        {110, 0, 0},
+                        {108, 0, 0},
+                }, 0x82, 0),
+                new Segment(ts3, new int[][]{
+                        {150, 0, 36},
+                        {152, 0, 37},
+                        {154, 0, 38},
+                }, 0x81, 79));
+        final XiaomiActivityFileId fileId = makeFileId(4);
+        final ActivityTrack detailsTrack = new WorkoutDetailsParser().getActivityTrack(fileId, bytes);
+        final ActivityTrack gpsTrack = new ActivityTrack();
+        for (final int ts : new int[]{ts1, ts1 + 1, ts2, ts2 + 1, ts3, ts3 + 1, ts3 + 2}) {
+            gpsTrack.addTrackPoint(new ActivityPoint(new Date(ts * 1000L)));
+        }
+
+        assertNotNull(detailsTrack);
+        assertEquals(3, detailsTrack.getSegments().size());
+
+        WorkoutDetailsParser.mergeOntoTrack(gpsTrack, fileId, bytes);
+
+        assertEquals(3, gpsTrack.getSegments().size());
+        assertEquals(2, gpsTrack.getSegments().get(0).size());
+        assertEquals(2, gpsTrack.getSegments().get(1).size());
+        assertEquals(3, gpsTrack.getSegments().get(2).size());
+        final List<ActivityTrack.SegmentInfo> infos = gpsTrack.getSegmentInfos();
+        assertEquals(ActivityTrack.SegmentIntensity.ACTIVE, infos.get(0).getIntensity());
+        assertEquals(ActivityTrack.SegmentIntensity.REST, infos.get(1).getIntensity());
+        assertEquals(ActivityTrack.SegmentIntensity.ACTIVE, infos.get(2).getIntensity());
+        assertTrue(infos.get(0).isLap());
+        assertTrue(infos.get(1).isLap());
+        assertTrue(infos.get(2).isLap());
+        assertEquals(Integer.valueOf(48), infos.get(0).getStrokes());
+        assertNull(infos.get(1).getStrokes());
+        assertEquals(Integer.valueOf(79), infos.get(2).getStrokes());
+    }
+
     private static List<WorkoutDetailRecord> records(final XiaomiActivityFileId id, final byte[] bytes) {
         return WorkoutDetailsParser.parseBytes(id, bytes);
     }

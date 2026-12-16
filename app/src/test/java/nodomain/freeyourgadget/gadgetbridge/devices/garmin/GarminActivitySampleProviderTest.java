@@ -76,6 +76,33 @@ public class GarminActivitySampleProviderTest extends TestBase {
     }
 
     @Test
+    public void testBoundarySampleGettersUseNormalizedShiftedTimestamps() {
+        GarminActivitySampleProvider sampleProvider = new GarminActivitySampleProvider(dummyGBDevice, daoSession);
+        User user = DBHelper.getUser(daoSession);
+        Device device = DBHelper.getDevice(dummyGBDevice, daoSession);
+        int normalizedTimestamp = timestamp("2026-03-06T05:00:00Z");
+        int rawTimestamp = normalizedTimestamp + 60;
+
+        sampleProvider.addGBActivitySample(createGarminSample(
+                sampleProvider,
+                rawTimestamp,
+                120,
+                120,
+                42,
+                user,
+                device
+        ));
+
+        assertEquals(normalizedTimestamp, sampleProvider.getLatestActivitySample().getTimestamp());
+        assertEquals(normalizedTimestamp, sampleProvider.getLatestActivitySample(normalizedTimestamp).getTimestamp());
+        assertEquals(normalizedTimestamp, sampleProvider.getFirstActivitySample().getTimestamp());
+        assertEquals(
+                normalizedTimestamp,
+                sampleProvider.getFirstActivitySample(normalizedTimestamp - 1).getTimestamp()
+        );
+    }
+
+    @Test
     public void testGarminActivitySamplesKeepBaselineAcrossShiftedMidnightGap() {
         TimeZone defaultTimeZone = TimeZone.getDefault();
         TimeZone.setDefault(TimeZone.getTimeZone("America/New_York"));

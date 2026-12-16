@@ -128,6 +128,13 @@ public class WorkoutVo2MaxSampleProviderTest extends TestBase {
     }
 
     @Test
+    public void firstSampleAfterIncludesSampleOneMillisecondAfterTimestamp() {
+        final Vo2MaxSample first = provider.getFirstSampleAfter(WALK_START - 1);
+        assertNotNull(first);
+        assertEquals(WALK_START, first.getTimestamp());
+    }
+
+    @Test
     public void reparsedJsonIsNotPersisted() {
         provider.getAllSamples(0, Long.MAX_VALUE);
         provider.getLatestSample();

@@ -50,10 +50,10 @@ object AscentWidget : MetricWidget<AscentWidget.Data>() {
     override val icon = R.drawable.ic_north_east
     override val chartTab = "genericmetrics"
 
-    override fun chartMode(variant: WidgetVariant): String = MetricSample.Metric.DAILY_TOTAL_ASCENT.name
+    override fun chartMode(variant: WidgetVariant): String = MetricSample.Metric.CUMULATIVE_TOTAL_ASCENT.name
 
     override fun isSupportedBy(device: GBDevice): Boolean =
-        GenericMetricSampleProvider.supportsMetrics(device, MetricSample.Metric.DAILY_TOTAL_ASCENT)
+        GenericMetricSampleProvider.supportsMetrics(device, MetricSample.Metric.CUMULATIVE_TOTAL_ASCENT)
 
     override suspend fun loadData(scope: WidgetDataScope, config: WidgetConfig): Data {
         var value = -1f
@@ -61,7 +61,7 @@ object AscentWidget : MetricWidget<AscentWidget.Data>() {
             scope.db { db ->
                 for (dev in scope.devices) {
                     val sample = GenericMetricSampleProvider.getLatestMetricSample(
-                        db, dev, MetricSample.Metric.DAILY_TOTAL_ASCENT,
+                        db, dev, MetricSample.Metric.CUMULATIVE_TOTAL_ASCENT,
                         scope.query.timeFrom * 1000L, scope.query.timeTo * 1000L
                     )
                     if (sample != null) {
@@ -107,7 +107,7 @@ object AscentWidget : MetricWidget<AscentWidget.Data>() {
             scope.db { db ->
                 scope.devices.flatMap { dev ->
                     GenericMetricSampleProvider.getMetricSamples(
-                        db, dev, MetricSample.Metric.DAILY_TOTAL_ASCENT, from, to
+                        db, dev, MetricSample.Metric.CUMULATIVE_TOTAL_ASCENT, from, to
                     ).map { TimedValue(it.timestamp / 1000L, it.metricScore.toFloat()) }
                 }
             }

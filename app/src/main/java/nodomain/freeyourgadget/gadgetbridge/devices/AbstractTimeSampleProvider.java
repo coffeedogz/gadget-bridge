@@ -202,6 +202,24 @@ public abstract class AbstractTimeSampleProvider<T extends AbstractTimeSample> i
         return samples.get(0);
     }
 
+    @Nullable
+    @Override
+    public T getFirstSampleAfter(final long timestamp) {
+        final QueryBuilder<T> qb = getSampleDao().queryBuilder();
+        final Device dbDevice = DBHelper.findDevice(getDevice(), getSession());
+        if (dbDevice == null) {
+            return null;
+        }
+        qb.where(getDeviceIdentifierSampleProperty().eq(dbDevice.getId()), getTimestampSampleProperty().gt(timestamp))
+                .orderAsc(getTimestampSampleProperty()).limit(1);
+        applyAdditionalFilters(qb);
+        final List<T> samples = qb.build().list();
+        if (samples.isEmpty()) {
+            return null;
+        }
+        return samples.get(0);
+    }
+
     /**
      * Detaches all samples of this type from the session. Changes to them may not be
      * written back to the database.

@@ -230,31 +230,32 @@ public class GarminWorkoutParser implements ActivitySummaryParser {
     }
 
     public void reset() {
-        timesInZone.clear();
+        activity = null;
         activityPoints.clear();
-        session = null;
         allSessions.clear();
-        sport = null;
-        userMetrics = null;
-        userProfile = null;
-        physiologicalMetrics = null;
+        batteryEnd = null;
+        batteryStart = null;
+        deviceInfos.clear();
+        diveGases.clear();
         diveLaps.clear();
         diveSettings = null;
         diveSummary = null;
-        diveGases.clear();
         diveTanks.clear();
-        sets.clear();
-        laps.clear();
-        workoutSteps.clear();
-        deviceInfos.clear();
-        batteryStart = null;
-        batteryEnd = null;
-        ebikeBatteryStart = null;
         ebikeBatteryEnd = null;
-        workout = null;
-        fileId = null;
+        ebikeBatteryStart = null;
         fileCreator = null;
-        activity = null;
+        fileId = null;
+        genericMetricSamples.clear();
+        laps.clear();
+        physiologicalMetrics = null;
+        session = null;
+        sets.clear();
+        sport = null;
+        timesInZone.clear();
+        userMetrics = null;
+        userProfile = null;
+        workout = null;
+        workoutSteps.clear();
     }
 
     public boolean handleRecord(final RecordData record) {
@@ -268,6 +269,8 @@ public class GarminWorkoutParser implements ActivitySummaryParser {
                     ebikeBatteryEnd = ebikeBattery;
                 }
             }
+            // FitImporter also needs FitRecord
+            return false;
         } else if (record instanceof FitSession fitSession) {
             LOG.debug("Session: {}", fitSession);
             allSessions.add(fitSession);
@@ -318,6 +321,8 @@ public class GarminWorkoutParser implements ActivitySummaryParser {
             } else {
                 userMetrics = metrics;
             }
+            // FitImporter also needs FitUserMetrics
+            return false;
         } else if (record instanceof FitDiveSummary newDiveSummary) {
             LOG.trace("Dive summary: {}", newDiveSummary);
             Integer referenceMesg = newDiveSummary.getReferenceMesg();
@@ -580,7 +585,7 @@ public class GarminWorkoutParser implements ActivitySummaryParser {
             } else if (ActivityKind.isDiving(activityKind)) {
                 // Hide speed for diving activities
             } else {
-                summaryData.add(SPEED_AVG, speedAvg.doubleValue() * 3600 / 1000, UNIT_KMPH);
+                summaryData.add(SPEED_AVG, speedAvg.doubleValue() , UNIT_METERS_PER_SECOND);
             }
         }
 
@@ -596,7 +601,7 @@ public class GarminWorkoutParser implements ActivitySummaryParser {
             } else if (ActivityKind.isDiving(activityKind)) {
                 // Hide speed for diving activities
             } else {
-                summaryData.add(SPEED_MAX, speedMax.doubleValue() * 3600 / 1000, UNIT_KMPH);
+                summaryData.add(SPEED_MAX, speedMax.doubleValue(), UNIT_METERS_PER_SECOND);
             }
         }
 

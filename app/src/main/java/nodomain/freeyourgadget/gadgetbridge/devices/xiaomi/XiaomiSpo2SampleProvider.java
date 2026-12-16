@@ -111,6 +111,15 @@ public class XiaomiSpo2SampleProvider extends AbstractSampleToTimeSampleProvider
     }
 
     @Nullable
+    @Override
+    public Spo2Sample getFirstSampleAfter(final long timestamp) {
+        return earliest(
+                super.getFirstSampleAfter(timestamp),
+                convertManualSample(manualSampleProvider.getFirstSampleAfter(XiaomiManualSampleProvider.TYPE_SPO2, timestamp))
+        );
+    }
+
+    @Nullable
     private static Spo2Sample latest(@Nullable final Spo2Sample first, @Nullable final Spo2Sample second) {
         if (first == null) {
             return second;

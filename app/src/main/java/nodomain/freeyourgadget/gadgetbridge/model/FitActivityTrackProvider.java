@@ -112,15 +112,27 @@ public class FitActivityTrackProvider implements ActivityTrackProvider {
         long nextLapStart = laps.size() > 1 ? laps.get(1).getStartTime() : Long.MAX_VALUE;
         while (records.hasNext()) {
             FitRecord record = records.next();
-            if (record.getComputedTimestamp() >= nextLapStart) {
+            final Long recordTimestamp = record.getComputedTimestamp();
+            if (recordTimestamp == null) {
+                // A record without a timestamp cannot be placed on the activity timeline.
+                continue;
+            }
+            if (recordTimestamp >= nextLapStart) {
                 // Advance past every lap this record has already crossed — this skips
                 // empty laps that own no records — then open one segment for the lap we
                 // land on, carrying that lap's metadata.
                 while (lapIdx + 1 < laps.size()
-                        && record.getComputedTimestamp() >= laps.get(lapIdx + 1).getStartTime()) {
+                        && recordTimestamp >= laps.get(lapIdx + 1).getStartTime()) {
                     lapIdx++;
                 }
-                activityTrack.startNewSegment(segmentInfoFromLap(laps.get(lapIdx)));
+                final ActivityTrack.SegmentInfo segmentInfo = segmentInfoFromLap(laps.get(lapIdx));
+                final List<ActivityPoint> currentSegment = activityTrack.getSegments()
+                        .get(activityTrack.getSegments().size() - 1);
+                if (currentSegment.isEmpty()) {
+                    activityTrack.setCurrentSegmentInfo(segmentInfo);
+                } else {
+                    activityTrack.startNewSegment(segmentInfo);
+                }
                 nextLapStart = (lapIdx + 1 < laps.size())
                         ? laps.get(lapIdx + 1).getStartTime() : Long.MAX_VALUE;
             }

@@ -93,6 +93,58 @@ public class HydrationSampleProvider extends AbstractTimeSampleProvider<GenericH
     }
 
     /**
+     * Returns the total volume and latest entry timestamp for each day between {@code fromDay}
+     * and {@code toDay}, both inclusive, as yyyyMMdd. Days without entries are not included.
+     */
+    @NonNull
+    public Map<Integer, DaySummary> getDaySummaries(final int fromDay, final int toDay) {
+        final Device dbDevice = DBHelper.findDevice(getDevice(), getSession());
+        if (dbDevice == null) {
+            return Collections.emptyMap();
+        }
+
+        final String sql = String.format(
+            "SELECT %2$s, SUM(%3$s), MAX(%5$s) FROM %1$s WHERE %4$s = ? AND %2$s >= ? AND %2$s <= ? GROUP BY %2$s",
+            GenericHydrationSampleDao.TABLENAME,
+            GenericHydrationSampleDao.Properties.Day.columnName,
+            GenericHydrationSampleDao.Properties.VolumeMl.columnName,
+            GenericHydrationSampleDao.Properties.DeviceId.columnName,
+            GenericHydrationSampleDao.Properties.Timestamp.columnName
+        );
+
+        final Map<Integer, DaySummary> summaries = new TreeMap<>();
+        final String[] args = {
+            String.valueOf(dbDevice.getId()),
+            String.valueOf(fromDay),
+            String.valueOf(toDay)
+        };
+        try (Cursor c = getSession().getDatabase().rawQuery(sql, args)) {
+            while (c.moveToNext()) {
+                summaries.put(c.getInt(0), new DaySummary(c.getDouble(1), c.getLong(2)));
+            }
+        }
+        return summaries;
+    }
+
+    public static final class DaySummary {
+        private final double totalMl;
+        private final long lastEntryTimestamp;
+
+        private DaySummary(final double totalMl, final long lastEntryTimestamp) {
+            this.totalMl = totalMl;
+            this.lastEntryTimestamp = lastEntryTimestamp;
+        }
+
+        public double getTotalMl() {
+            return totalMl;
+        }
+
+        public long getLastEntryTimestamp() {
+            return lastEntryTimestamp;
+        }
+    }
+
+    /**
      * Returns the total volume in mL for the day (passed as yyyyMMdd).
      */
     public double getDayTotal(final int day) {

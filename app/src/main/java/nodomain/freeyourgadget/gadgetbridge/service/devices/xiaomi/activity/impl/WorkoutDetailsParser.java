@@ -27,6 +27,7 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.Date;
 import java.util.List;
 
@@ -260,13 +261,57 @@ public class WorkoutDetailsParser extends XiaomiActivityParser {
             applyMetricsToPoint(p, version, r);
         }
         addKilometreSplits(track, records);
-        if (byTs.isEmpty()) return;
-        for (final WorkoutDetailRecord r : byTs.values()) {
-            final ActivityPoint.Builder builder = new ActivityPoint.Builder(new Date(r.ts * 1000L));
-            applyMetrics(builder, version, r);
-            track.addTrackPoint(builder.build());
+        if (!byTs.isEmpty()) {
+            for (final WorkoutDetailRecord r : byTs.values()) {
+                final ActivityPoint.Builder builder = new ActivityPoint.Builder(new Date(r.ts * 1000L));
+                applyMetrics(builder, version, r);
+                track.addTrackPoint(builder.build());
+            }
+            track.sortPointsByTime();
         }
-        track.sortPointsByTime();
+        applySegmentMetadata(track, records);
+    }
+
+    private static void applySegmentMetadata(final ActivityTrack track,
+                                             final List<WorkoutDetailRecord> records) {
+        final List<WorkoutDetailRecord> segmentStarts = new ArrayList<>();
+        for (final WorkoutDetailRecord record : records) {
+            if (record.segmentStart) segmentStarts.add(record);
+        }
+        if (segmentStarts.isEmpty()) return;
+        segmentStarts.sort(Comparator.comparingInt(record -> record.ts));
+
+        final List<ActivityPoint> points = new ArrayList<>(track.getAllPoints());
+        points.sort(Comparator.comparing(ActivityPoint::getTime));
+        final List<List<ActivityPoint>> segments = new ArrayList<>();
+        final List<ActivityTrack.SegmentInfo> segmentInfos = new ArrayList<>();
+        List<ActivityPoint> currentSegment = new ArrayList<>();
+        segments.add(currentSegment);
+        segmentInfos.add(segmentInfoFor(segmentStarts.get(0)));
+
+        int nextSegmentStart = 1;
+        for (final ActivityPoint point : points) {
+            final long pointTs = point.getTime().getTime() / 1000L;
+            while (nextSegmentStart < segmentStarts.size()
+                    && segmentStarts.get(nextSegmentStart).ts <= pointTs) {
+                final ActivityTrack.SegmentInfo info = segmentInfoFor(segmentStarts.get(nextSegmentStart));
+                if (currentSegment.isEmpty()) {
+                    segmentInfos.set(segmentInfos.size() - 1, info);
+                } else {
+                    currentSegment = new ArrayList<>();
+                    segments.add(currentSegment);
+                    segmentInfos.add(info);
+                }
+                nextSegmentStart++;
+            }
+            currentSegment.add(point);
+        }
+        track.replaceSegments(segments, segmentInfos);
+    }
+
+    private static ActivityTrack.SegmentInfo segmentInfoFor(final WorkoutDetailRecord record) {
+        return new ActivityTrack.SegmentInfo(record.segmentIntensity, null,
+                record.segmentStrokes, true);
     }
 
     private static void applyMetricsToPoint(final ActivityPoint p,

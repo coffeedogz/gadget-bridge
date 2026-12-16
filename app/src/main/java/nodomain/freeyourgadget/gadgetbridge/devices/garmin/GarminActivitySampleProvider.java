@@ -83,6 +83,49 @@ public class GarminActivitySampleProvider extends AbstractSampleProvider<GarminA
         return new GarminActivitySample();
     }
 
+    @Nullable
+    @Override
+    public GarminActivitySample getLatestActivitySample() {
+        return normalizeBoundarySample(super.getLatestActivitySample());
+    }
+
+    @Nullable
+    @Override
+    public GarminActivitySample getLatestActivitySample(final int until) {
+        return normalizeBoundarySample(super.getLatestActivitySample(shiftBoundary(until, 60)));
+    }
+
+    @Nullable
+    @Override
+    public GarminActivitySample getFirstActivitySample() {
+        return normalizeBoundarySample(super.getFirstActivitySample());
+    }
+
+    @Nullable
+    @Override
+    public GarminActivitySample getFirstActivitySample(final int after) {
+        return normalizeBoundarySample(super.getFirstActivitySample(shiftBoundary(after, 60)));
+    }
+
+    @Nullable
+    private GarminActivitySample normalizeBoundarySample(@Nullable final GarminActivitySample rawSample) {
+        if (rawSample == null) {
+            return null;
+        }
+        final int normalizedTimestamp = rawSample.getTimestamp() - 60;
+        for (final GarminActivitySample sample : getAllActivitySamples(normalizedTimestamp, normalizedTimestamp)) {
+            if (sample.getTimestamp() == normalizedTimestamp) {
+                return sample;
+            }
+        }
+        return null;
+    }
+
+    private static int shiftBoundary(final int timestamp, final int seconds) {
+        final long shifted = (long) timestamp + seconds;
+        return (int) Math.max(Integer.MIN_VALUE, Math.min(Integer.MAX_VALUE, shifted));
+    }
+
     @Override
     protected List<GarminActivitySample> getGBActivitySamples(final int timestamp_from, final int timestamp_to) {
         LOG.trace(

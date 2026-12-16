@@ -5,6 +5,11 @@ import nodomain.freeyourgadget.gadgetbridge.model.ActivityKind
 import nodomain.freeyourgadget.gadgetbridge.model.SleepSession
 import nodomain.freeyourgadget.gadgetbridge.model.SleepStage
 
+data class SleepSessionTimestampBounds(
+    val firstStartTime: Long,
+    val lastEndTime: Long
+)
+
 /**
  * Provides whole sleep sessions for a device, for a given time range.
  */
@@ -16,6 +21,47 @@ interface SleepSessionProvider {
     fun getSleepSessions(tsFrom: Int, tsTo: Int): List<SleepSession>
 
     /**
+     * Returns the earliest session start and latest session end for sessions starting within
+     * [tsFrom, tsTo) (epoch seconds). Returned timestamps are epoch milliseconds.
+     *
+     * The default implementation searches bounded windows to avoid materializing every session in
+     * a large range at once. Providers with an indexed session source can override this method.
+     */
+    fun getSleepSessionTimestampBounds(tsFrom: Int, tsTo: Int): SleepSessionTimestampBounds? {
+        if (tsFrom >= tsTo) {
+            return null
+        }
+
+        var firstStartTime: Long? = null
+        var windowStart = tsFrom
+        while (windowStart < tsTo) {
+            val windowEnd = minOf(tsTo.toLong(), windowStart.toLong() + BOUNDS_SEARCH_WINDOW_SECONDS).toInt()
+            firstStartTime = getSleepSessions(windowStart, windowEnd).minOfOrNull { it.startTime }
+            if (firstStartTime != null) {
+                break
+            }
+            windowStart = windowEnd
+        }
+
+        var lastEndTime: Long? = null
+        var windowEnd = tsTo
+        while (windowEnd > tsFrom) {
+            val windowStart = maxOf(tsFrom.toLong(), windowEnd.toLong() - BOUNDS_SEARCH_WINDOW_SECONDS).toInt()
+            lastEndTime = getSleepSessions(windowStart, windowEnd).maxOfOrNull { it.endTime }
+            if (lastEndTime != null) {
+                break
+            }
+            windowEnd = windowStart
+        }
+
+        return if (firstStartTime != null && lastEndTime != null) {
+            SleepSessionTimestampBounds(firstStartTime, lastEndTime)
+        } else {
+            null
+        }
+    }
+
+    /**
      * Returns all sleep sessions with their midpoint within [tsFrom, tsTo) (epoch seconds), in full.
      */
     fun getSleepSessionsCenteredIn(tsFrom: Int, tsTo: Int): List<SleepSession> {
@@ -25,6 +71,7 @@ interface SleepSessionProvider {
 
     companion object {
         private const val MAX_SESSION_SECONDS: Int = 24 * 60 * 60
+        private const val BOUNDS_SEARCH_WINDOW_SECONDS: Long = 30L * 24 * 60 * 60
 
         /**
          * Whether the midpoint of the session is within [tsFrom, tsTo) (epoch seconds).

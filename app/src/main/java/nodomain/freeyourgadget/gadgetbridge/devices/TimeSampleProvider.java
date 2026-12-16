@@ -96,4 +96,30 @@ public interface TimeSampleProvider<T extends TimeSample> {
      */
     @Nullable
     T getFirstSample();
+
+    /**
+     * Returns the sample with the lowest timestamp strictly after the given timestamp, or null if none.
+     *
+     * @param timestamp the exclusive lower timestamp bound, in milliseconds
+     * @return the first sample after the timestamp, or null if none is found
+     */
+    @Nullable
+    default T getFirstSampleAfter(final long timestamp) {
+        if (timestamp == Long.MAX_VALUE) {
+            return null;
+        }
+
+        final T latestSample = getLatestSample();
+        if (latestSample == null || latestSample.getTimestamp() <= timestamp) {
+            return null;
+        }
+
+        T firstSample = null;
+        for (final T sample : getAllSamples(timestamp, latestSample.getTimestamp())) {
+            if (sample.getTimestamp() > timestamp && (firstSample == null || sample.getTimestamp() < firstSample.getTimestamp())) {
+                firstSample = sample;
+            }
+        }
+        return firstSample;
+    }
 }

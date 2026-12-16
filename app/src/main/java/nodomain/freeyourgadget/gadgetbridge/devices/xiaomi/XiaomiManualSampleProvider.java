@@ -122,4 +122,22 @@ public class XiaomiManualSampleProvider extends AbstractTimeSampleProvider<Xiaom
         }
         return samples.get(0);
     }
+
+    @Nullable
+    public XiaomiManualSample getFirstSampleAfter(final int type, final long timestamp) {
+        final QueryBuilder<XiaomiManualSample> qb = getSampleDao().queryBuilder();
+        final Device dbDevice = DBHelper.findDevice(getDevice(), getSession());
+        if (dbDevice == null) {
+            return null;
+        }
+        qb.where(getDeviceIdentifierSampleProperty().eq(dbDevice.getId()))
+                .where(XiaomiManualSampleDao.Properties.Timestamp.gt(timestamp))
+                .where(XiaomiManualSampleDao.Properties.Type.eq(type))
+                .orderAsc(getTimestampSampleProperty()).limit(1);
+        final List<XiaomiManualSample> samples = qb.build().list();
+        if (samples.isEmpty()) {
+            return null;
+        }
+        return samples.get(0);
+    }
 }

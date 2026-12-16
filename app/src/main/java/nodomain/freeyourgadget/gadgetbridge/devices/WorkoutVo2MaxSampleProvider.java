@@ -76,7 +76,7 @@ public class WorkoutVo2MaxSampleProvider implements Vo2MaxSampleProvider<Vo2MaxS
         final QueryBuilder<BaseActivitySummary> qb = summaryDao.queryBuilder();
         qb.where(BaseActivitySummaryDao.Properties.DeviceId.eq(dbDevice.getId()))
                 .where(BaseActivitySummaryDao.Properties.StartTime.gt(new Date(timestampFrom)))
-                .where(BaseActivitySummaryDao.Properties.StartTime.lt(new Date(timestampTo)));
+                .where(BaseActivitySummaryDao.Properties.StartTime.le(new Date(timestampTo)));
         whereMayHaveVo2Max(qb);
         qb.orderAsc(BaseActivitySummaryDao.Properties.StartTime);
 

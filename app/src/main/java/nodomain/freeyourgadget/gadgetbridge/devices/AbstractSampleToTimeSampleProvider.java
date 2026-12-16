@@ -109,6 +109,19 @@ public abstract class AbstractSampleToTimeSampleProvider<T extends TimeSample, S
         return convertSample(firstSample);
     }
 
+    @Nullable
+    @Override
+    public T getFirstSampleAfter(final long timestamp) {
+        if (timestamp >= Integer.MAX_VALUE * 1000L) {
+            return null;
+        }
+        if (timestamp < Integer.MIN_VALUE * 1000L) {
+            return convertSample(getFirstActivitySample());
+        }
+        final int after = (int) Math.floorDiv(timestamp, 1000L);
+        return convertSample(getFirstActivitySampleAfter(after));
+    }
+
     /**
      * Same as the one from AbstractSampleProvider but with added getFilterColumn
      */
@@ -181,6 +194,31 @@ public abstract class AbstractSampleToTimeSampleProvider<T extends TimeSample, S
         final Property deviceProperty = abstractSampleProvider.getDeviceIdentifierSampleProperty();
         qb.where(deviceProperty.eq(dbDevice.getId())).orderAsc(abstractSampleProvider.getTimestampSampleProperty()).limit(1);
         qb.where(qb.and(getFilterColumn().isNotNull(), getFilterColumn().gt(0)));
+        final List<S> samples = qb.build().list();
+        if (samples.isEmpty()) {
+            return null;
+        }
+        final S sample = samples.get(0);
+        sample.setProvider(mSampleProvider);
+        return sample;
+    }
+
+    @Nullable
+    private S getFirstActivitySampleAfter(final int after) {
+        if (!(mSampleProvider instanceof AbstractSampleProvider<S> abstractSampleProvider)) {
+            return null;
+        }
+        final QueryBuilder<S> qb = abstractSampleProvider.getSampleDao().queryBuilder();
+        final Device dbDevice = DBHelper.findDevice(getDevice(), getSession());
+        if (dbDevice == null) {
+            return null;
+        }
+        final Property deviceProperty = abstractSampleProvider.getDeviceIdentifierSampleProperty();
+        final Property timestampProperty = abstractSampleProvider.getTimestampSampleProperty();
+        qb.where(timestampProperty.gt(after))
+                .where(deviceProperty.eq(dbDevice.getId()))
+                .where(qb.and(getFilterColumn().isNotNull(), getFilterColumn().gt(0)))
+                .orderAsc(timestampProperty).limit(1);
         final List<S> samples = qb.build().list();
         if (samples.isEmpty()) {
             return null;
