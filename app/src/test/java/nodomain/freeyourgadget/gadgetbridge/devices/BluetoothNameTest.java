@@ -114,6 +114,9 @@ public class BluetoothNameTest extends TestBase {
             put("R3Max(ID-FC45)", DeviceType.BLACKVIEW_R3MAX); // matrix
             put("S10", DeviceType.QECNATO_S10);
             put("S52", DeviceType.S52);
+            put("H59 Ultra", DeviceType.LIGE_H59_ULTRA);
+            put("H59 Ultra(ID-33F6)", DeviceType.LIGE_H59_ULTRA);
+            put("H59 Ultra (ID-33F6)", DeviceType.LIGE_H59_ULTRA);
             put("ZL02D", DeviceType.ZL02D);
             put("LIUJO ENERGY", DeviceType.LIU_JO_ENERGY); // #7521
             put("R11C_B200", DeviceType.YAWELL_R11);

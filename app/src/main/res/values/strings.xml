@@ -5907,6 +5907,7 @@ The result is the average of all the measurements.</string>
     <string name="devicetype_y6" translatable="false">Y6</string>
     <string name="devicetype_y66" translatable="false">Y66</string>
     <string name="devicetype_t70" translatable="false">T70</string>
+    <string name="devicetype_lige_h59_ultra" translatable="false">LIGE H59 Ultra</string>
     <string name="devicetype_d3" translatable="false">D3</string>
     <string name="devicetype_hifuture_zone2" translatable="false">HiFuture Zone 2</string>
     <string name="devicetype_s52" translatable="false">S52</string>

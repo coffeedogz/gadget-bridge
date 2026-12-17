@@ -293,6 +293,7 @@ import nodomain.freeyourgadget.gadgetbridge.devices.gloryfit.watches.HaylouWatch
 import nodomain.freeyourgadget.gadgetbridge.devices.gloryfit.watches.HiFutureZone2Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.gloryfit.watches.ImikiFrame2Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.gloryfit.watches.KieslectCallingSmartwatchKrProCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.gloryfit.watches.LigeH59UltraCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.gloryfit.watches.OukitelBT103Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.gloryfit.watches.QecnatoS10Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.gloryfit.watches.R1Coordinator;
@@ -1288,6 +1289,7 @@ public enum DeviceType {
     Y6(Y6Coordinator::new),
     Y66(Y66Coordinator::new),
     T70(T70Coordinator::new),
+    LIGE_H59_ULTRA(LigeH59UltraCoordinator::new),
     DM58(DM58Coordinator::new),
     REALME_BUDS_T110(RealmeBudsT110Coordinator::new),
     REALME_BUDS_T100(RealmeBudsT100Coordinator::new),
