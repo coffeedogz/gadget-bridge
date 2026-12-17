@@ -131,8 +131,18 @@ class GloryFitFetcher(val mSupport: GloryFitSupport) {
     }
 
     fun handleSleepInfo(value: ByteArray) {
+        if (value.size < 2) {
+            LOG.warn("Ignoring short sleep info payload {}", value.toHexString())
+            return
+        }
+
         when (value[1]) {
             GloryFitSupport.SLEEP_INFO_DATE -> {
+                if (value.size < 7) {
+                    LOG.warn("Ignoring short sleep info date payload {}", value.toHexString())
+                    return
+                }
+
                 val buf = ByteBuffer.wrap(value).order(ByteOrder.BIG_ENDIAN)
                 buf.get(ByteArray(2)) // discard first 2 bytes
                 val timestamp = buf.getDate()
@@ -324,6 +334,10 @@ class GloryFitFetcher(val mSupport: GloryFitSupport) {
     }
 
     fun handleSpO2(value: ByteArray): Boolean {
+        if (value.size < 3 || value[1] != GloryFitSupport.FETCH_START) {
+            return false
+        }
+
         when (value[2]) {
             GloryFitSupport.FETCH_DATA -> {
                 // 34fa07e907030400ffff60ffff61ffff61ffff60

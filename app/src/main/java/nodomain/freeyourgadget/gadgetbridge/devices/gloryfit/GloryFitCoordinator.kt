@@ -227,7 +227,7 @@ abstract class GloryFitCoordinator : AbstractBLEDeviceCoordinator() {
         return GloryFitSettingsCustomizer()
     }
 
-    override fun getSupportedLanguageSettings(device: GBDevice): Array<String> {
+    override fun getSupportedLanguageSettings(device: GBDevice): Array<String>? {
         // TODO fetch languages from device
         return arrayOf("auto") + GloryFitLanguage.entries.map { it.locale }
     }

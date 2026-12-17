@@ -34,6 +34,7 @@ import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventFindPhone
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventMusicControl
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventNotificationControl
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventVersionInfo
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCardAction
 import nodomain.freeyourgadget.gadgetbridge.entities.AppSpecificNotificationSetting
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import nodomain.freeyourgadget.gadgetbridge.model.ActivityUser
@@ -124,15 +125,23 @@ class GloryFitSupport : AbstractBTLESingleDeviceSupport(LOG) {
         setGoalCalories(builder)
         setGoalDistance(builder)
         setSedentaryReminder(builder)
-        setLanguage(builder)
+        if (!device.deviceCoordinator.getSupportedLanguageSettings(device).isNullOrEmpty()) {
+            setLanguage(builder)
+        }
         setUnits(builder)
         setHeartRateMeasurementInterval(builder)
         if (device.deviceCoordinator.supportsSpo2(device)) {
             setSpo2Measurement(builder)
         }
-        setEnableCallRejection(builder)
-        setEnableSmsReply(builder)
-        setSosContact(builder)
+        if (device.deviceCoordinator.supportsCallControl(device)) {
+            setEnableCallRejection(builder)
+        }
+        if (device.deviceCoordinator.supportsSmsReply(device)) {
+            setEnableSmsReply(builder)
+        }
+        if (device.deviceCoordinator.getContactsSlotCount(device) > 0) {
+            setSosContact(builder)
+        }
 
         // FIXME this is probably too early
         builder.setDeviceState(GBDevice.State.INITIALIZED)
@@ -169,6 +178,11 @@ class GloryFitSupport : AbstractBTLESingleDeviceSupport(LOG) {
     }
 
     private fun handleCommand(value: ByteArray) {
+        if (value.isEmpty()) {
+            LOG.warn("Ignoring empty command on characteristic 33")
+            return
+        }
+
         when (value[0]) {
             CMD_VERSION -> {
                 val versionInfoEvent = GBDeviceEventVersionInfo()
@@ -177,6 +191,10 @@ class GloryFitSupport : AbstractBTLESingleDeviceSupport(LOG) {
             }
 
             CMD_BATTERY -> {
+                if (value.size < 2) {
+                    LOG.warn("Ignoring short battery payload {}", value.toHexString())
+                    return
+                }
                 val batteryInfoEvent = GBDeviceEventBatteryInfo()
                 batteryInfoEvent.state = BatteryState.BATTERY_NORMAL
                 batteryInfoEvent.level = value[1].toInt() and 0xff
@@ -194,6 +212,10 @@ class GloryFitSupport : AbstractBTLESingleDeviceSupport(LOG) {
             }
 
             CMD_CAMERA -> {
+                if (value.size < 2) {
+                    LOG.warn("Ignoring short camera payload {}", value.toHexString())
+                    return
+                }
                 val cameraEvent = GBDeviceEventCameraRemote()
 
                 when (value[1]) {
@@ -216,6 +238,10 @@ class GloryFitSupport : AbstractBTLESingleDeviceSupport(LOG) {
             }
 
             CMD_ACTION -> {
+                if (value.size < 2) {
+                    LOG.warn("Ignoring short action payload {}", value.toHexString())
+                    return
+                }
                 when (value[1]) {
                     ACTION_CALL_HANGUP -> {
                         val rejectMethodPref = devicePrefs.getString(
@@ -304,6 +330,11 @@ class GloryFitSupport : AbstractBTLESingleDeviceSupport(LOG) {
     }
 
     private fun handleData(value: ByteArray) {
+        if (value.isEmpty()) {
+            LOG.warn("Ignoring empty data on characteristic 34")
+            return
+        }
+
         when (value[0]) {
             CMD_SLEEP_STAGES -> {
                 fetcher.handleSleepStages(value)
@@ -398,6 +429,9 @@ class GloryFitSupport : AbstractBTLESingleDeviceSupport(LOG) {
             }
 
             DeviceSettingsPreferenceConst.PREF_LANGUAGE -> {
+                if (device.deviceCoordinator.getSupportedLanguageSettings(device).isNullOrEmpty()) {
+                    return
+                }
                 setLanguage(builder)
             }
 
@@ -421,15 +455,24 @@ class GloryFitSupport : AbstractBTLESingleDeviceSupport(LOG) {
             DeviceSettingsPreferenceConst.PREF_SPO2_MEASUREMENT_TIME,
             DeviceSettingsPreferenceConst.PREF_SPO2_MEASUREMENT_START,
             DeviceSettingsPreferenceConst.PREF_SPO2_MEASUREMENT_END -> {
+                if (!device.deviceCoordinator.supportsSpo2(device)) {
+                    return
+                }
                 setSpo2Measurement(builder)
             }
 
             DeviceSettingsPreferenceConst.PREF_SOS_CONTACT_NAME,
             DeviceSettingsPreferenceConst.PREF_SOS_CONTACT_NUMBER -> {
+                if (device.deviceCoordinator.getContactsSlotCount(device) <= 0) {
+                    return
+                }
                 setSosContact(builder)
             }
 
             DeviceSettingsPreferenceConst.PREF_ENABLE_SMS_QUICK_REPLY -> {
+                if (!device.deviceCoordinator.supportsSmsReply(device)) {
+                    return
+                }
                 setEnableSmsReply(builder)
             }
 
@@ -475,6 +518,11 @@ class GloryFitSupport : AbstractBTLESingleDeviceSupport(LOG) {
     }
 
     override fun onSetContacts(contacts: ArrayList<out Contact>) {
+        if (device.deviceCoordinator.getContactsSlotCount(device) <= 0) {
+            LOG.debug("Device does not support contacts - ignoring")
+            return
+        }
+
         // command + count + 0x37 + 0xfb + numberLength + nameLength + 15 + 20
         val minSize = 2 + 1 + 4 + 15 + 20
         var chunkSize = calcMaxWriteChunk(MTU)
@@ -620,6 +668,11 @@ class GloryFitSupport : AbstractBTLESingleDeviceSupport(LOG) {
     }
 
     override fun onNotification(notificationSpec: NotificationSpec) {
+        if (!device.deviceCoordinator.supportsAppNotifications(device)) {
+            LOG.debug("Device does not support app notifications - ignoring")
+            return
+        }
+
         if (!devicePrefs.getBoolean("send_app_notifications", true)) {
             LOG.debug("App notifications disabled - ignoring")
             return
@@ -692,6 +745,11 @@ class GloryFitSupport : AbstractBTLESingleDeviceSupport(LOG) {
     }
 
     override fun onSetCallState(callSpec: CallSpec) {
+        if (!device.deviceCoordinator.supportsPhoneCalls(device)) {
+            LOG.debug("Device does not support phone calls - ignoring")
+            return
+        }
+
         if (callSpec.command == CallSpec.CALL_OUTGOING) {
             return
         }
@@ -728,16 +786,18 @@ class GloryFitSupport : AbstractBTLESingleDeviceSupport(LOG) {
                 )
             )
 
-            val callerBytes = (callSpec.number ?: "").toByteArray()
-            val buf = ByteBuffer.allocate(3 + callerBytes.size).order(ByteOrder.BIG_ENDIAN)
-            buf.put(CMD_QUICK_REPLY_TARGET)
-            buf.put(0xfa.toByte())
-            buf.put(callerBytes.size.toByte())
-            buf.put(callerBytes)
-            builder.write(
-                UUID_CHARACTERISTIC_GLORYFIT_CMD_WRITE,
-                *buf.array()
-            )
+            if (device.deviceCoordinator.supportsSmsReply(device)) {
+                val callerBytes = (callSpec.number ?: "").toByteArray()
+                val buf = ByteBuffer.allocate(3 + callerBytes.size).order(ByteOrder.BIG_ENDIAN)
+                buf.put(CMD_QUICK_REPLY_TARGET)
+                buf.put(0xfa.toByte())
+                buf.put(callerBytes.size.toByte())
+                buf.put(callerBytes)
+                builder.write(
+                    UUID_CHARACTERISTIC_GLORYFIT_CMD_WRITE,
+                    *buf.array()
+                )
+            }
 
             builder.queue()
 
@@ -758,6 +818,11 @@ class GloryFitSupport : AbstractBTLESingleDeviceSupport(LOG) {
     }
 
     override fun onSetCannedMessages(cannedMessagesSpec: CannedMessagesSpec) {
+        if (device.deviceCoordinator.getCannedRepliesSlotCount(device) <= 0) {
+            LOG.debug("Device does not support canned messages - ignoring")
+            return
+        }
+
         val builder = createTransactionBuilder("set canned messages")
 
         cannedMessagesSpec.cannedMessages?.let {
@@ -797,6 +862,11 @@ class GloryFitSupport : AbstractBTLESingleDeviceSupport(LOG) {
     }
 
     override fun onSetMusicState(stateSpec: MusicStateSpec) {
+        if (!device.deviceCoordinator.supportsMusicInfo(device)) {
+            LOG.debug("Device does not support music info - ignoring")
+            return
+        }
+
         if (!mMediaManager!!.onSetMusicState(stateSpec)) {
             return
         }
@@ -838,6 +908,11 @@ class GloryFitSupport : AbstractBTLESingleDeviceSupport(LOG) {
     }
 
     override fun onSetMusicInfo(musicSpec: MusicSpec) {
+        if (!device.deviceCoordinator.supportsMusicInfo(device)) {
+            LOG.debug("Device does not support music info - ignoring")
+            return
+        }
+
         if (!mMediaManager!!.onSetMusicInfo(musicSpec)) {
             return
         }
@@ -854,6 +929,11 @@ class GloryFitSupport : AbstractBTLESingleDeviceSupport(LOG) {
     }
 
     override fun onSetPhoneVolume(volume: Float) {
+        if (!device.deviceCoordinator.supportsMusicInfo(device)) {
+            LOG.debug("Device does not support music info - ignoring phone volume")
+            return
+        }
+
         val builder = createTransactionBuilder("set phone volume")
         builder.write(
             UUID_CHARACTERISTIC_GLORYFIT_CMD_WRITE,
@@ -890,6 +970,11 @@ class GloryFitSupport : AbstractBTLESingleDeviceSupport(LOG) {
     }
 
     override fun onSendWeather() {
+        if (!device.deviceCoordinator.supportsWeather(device)) {
+            LOG.debug("Device does not support weather - ignoring")
+            return
+        }
+
         val weather: WeatherSpec = Weather.getWeatherSpec() ?: return
 
         val builder = createTransactionBuilder("set weather")
@@ -1029,6 +1114,11 @@ class GloryFitSupport : AbstractBTLESingleDeviceSupport(LOG) {
         event: GBDeviceEventCameraRemote.Event,
         filename: String?
     ) {
+        if (device.deviceCoordinator.customActions.none { it is DeviceCardAction.CameraAction }) {
+            LOG.debug("Device does not support camera remote - ignoring")
+            return
+        }
+
         val builder = createTransactionBuilder("camera status change to $event")
         builder.write(
             UUID_CHARACTERISTIC_GLORYFIT_CMD_WRITE,
