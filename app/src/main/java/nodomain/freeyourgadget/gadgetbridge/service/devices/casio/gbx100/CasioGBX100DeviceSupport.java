@@ -33,6 +33,7 @@ import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -84,6 +85,8 @@ public class CasioGBX100DeviceSupport extends Casio2C2DSupport implements Shared
     private final Handler mFindPhoneHandler = new Handler();
     private final Handler mFakeRingDurationHandler = new Handler();
     private final Handler mAutoRemoveMessageHandler = new Handler();
+    // the pending automatic removal of each notification, by its id
+    private final HashMap<Integer, Runnable> mAutoRemoveRunnables = new HashMap<>();
     private final Handler mReconnectHandler = new Handler();
     private boolean mNeedsGetConfiguration = false;
 
@@ -369,14 +372,12 @@ public class CasioGBX100DeviceSupport extends Casio2C2DSupport implements Shared
         }
         LOG.info("onNotification id={}", notificationSpec.getId());
         showNotification(icon, notificationSpec.getSender(), notificationSpec.getTitle(), notificationSpec.getBody(), notificationSpec.getId(), false);
+        // An update of a notification keeps its id: it is held once, and its removal timer starts over
+        mSyncedNotificationIDs.remove(Integer.valueOf(notificationSpec.getId()));
         mSyncedNotificationIDs.add(notificationSpec.getId());
+        cancelAutoRemove(notificationSpec.getId());
         if(autoremove) {
-            mAutoRemoveMessageHandler.postDelayed(new Runnable() {
-                @Override
-                public void run() {
-                    onDeleteNotification(notificationSpec.getId());
-                }
-            }, CasioConstants.CASIO_AUTOREMOVE_MESSAGE_DELAY);
+            scheduleAutoRemove(notificationSpec.getId());
         }
         // The watch only holds up to 10 notifications. However, the user might have deleted
         // some notifications in the meantime, so to be sure, we keep the last 100 IDs.
@@ -385,9 +386,26 @@ public class CasioGBX100DeviceSupport extends Casio2C2DSupport implements Shared
         }
     }
 
+    private void scheduleAutoRemove(final int id) {
+        final Runnable autoRemove = () -> {
+            mAutoRemoveRunnables.remove(id);
+            onDeleteNotification(id);
+        };
+        mAutoRemoveRunnables.put(id, autoRemove);
+        mAutoRemoveMessageHandler.postDelayed(autoRemove, CasioConstants.CASIO_AUTOREMOVE_MESSAGE_DELAY);
+    }
+
+    private void cancelAutoRemove(final int id) {
+        final Runnable autoRemove = mAutoRemoveRunnables.remove(id);
+        if (autoRemove != null) {
+            mAutoRemoveMessageHandler.removeCallbacks(autoRemove);
+        }
+    }
+
     @Override
     public void onDeleteNotification(int id) {
         LOG.info("onDeleteNofication id=" + id);
+        cancelAutoRemove(id);
         Integer idInt = id;
         if(mSyncedNotificationIDs.contains(idInt)) {
             showNotification(CasioConstants.CATEGORY_OTHER, null, null, null, id, true);

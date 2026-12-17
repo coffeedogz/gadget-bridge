@@ -68,6 +68,7 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -77,6 +78,7 @@ import java.util.concurrent.TimeUnit;
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.R;
 import nodomain.freeyourgadget.gadgetbridge.externalevents.notifications.GoogleMapsNotificationHandler;
+import nodomain.freeyourgadget.gadgetbridge.externalevents.notifications.NotificationTracker;
 import nodomain.freeyourgadget.gadgetbridge.externalevents.notifications.apps.CompiledNotificationAppConfig;
 import nodomain.freeyourgadget.gadgetbridge.externalevents.notifications.apps.NotificationAppConfig;
 import nodomain.freeyourgadget.gadgetbridge.externalevents.notifications.apps.NotificationAppRepository;
@@ -113,9 +115,10 @@ public class NotificationListener extends NotificationListenerService {
     public static final String ACTION_REPLY
             = "nodomain.freeyourgadget.gadgetbridge.notificationlistener.action.reply";
 
+    /// Which notification was forwarded under which id, see {@link NotificationTracker}
+    private static final NotificationTracker tracker = NotificationTracker.INSTANCE;
+
     private final LimitedQueue<Integer, NotificationAction> mActionLookup = new LimitedQueue<>(128);
-    private final LimitedQueue<Integer, String> mPackageLookup = new LimitedQueue<>(64);
-    private final LimitedQueue<Integer, Long> mNotificationHandleLookup = new LimitedQueue<>(128);
     private long lastPictureNotificationTime = 0;
 
     private final HashMap<String, Long> notificationBurstPrevention = new HashMap<>();
@@ -155,7 +158,6 @@ public class NotificationListener extends NotificationListenerService {
     }};
 
     public static final ArrayList<String> notificationStack = new ArrayList<>();
-    private static final ArrayList<Integer> notificationsActive = new ArrayList<>();
 
     private static final Set<String> supportedPictureMimeTypes = new HashSet<>() {{
         add("image/"); //for im.vector.app
@@ -215,15 +217,19 @@ public class NotificationListener extends NotificationListenerService {
                     break;
 
                 case ACTION_OPEN: {
-                    StatusBarNotification[] sbns = NotificationListener.this.getActiveNotifications();
-                    Long ts = mNotificationHandleLookup.lookup(handle);
-                    if (ts == null) {
+                    final String key = tracker.keyFor(handle);
+                    if (key == null) {
                         LOG.info("could not look up handle for open action");
                         break;
                     }
 
+                    final StatusBarNotification[] sbns = NotificationListener.this.getActiveNotifications();
+                    if (sbns == null) {
+                        LOG.warn("Could not get the active notifications for open action");
+                        break;
+                    }
                     for (StatusBarNotification sbn : sbns) {
-                        if (sbn.getPostTime() == ts) {
+                        if (key.equals(sbn.getKey())) {
                             try {
                                 PendingIntent pi = sbn.getNotification().contentIntent;
                                 if (pi != null) {
@@ -237,7 +243,7 @@ public class NotificationListener extends NotificationListenerService {
                     break;
                 }
                 case ACTION_MUTE:
-                    String packageName = mPackageLookup.lookup(handle);
+                    String packageName = tracker.packageFor(handle);
                     if (packageName == null) {
                         LOG.info("could not look up handle for mute action");
                         break;
@@ -246,18 +252,12 @@ public class NotificationListener extends NotificationListenerService {
                     new Thread(() -> muteApp(packageName), "gb-notification-mute").start();
                     break;
                 case ACTION_DISMISS: {
-                    StatusBarNotification[] sbns = NotificationListener.this.getActiveNotifications();
-                    Long ts = mNotificationHandleLookup.lookup(handle);
-                    if (ts == null) {
+                    final String key = tracker.keyFor(handle);
+                    if (key == null) {
                         LOG.info("could not look up handle for dismiss action");
                         break;
                     }
-                    for (StatusBarNotification sbn : sbns) {
-                        if (sbn.getPostTime() == ts) {
-                            String key = sbn.getKey();
-                            NotificationListener.this.cancelNotification(key);
-                        }
-                    }
+                    NotificationListener.this.cancelNotification(key);
                     break;
                 }
                 case ACTION_DISMISS_ALL:
@@ -354,9 +354,47 @@ public class NotificationListener extends NotificationListenerService {
         LocalBroadcastManager.getInstance(this).unregisterReceiver(mReceiver);
         unregisterReceiver(mExportedReceiver);
         notificationStack.clear();
-        notificationsActive.clear();
         cleanUpNotificationPictureProvider();
         super.onDestroy();
+    }
+
+    /// Catches up on the removals missed while the listener was not connected, and remembers the
+    /// notifications that are active already, so a re-post of one is not forwarded as a new one
+    @Override
+    public void onListenerConnected() {
+        super.onListenerConnected();
+
+        final StatusBarNotification[] activeNotifications;
+        try {
+            activeNotifications = getActiveNotifications();
+        } catch (final RuntimeException e) {
+            LOG.warn("Failed to get the active notifications", e);
+            return;
+        }
+        if (activeNotifications == null) {
+            LOG.warn("Could not get the active notifications");
+            return;
+        }
+
+        final Set<String> activeKeys = new HashSet<>();
+        for (final StatusBarNotification sbn : activeNotifications) {
+            activeKeys.add(sbn.getKey());
+        }
+        final List<Integer> removedIds = tracker.reconcile(activeKeys);
+        if (!removedIds.isEmpty()) {
+            LOG.info("Notifications {} were removed while the listener was not connected", removedIds);
+            onForwardedNotificationsRemoved(removedIds);
+        }
+
+        for (final StatusBarNotification sbn : activeNotifications) {
+            try {
+                final Notification notification = sbn.getNotification();
+                tracker.markKnown(sbn.getKey(), fingerprintOf(notification, notificationHasPicture(notification)));
+            } catch (final RuntimeException e) {
+                // e.g. extras another app put in that cannot be unparcelled; forwarded when re-posted
+                LOG.warn("Failed to remember notification {}", sbn.getKey(), e);
+            }
+        }
     }
 
     @Override
@@ -440,7 +478,7 @@ public class NotificationListener extends NotificationListenerService {
 
         final boolean hasPicture = notificationHasPicture(sbn.getNotification());
 
-        if (shouldIgnoreNotification(sbn, false, hasPicture, settings, appConfig)) {
+        if (shouldIgnoreNotification(sbn, hasPicture, settings, appConfig)) {
             if (!"com.sec.android.app.clockpackage".equals(sbn.getPackageName())) {  // workaround to allow phone alarm notification
                 LOG.info("Ignoring notification: {}", sbn.getPackageName());          // need to fix
                 return;
@@ -485,8 +523,17 @@ public class NotificationListener extends NotificationListenerService {
             }
         }
 
-        NotificationSpec notificationSpec = new NotificationSpec(-1, notification.when);
-        notificationSpec.setKey(sbn.getKey());
+        final String key = sbn.getKey();
+        final int fingerprint = fingerprintOf(notification, hasPicture);
+        if (tracker.isUnchanged(key, fingerprint)) {
+            LOG.info("Not forwarding notification from {}, its content did not change", source);
+            return;
+        }
+
+        // An update of a forwarded notification keeps its id, so devices can update it in place
+        final Integer forwardedId = tracker.idFor(key);
+        NotificationSpec notificationSpec = new NotificationSpec(forwardedId != null ? forwardedId : -1, notification.when);
+        notificationSpec.setKey(key);
 
         // determinate Source App Name ("Label")
         String name = NotificationUtils.getApplicationLabel(this, source);
@@ -520,8 +567,9 @@ public class NotificationListener extends NotificationListenerService {
         }
 
         LOG.info(
-                "Processing notification {}, age: {}, source: {}, flags: {}",
+                "Processing notification {}{}, age: {}, source: {}, flags: {}",
                 notificationSpec.getId(),
+                forwardedId != null ? " (update)" : "",
                 (System.currentTimeMillis() - notification.when),
                 source,
                 notification.flags
@@ -531,12 +579,14 @@ public class NotificationListener extends NotificationListenerService {
 
         final CompiledNotificationAppConfig allAppsConfig = NotificationAppRepository.INSTANCE.get(NotificationAppConfig.ALL_APPS);
         if (!NotificationAppRules.INSTANCE.passesFilters(allAppsConfig, appConfig, notificationSpec.getTitle(), notificationSpec.getBody())) {
+            discardNotificationPicture(notificationSpec);
             return;
         }
 
         // ignore Gadgetbridge's very own notifications, except for those from the debug screen
         if (getApplicationContext().getPackageName().equals(source)) {
             if (!getApplicationContext().getString(R.string.test_notification).equals(notificationSpec.getTitle())) {
+                discardNotificationPicture(notificationSpec);
                 return;
             }
         }
@@ -558,8 +608,12 @@ public class NotificationListener extends NotificationListenerService {
         if (wearableActions.isEmpty() && NotificationCompat.isGroupSummary(notification)
                 && !GROUP_SUMMARY_WHITELIST.contains(source)) { //this could cause #395 to come back
             LOG.info("Not forwarding notification, FLAG_GROUP_SUMMARY is set and no wearable action present. Notification flags: {}", notification.flags);
+            discardNotificationPicture(notificationSpec);
             return;
         }
+
+        // From here on, the notification is forwarded
+        commitNotificationPicture(notificationSpec);
 
         notificationSpec.setAttachedActions(new ArrayList<>());
         notificationSpec.setDndSuppressed(dndSuppressed);
@@ -585,7 +639,7 @@ public class NotificationListener extends NotificationListenerService {
                 }
                 notificationSpec.getAttachedActions().add(wearableAction);
                 wearableAction.setHandle(((long) notificationSpec.getId() << 4) + notificationSpec.getAttachedActions().size());
-                mActionLookup.add((int) wearableAction.getHandle(), new NotificationAction(act.getActionIntent(), remoteInput));
+                mActionLookup.put((int) wearableAction.getHandle(), new NotificationAction(act.getActionIntent(), remoteInput));
                 LOG.debug("Found wearable action {}: {} - {}  {}", notificationSpec.getAttachedActions().size(), (int) wearableAction.getHandle(), act.getTitle(), sbn.getTag());
                 hasWearableActions = true;
             }
@@ -613,7 +667,7 @@ public class NotificationListener extends NotificationListenerService {
                 }
                 notificationSpec.getAttachedActions().add(customAction);
                 customAction.setHandle(((long) notificationSpec.getId() << 4) + notificationSpec.getAttachedActions().size());
-                mActionLookup.add((int) customAction.getHandle(), new NotificationAction(act.actionIntent, remoteInput));
+                mActionLookup.put((int) customAction.getHandle(), new NotificationAction(act.actionIntent, remoteInput));
                 LOG.info("Found custom action {}: {} - {}", notificationSpec.getAttachedActions().size(), (int) customAction.getHandle(), act.title);
             }
         }
@@ -630,9 +684,6 @@ public class NotificationListener extends NotificationListenerService {
         muteAction.setType(NotificationSpec.Action.TYPE_SYNTHETIC_MUTE);
         notificationSpec.getAttachedActions().add(muteAction);
 
-        mNotificationHandleLookup.add(notificationSpec.getId(), sbn.getPostTime()); // for both DISMISS and OPEN
-        mPackageLookup.add(notificationSpec.getId(), sbn.getPackageName()); // for MUTE
-
         if (notificationSpec.getPicturePath() != null) {
             lastPictureNotificationTime = notificationSpec.getWhen();
         }
@@ -647,7 +698,8 @@ public class NotificationListener extends NotificationListenerService {
         } else {
             notificationOldRepeatPrevention.put(source, notification.when);
         }
-        notificationsActive.add(notificationSpec.getId());
+        // for its removal, and for the DISMISS, OPEN and MUTE actions
+        tracker.onForwarded(key, notificationSpec.getId(), source, fingerprint);
         // NOTE for future developers: this call goes to implementations of DeviceService.onNotification(NotificationSpec), like in GBDeviceService
         // this does NOT directly go to implementations of DeviceSupport.onNotification(NotificationSpec)!
         GBApplication.deviceService().onNotification(notificationSpec);
@@ -817,6 +869,59 @@ public class NotificationListener extends NotificationListenerService {
         return extras != null && extras.containsKey(NotificationCompat.EXTRA_PICTURE);
     }
 
+    /// A fingerprint of the content a device may show of a notification, to tell an update with
+    /// new content from a re-post of the same content. Does not dissect the notification, which
+    /// would write its picture to the cache, so it is cheap enough for all active notifications.
+    static int fingerprintOf(final Notification notification, final boolean hasPicture) {
+        final List<Object> parts = new ArrayList<>();
+
+        // tells a new alert with the same text, e.g. "Motion detected", from a re-post of the old
+        // one, which keeps its time
+        parts.add(notification.when);
+
+        final Bundle extras = NotificationCompat.getExtras(notification);
+        if (extras != null) {
+            parts.add(asString(extras.getCharSequence(NotificationCompat.EXTRA_TITLE)));
+            parts.add(asString(extras.getCharSequence(NotificationCompat.EXTRA_TEXT)));
+            parts.add(asString(extras.getCharSequence(NotificationCompat.EXTRA_BIG_TEXT)));
+        }
+
+        final NotificationCompat.MessagingStyle messagingStyle = NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(notification);
+        if (messagingStyle != null) {
+            parts.add(asString(messagingStyle.getConversationTitle()));
+            final List<NotificationCompat.MessagingStyle.Message> messages = messagingStyle.getMessages();
+            // the count and the timestamp tell a second message with the same text from the first
+            parts.add(messages.size());
+            if (!messages.isEmpty()) {
+                final NotificationCompat.MessagingStyle.Message lastMessage = messages.get(messages.size() - 1);
+                final androidx.core.app.Person sender = lastMessage.getPerson();
+                parts.add(sender != null ? asString(sender.getName()) : null);
+                parts.add(asString(lastMessage.getText()));
+                parts.add(lastMessage.getTimestamp());
+            }
+        }
+
+        parts.add(hasPicture);
+
+        for (final NotificationCompat.Action action : new NotificationCompat.WearableExtender(notification).getActions()) {
+            if (action != null) {
+                parts.add(asString(action.getTitle()));
+            }
+        }
+        if (notification.actions != null) {
+            for (final Notification.Action action : notification.actions) {
+                parts.add(asString(action.title));
+            }
+        }
+
+        return parts.hashCode();
+    }
+
+    @Nullable
+    private static String asString(@Nullable final CharSequence charSequence) {
+        return charSequence != null ? charSequence.toString() : null;
+    }
+
     private void dissectNotificationTo(Notification notification, NotificationSpec notificationSpec,
                                        boolean preferBigText) {
 
@@ -888,7 +993,7 @@ public class NotificationListener extends NotificationListenerService {
                         try (InputStream inputStream = contentResolver.openInputStream(lastMessage.getDataUri())) {
                             bmp = BitmapFactory.decodeStream(inputStream);
                             if (bmp != null) {
-                                final File pictureFile = new File(this.notificationPictureCacheDirectory, String.valueOf(notificationSpec.getId()));
+                                final File pictureFile = pendingNotificationPicture(notificationSpec.getId());
                                 try (FileOutputStream fos = new FileOutputStream(pictureFile)) {
                                     bmp.compress(Bitmap.CompressFormat.PNG, 100, fos);
                                     notificationSpec.setPicturePath(pictureFile.getAbsolutePath());
@@ -909,7 +1014,7 @@ public class NotificationListener extends NotificationListenerService {
         if (notificationSpec.getPicturePath() == null && extras.containsKey(NotificationCompat.EXTRA_PICTURE)) {
             final Bitmap bmp = (Bitmap) extras.get(NotificationCompat.EXTRA_PICTURE);
             if (bmp != null) {
-                File pictureFile = new File(this.notificationPictureCacheDirectory, String.valueOf(notificationSpec.getId()));
+                File pictureFile = pendingNotificationPicture(notificationSpec.getId());
 
                 try (FileOutputStream fos = new FileOutputStream(pictureFile)) {
                     bmp.compress(Bitmap.CompressFormat.PNG, 100, fos);
@@ -1014,6 +1119,13 @@ public class NotificationListener extends NotificationListenerService {
 
         notificationStack.remove(sbn.getPackageName());
 
+        // Before any filter: a forwarded notification is deleted from the devices even if the
+        // filters would not forward it anymore, e.g. as the user changed them since
+        final Integer forwardedId = tracker.onRemoved(sbn.getKey());
+        if (forwardedId != null) {
+            onForwardedNotificationsRemoved(Collections.singletonList(forwardedId));
+        }
+
         if (isServiceNotRunningAndShouldIgnoreNotifications()) return;
 
         final GBPrefs prefs = GBApplication.getPrefs();
@@ -1053,29 +1165,20 @@ public class NotificationListener extends NotificationListenerService {
             mLastCallCommand = callSpec.getCommand();
             GBApplication.deviceService().onSetCallState(callSpec);
         }
+    }
 
-        if (shouldIgnoreNotification(sbn, true, false, settings, appConfig)) return;
-
-        // Build list of all currently active notifications
-        ArrayList<Integer> activeNotificationsIds = new ArrayList<>();
-        for (StatusBarNotification notification : getActiveNotifications()) {
-            Integer id = mNotificationHandleLookup.lookupByValue(notification.getPostTime());
-            if (id != null) {
-                activeNotificationsIds.add(id);
-            }
+    /// Deletes forwarded notifications that were removed on the phone from the devices, and drops
+    /// their pictures
+    private void onForwardedNotificationsRemoved(final List<Integer> ids) {
+        for (final int id : ids) {
+            deleteNotificationPicture(id);
         }
 
-        // Build list of notifications that aren't active anymore
-        ArrayList<Integer> notificationsToRemove = new ArrayList<>();
-        for (int notificationId : notificationsActive) {
-            if (!activeNotificationsIds.contains(notificationId)) {
-                notificationsToRemove.add(notificationId);
-                deleteNotificationPicture(notificationId);
-            }
+        // Without the service running, the devices are not connected, and a deletion would only
+        // start it. The devices keep showing the notifications then, as they do after a restart.
+        if (isServiceNotRunningAndShouldIgnoreNotifications()) {
+            return;
         }
-
-        // Clean up removed notifications from internal list
-        notificationsActive.removeAll(notificationsToRemove);
 
         // Send notification remove request to device
         List<GBDevice> devices = GBApplication.app().getDeviceManager().getSelectedDevices();
@@ -1086,7 +1189,7 @@ public class NotificationListener extends NotificationListenerService {
 
             Prefs devicePrefs = new Prefs(GBApplication.getDeviceSpecificSharedPrefs(device.getAddress()));
             if (devicePrefs.getBoolean("autoremove_notifications", true)) {
-                for (int id : notificationsToRemove) {
+                for (int id : ids) {
                     LOG.info("Notification {} removed, deleting from {}", id, device.getAliasOrName());
                     GBApplication.deviceService(device).onDeleteNotification(id);
                 }
@@ -1094,19 +1197,70 @@ public class NotificationListener extends NotificationListenerService {
         }
     }
 
+    private File notificationPicture(final int notificationId) {
+        return new File(this.notificationPictureCacheDirectory, String.valueOf(notificationId));
+    }
+
+    /// Where a picture is written while a notification is dissected, so a version of the
+    /// notification that is not forwarded does not replace the picture of the version that was
+    private File pendingNotificationPicture(final int notificationId) {
+        return new File(this.notificationPictureCacheDirectory, notificationId + ".pending");
+    }
+
+    /// Makes the picture written while dissecting the forwarded notification its picture, which
+    /// replaces the picture of the version it updates, if any
+    private void commitNotificationPicture(final NotificationSpec notificationSpec) {
+        final File pending = pendingNotificationPicture(notificationSpec.getId());
+        final File picture = notificationPicture(notificationSpec.getId());
+        if (pending.getAbsolutePath().equals(notificationSpec.getPicturePath())) {
+            if (pending.renameTo(picture)) {
+                notificationSpec.setPicturePath(picture.getAbsolutePath());
+            } else {
+                LOG.warn("Failed to keep the picture of notification {}", notificationSpec.getId());
+                pending.delete();
+                notificationSpec.setPicturePath(null);
+            }
+        } else {
+            // left behind when writing the picture failed
+            if (pending.exists()) {
+                pending.delete();
+            }
+            if (picture.exists()) {
+                // no picture in the cache, so not the one of the version this one updates either
+                picture.delete();
+            }
+        }
+    }
+
+    /// Drops the picture written while dissecting a notification that is not forwarded
+    private void discardNotificationPicture(final NotificationSpec notificationSpec) {
+        final File pending = pendingNotificationPicture(notificationSpec.getId());
+        if (pending.exists()) {
+            pending.delete();
+        }
+    }
+
     private void deleteNotificationPicture(int notificationId) {
-        File pictureFile = new File(this.notificationPictureCacheDirectory, String.valueOf(notificationId));
+        File pictureFile = notificationPicture(notificationId);
         if (pictureFile.exists())
             pictureFile.delete();
     }
 
+    /// Deletes the notification pictures, except for those of the forwarded notifications that may
+    /// still be shown: the tracker outlives the listener being rebound
     private void cleanUpNotificationPictureProvider() {
         File[] pictureFiles = this.notificationPictureCacheDirectory.listFiles();
         if (pictureFiles == null)
             return;
 
+        final Set<String> keep = new HashSet<>();
+        for (final int id : tracker.forwardedIds()) {
+            keep.add(notificationPicture(id).getName());
+        }
         for (File pictureFile : pictureFiles) {
-            pictureFile.delete();
+            if (!keep.contains(pictureFile.getName())) {
+                pictureFile.delete();
+            }
         }
     }
 
@@ -1266,7 +1420,6 @@ public class NotificationListener extends NotificationListenerService {
     }
 
     private boolean shouldIgnoreNotification(StatusBarNotification sbn,
-                                             boolean remove,
                                              boolean hasPicture,
                                              final NotificationSettings settings,
                                              @Nullable final CompiledNotificationAppConfig appConfig) {
@@ -1289,19 +1442,15 @@ public class NotificationListener extends NotificationListenerService {
 
         Prefs prefs = GBApplication.getPrefs();
 
-        // Check for screen on when posting the notification; for removal, the screen
-        // has to be on (obviously)
-        if (!remove) {
-            if (!settings.getWhenScreenOn()) {
-                final PowerManager powermanager = (PowerManager) getSystemService(POWER_SERVICE);
-                if (powermanager != null && powermanager.isScreenOn()) {
-                    if (!isDreaming) {
-                        LOG.info("Not forwarding notification, screen seems to be on and settings do not allow this");
-                        return true;
-                    } else if (!prefs.getBoolean("notifications_generic_when_screen_saver", true)) {
-                        LOG.info("Not forwarding notification, screen saver seems to be on and settings do not allow this");
-                        return true;
-                    }
+        if (!settings.getWhenScreenOn()) {
+            final PowerManager powermanager = (PowerManager) getSystemService(POWER_SERVICE);
+            if (powermanager != null && powermanager.isScreenOn()) {
+                if (!isDreaming) {
+                    LOG.info("Not forwarding notification, screen seems to be on and settings do not allow this");
+                    return true;
+                } else if (!prefs.getBoolean("notifications_generic_when_screen_saver", true)) {
+                    LOG.info("Not forwarding notification, screen saver seems to be on and settings do not allow this");
+                    return true;
                 }
             }
         }

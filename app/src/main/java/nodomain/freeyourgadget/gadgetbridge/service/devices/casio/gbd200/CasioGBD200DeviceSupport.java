@@ -42,6 +42,7 @@ import java.time.format.TextStyle;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Locale;
 import java.util.TimeZone;
@@ -102,6 +103,8 @@ public class CasioGBD200DeviceSupport extends Casio2C2DSupport
     private final Handler mFindPhoneHandler = new Handler(Looper.getMainLooper());
     private final Handler mFakeRingDurationHandler = new Handler(Looper.getMainLooper());
     private final Handler mAutoRemoveMessageHandler = new Handler(Looper.getMainLooper());
+    // the pending automatic removal of each notification, by its id
+    private final HashMap<Integer, Runnable> mAutoRemoveRunnables = new HashMap<>();
     private final Handler mReconnectHandler = new Handler(Looper.getMainLooper());
 
     public CasioGBD200DeviceSupport() {
@@ -137,6 +140,7 @@ public class CasioGBD200DeviceSupport extends Casio2C2DSupport
         mFindPhoneHandler.removeCallbacksAndMessages(null);
         mFakeRingDurationHandler.removeCallbacksAndMessages(null);
         mAutoRemoveMessageHandler.removeCallbacksAndMessages(null);
+        mAutoRemoveRunnables.clear();
         mReconnectHandler.removeCallbacksAndMessages(null);
 
         mGetConfigurationPending = false;
@@ -541,17 +545,35 @@ public class CasioGBD200DeviceSupport extends Casio2C2DSupport
                 icon = CasioConstants.CATEGORY_OTHER; break;
         }
         showNotification(icon, spec.getSender(), spec.getTitle(), spec.getBody(), spec.getId(), false);
+        // An update of a notification keeps its id: it is held once, and its removal timer starts over
+        mSyncedNotificationIDs.remove(Integer.valueOf(spec.getId()));
         mSyncedNotificationIDs.add(spec.getId());
+        cancelAutoRemove(spec.getId());
         if (autoremove) {
-            mAutoRemoveMessageHandler.postDelayed(
-                    () -> onDeleteNotification(spec.getId()),
-                    CasioConstants.CASIO_AUTOREMOVE_MESSAGE_DELAY);
+            scheduleAutoRemove(spec.getId());
         }
         if (mSyncedNotificationIDs.size() > 100) mSyncedNotificationIDs.remove(0);
     }
 
+    private void scheduleAutoRemove(final int id) {
+        final Runnable autoRemove = () -> {
+            mAutoRemoveRunnables.remove(id);
+            onDeleteNotification(id);
+        };
+        mAutoRemoveRunnables.put(id, autoRemove);
+        mAutoRemoveMessageHandler.postDelayed(autoRemove, CasioConstants.CASIO_AUTOREMOVE_MESSAGE_DELAY);
+    }
+
+    private void cancelAutoRemove(final int id) {
+        final Runnable autoRemove = mAutoRemoveRunnables.remove(id);
+        if (autoRemove != null) {
+            mAutoRemoveMessageHandler.removeCallbacks(autoRemove);
+        }
+    }
+
     @Override
     public void onDeleteNotification(int id) {
+        cancelAutoRemove(id);
         if (mSyncedNotificationIDs.contains(id)) {
             showNotification(CasioConstants.CATEGORY_OTHER, null, null, null, id, true);
             mSyncedNotificationIDs.remove(Integer.valueOf(id));

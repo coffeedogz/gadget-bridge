@@ -39,6 +39,15 @@ public class LimitedQueue<K, V> {
         list.add(new Pair<>(id, obj));
     }
 
+    /**
+     * Like {@link #add(Object, Object)}, but replaces the entries already held for the id, so a
+     * {@link #lookup(Object)} finds this one rather than an older one
+     */
+    synchronized public void put(final K id, final V obj) {
+        remove(id);
+        add(id, obj);
+    }
+
     synchronized public void remove(final K id) {
         for (final Iterator<Pair<K, V>> it = list.iterator(); it.hasNext(); ) {
             Pair<K, V> pair = it.next();
