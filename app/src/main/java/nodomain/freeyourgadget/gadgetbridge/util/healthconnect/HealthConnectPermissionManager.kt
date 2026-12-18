@@ -1,4 +1,4 @@
-/*  Copyright (C) 2025 Gideon Zenz
+/*  Copyright (C) 2025-2026 Gideon Zenz, Thomas Kuehne
 
     This file is part of Gadgetbridge.
 
@@ -17,21 +17,16 @@
 package nodomain.freeyourgadget.gadgetbridge.util.healthconnect
 
 import android.content.Context
-import androidx.core.content.edit
 import androidx.fragment.app.FragmentActivity
 import androidx.health.connect.client.HealthConnectClient
-import androidx.health.connect.client.permission.HealthPermission
-import androidx.health.connect.client.permission.HealthPermission.Companion.PERMISSION_WRITE_EXERCISE_ROUTE
-import androidx.health.connect.client.records.*
-import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import nodomain.freeyourgadget.gadgetbridge.GBApplication
-import nodomain.freeyourgadget.gadgetbridge.R
-import nodomain.freeyourgadget.gadgetbridge.activities.HealthConnectResetDialogFragment
+import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import nodomain.freeyourgadget.gadgetbridge.util.GB
 import org.slf4j.LoggerFactory
+import java.util.concurrent.atomic.AtomicBoolean
 
 data class PermissionsResultOutcome(
     val success: Boolean,
@@ -46,304 +41,103 @@ data class PermissionsResultOutcome(
 object HealthConnectPermissionManager {
 
     private val LOG = LoggerFactory.getLogger(HealthConnectPermissionManager::class.java)
+    private val resetResumeInFlight = AtomicBoolean(false)
 
-    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     const val PREF_KEY_LAST_GRANTED_HC_PERMISSIONS = "health_connect_last_granted_permissions"
-    const val PREF_KEY_HC_PROMPT_FOR_FULL_DAO_RESET = "health_connect_prompt_for_full_dao_reset"
-
-    enum class HealthConnectDataType {
-        ACTIVITY,
-        SLEEP,
-        VO2MAX,
-        HRV,
-        WEIGHT,
-        BODY_COMPOSITION,
-        SPO2,
-        TEMPERATURE,
-        RESPIRATORY_RATE,
-        RESTING_HEART_RATE,
-        BASAL_METABOLIC_RATE,
-        BLOOD_GLUCOSE,
-        BLOOD_PRESSURE,
-        HYDRATION,
-        WORKOUTS
-    }
 
     @JvmStatic
-    fun getRequiredPermissionsForDataType(dataType: HealthConnectDataType): Set<String> {
-        return when (dataType) {
-            HealthConnectDataType.ACTIVITY -> setOf(
-                HealthPermission.getWritePermission(StepsRecord::class),
-                HealthPermission.getWritePermission(HeartRateRecord::class),
-                HealthPermission.getWritePermission(ExerciseSessionRecord::class),
-                HealthPermission.getWritePermission(TotalCaloriesBurnedRecord::class),
-                HealthPermission.getWritePermission(DistanceRecord::class)
-            )
-            HealthConnectDataType.SLEEP -> setOf(HealthPermission.getWritePermission(SleepSessionRecord::class))
-            HealthConnectDataType.VO2MAX -> setOf(HealthPermission.getWritePermission(Vo2MaxRecord::class))
-            HealthConnectDataType.HRV -> setOf(HealthPermission.getWritePermission(HeartRateVariabilityRmssdRecord::class))
-            HealthConnectDataType.WEIGHT -> setOf(HealthPermission.getWritePermission(WeightRecord::class))
-            HealthConnectDataType.BODY_COMPOSITION -> setOf(
-                HealthPermission.getWritePermission(BodyFatRecord::class),
-                HealthPermission.getWritePermission(BodyWaterMassRecord::class),
-                HealthPermission.getWritePermission(BoneMassRecord::class),
-                HealthPermission.getWritePermission(LeanBodyMassRecord::class),
-                HealthPermission.getWritePermission(BasalMetabolicRateRecord::class)
-            )
-            HealthConnectDataType.SPO2 -> setOf(HealthPermission.getWritePermission(OxygenSaturationRecord::class))
-            HealthConnectDataType.RESPIRATORY_RATE -> setOf(HealthPermission.getWritePermission(RespiratoryRateRecord::class))
-            HealthConnectDataType.RESTING_HEART_RATE -> setOf(HealthPermission.getWritePermission(RestingHeartRateRecord::class))
-            HealthConnectDataType.BASAL_METABOLIC_RATE -> setOf(HealthPermission.getWritePermission(BasalMetabolicRateRecord::class))
-            HealthConnectDataType.BLOOD_GLUCOSE -> setOf(HealthPermission.getWritePermission(BloodGlucoseRecord::class))
-            HealthConnectDataType.BLOOD_PRESSURE -> setOf(HealthPermission.getWritePermission(BloodPressureRecord::class))
-            HealthConnectDataType.HYDRATION -> setOf(HealthPermission.getWritePermission(HydrationRecord::class))
-            HealthConnectDataType.TEMPERATURE -> setOf(
-                HealthPermission.getWritePermission(BodyTemperatureRecord::class),
-                HealthPermission.getWritePermission(SkinTemperatureRecord::class)
-            )
-            HealthConnectDataType.WORKOUTS -> setOf(
-                HealthPermission.getWritePermission(ExerciseSessionRecord::class),
-                HealthPermission.getWritePermission(DistanceRecord::class),
-                HealthPermission.getWritePermission(HeartRateRecord::class),
-                HealthPermission.getWritePermission(TotalCaloriesBurnedRecord::class),
-                HealthPermission.getWritePermission(ActiveCaloriesBurnedRecord::class),
-                HealthPermission.getWritePermission(ElevationGainedRecord::class),
-                HealthPermission.getWritePermission(SpeedRecord::class),
-                HealthPermission.getWritePermission(PowerRecord::class),
-                HealthPermission.getWritePermission(StepsRecord::class),
-                HealthPermission.getWritePermission(StepsCadenceRecord::class),
-                HealthPermission.getWritePermission(CyclingPedalingCadenceRecord::class),
-                PERMISSION_WRITE_EXERCISE_ROUTE
-            )
-        }
-    }
+    fun isHealthConnectResetPromptPending(): Boolean =
+        HealthConnectResetPromptState.isPromptPending(GBApplication.getPrefs().preferences)
 
     @JvmStatic
-    fun getRequiredHealthConnectPermissions(): Set<String> {
-        return HealthConnectDataType.entries
-            .flatMap { getRequiredPermissionsForDataType(it) }
-            .toSet()
-    }
-
-    // Helper data class for internal processing
-    private data class PermissionChangeAnalysis(
-        val finalMessage: String?,
-        val finalMessageType: Int,
-        val shouldPromptForDaoReset: Boolean,
-        val shouldStartSync: Boolean,
-        val permissionsActuallyChanged: Boolean
-    )
-
-    private fun analyzePermissionChange(
-        context: Context,
-        newRelevantPermissions: Set<String>,
-        oldRelevantPermissions: Set<String>
-    ): PermissionChangeAnalysis {
-        val permissionsActuallyChanged = newRelevantPermissions != oldRelevantPermissions
-
-        val shouldPromptForDaoreset = newRelevantPermissions.isEmpty() && oldRelevantPermissions.isNotEmpty()
-        if (shouldPromptForDaoreset) {
-            LOG.info("All relevant Health Connect permissions removed, will prompt for DAO reset.")
-        }
-
-        val shouldStartSync = oldRelevantPermissions.isEmpty() && newRelevantPermissions.isNotEmpty()
-        if (shouldStartSync) {
-            LOG.info("Health Connect permissions newly granted, will start sync.")
-        }
-
-        var msg: String? = null
-        var msgType = GB.INFO
-
-        if (permissionsActuallyChanged) {
-            if (newRelevantPermissions.isEmpty()) {
-                msg = context.getString(R.string.health_connect_all_denied)
-                msgType = GB.WARN
-            } else if (oldRelevantPermissions.isEmpty()) {
-                msg = context.getString(R.string.health_connect_all_granted)
-            } else {
-                msg = context.getString(R.string.health_connect_permission_changed)
-            }
-        }
-
-        return PermissionChangeAnalysis(
-            finalMessage = msg,
-            finalMessageType = msgType,
-            shouldPromptForDaoReset = shouldPromptForDaoreset,
-            shouldStartSync = shouldStartSync,
-            permissionsActuallyChanged = permissionsActuallyChanged
-        )
-    }
-
-    @JvmStatic
-    fun isHealthConnectPermissionResetNeeded(context: Context): Boolean {
-        val prefs = GBApplication.getPrefs().preferences
-        return prefs.getBoolean(PREF_KEY_HC_PROMPT_FOR_FULL_DAO_RESET, false)
-    }
-
-    @JvmStatic
-    fun setHealthConnectPermissionResetNeeded(context: Context, needed: Boolean) {
-        val prefs = GBApplication.getPrefs().preferences
-        prefs.edit {
-            putBoolean(PREF_KEY_HC_PROMPT_FOR_FULL_DAO_RESET, needed)
-        }
-        LOG.info("Set PREF_KEY_HC_PROMPT_FOR_FULL_DAO_RESET to: {}", needed)
-    }
-
-    @JvmStatic
-    fun handlePermissionsResult(context: Context, grantedPermissionsFromFlow: Set<String>): PermissionsResultOutcome {
-        val prefs = GBApplication.getPrefs().preferences
-        val healthConnectClient = HealthConnectClientProvider.healthConnectInit(context)
-
-        if (healthConnectClient == null) {
-            LOG.warn("HealthConnectClient init failed during permission handling.")
-            return PermissionsResultOutcome(
-                success = false,
-                healthConnectClient = null,
-                message = context.getString(R.string.health_connect_failed_init),
-                messageType = GB.ERROR,
-                requiresUiRefresh = true,
-                startSync = false,
-                promptForFullDaoReset = false
-            )
-        }
-
-        val oldRelevantPermissions = prefs.getStringSet(PREF_KEY_LAST_GRANTED_HC_PERMISSIONS, emptySet()) ?: emptySet()
-        val newRelevantPermissions = grantedPermissionsFromFlow.intersect(getRequiredHealthConnectPermissions())
-
-        val analysis = analyzePermissionChange(context, newRelevantPermissions, oldRelevantPermissions)
-
-        if (analysis.permissionsActuallyChanged) {
-            prefs.edit { putStringSet(PREF_KEY_LAST_GRANTED_HC_PERMISSIONS, newRelevantPermissions) }
-            LOG.debug("Updated stored Health Connect permissions. New count: {}", newRelevantPermissions.size)
-        }
-
-        if (analysis.shouldPromptForDaoReset) {
-            setHealthConnectPermissionResetNeeded(context, true)
-        }
-
-        return PermissionsResultOutcome(
-            success = newRelevantPermissions.isNotEmpty(),
-            healthConnectClient = healthConnectClient,
-            message = analysis.finalMessage,
-            messageType = analysis.finalMessageType,
-            requiresUiRefresh = analysis.permissionsActuallyChanged,
-            startSync = analysis.shouldStartSync,
-            promptForFullDaoReset = analysis.shouldPromptForDaoReset
-        )
-    }
-
-    @JvmStatic
-    fun isHealthConnectEnabled(context: Context): Boolean {
-        val sdkStatus = HealthConnectClient.getSdkStatus(context)
-        if (sdkStatus != HealthConnectClient.SDK_AVAILABLE) {
-            return false
-        }
-        val prefs = GBApplication.getPrefs()
-        if (!prefs.getBoolean(nodomain.freeyourgadget.gadgetbridge.util.GBPrefs.HEALTH_CONNECT_ENABLED, false)) {
-            return false
-        }
-        val lastGranted = prefs.preferences.getStringSet(PREF_KEY_LAST_GRANTED_HC_PERMISSIONS, null)
-        return lastGranted != null && lastGranted.isNotEmpty()
-    }
-
-    suspend fun checkPermissionChange(context: Context) {
-        if (!isHealthConnectEnabled(context)) return
-
-        val client = HealthConnectClientProvider.healthConnectInit(context) ?: return
-        val currentPermissions = try {
-            client.permissionController.getGrantedPermissions()
-        } catch (e: Exception) {
-            LOG.error("Failed to get current HC permissions", e)
-            return
-        }
-
-        val oldPermissions = GBApplication.getPrefs().preferences.getStringSet(PREF_KEY_LAST_GRANTED_HC_PERMISSIONS, emptySet()) ?: emptySet()
-        val newPermissions = currentPermissions.intersect(getRequiredHealthConnectPermissions())
-
-        if (newPermissions != oldPermissions) {
-            LOG.info("Health Connect permissions changed outside of app flow. Old: ${oldPermissions.size}, New: ${newPermissions.size}")
-            GBApplication.getPrefs().preferences.edit {
-                putStringSet(PREF_KEY_LAST_GRANTED_HC_PERMISSIONS, newPermissions)
-            }
-            if (newPermissions.isEmpty() && oldPermissions.isNotEmpty()) {
-                LOG.info("All Health Connect permissions have been revoked.")
-                setHealthConnectPermissionResetNeeded(context, true)
-            }
-        }
-    }
-
-
-    @JvmStatic
-    fun checkAndRectifyPermissions(context: Context) {
-        ioScope.launch {
-            LOG.info("Proactive Health Connect permission check starting.")
-            val prefs = GBApplication.getPrefs().preferences // Keep for PREF_KEY_LAST_GRANTED_HC_PERMISSIONS
-            val healthConnectClient = HealthConnectClientProvider.healthConnectInit(context)
-
-            if (healthConnectClient == null) {
-                LOG.warn("Proactive Check: HealthConnectClient init failed.")
-                return@launch
-            }
-
+    fun acknowledgeHealthConnectResetPrompt(context: Context, resetRequested: Boolean) {
+        val applicationContext = context.applicationContext
+        GBApplication.app().applicationScope.launch(Dispatchers.IO) {
             try {
-                val oldRelevantPermissions = prefs.getStringSet(PREF_KEY_LAST_GRANTED_HC_PERMISSIONS, emptySet()) ?: emptySet()
-                val systemGrantedPermissions = healthConnectClient.permissionController.getGrantedPermissions()
-                val newRelevantSystemPermissions = systemGrantedPermissions.intersect(getRequiredHealthConnectPermissions())
-
-                val analysis = analyzePermissionChange(context, newRelevantSystemPermissions, oldRelevantPermissions)
-
-                if (analysis.permissionsActuallyChanged) {
-                    prefs.edit { putStringSet(PREF_KEY_LAST_GRANTED_HC_PERMISSIONS, newRelevantSystemPermissions) }
-                    LOG.debug("Proactive check: Updated stored Health Connect permissions. New count: {}", newRelevantSystemPermissions.size)
+                val accepted = HealthConnectResetPromptState.acknowledgePrompt(
+                    GBApplication.getPrefs().preferences,
+                    resetRequested
+                )
+                if (accepted && resetRequested) {
+                    resumePendingClearAllSyncStates(applicationContext)
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                LOG.error("Failed to persist the Health Connect reset-prompt response.", e)
+            }
+        }
+    }
 
-                if (analysis.shouldPromptForDaoReset) {
-                    setHealthConnectPermissionResetNeeded(context, true)
-                } else {
-                    // If prompt not needed, ensure flag is cleared if it was somehow true
-                    if (isHealthConnectPermissionResetNeeded(context)) {
-                        setHealthConnectPermissionResetNeeded(context, false)
-                        LOG.debug("Proactive check: DAO reset prompt not needed, flag cleared.")
+    @JvmStatic
+    fun resumePendingClearAllSyncStates(context: Context) {
+        if (!resetResumeInFlight.compareAndSet(false, true)) return
+        val applicationContext = context.applicationContext
+        try {
+            GBApplication.app().applicationScope.launch(Dispatchers.IO) {
+                var recheckPendingReset = false
+                try {
+                    val preferences = GBApplication.getPrefs().preferences
+                    val requestId =
+                        HealthConnectResetPromptState.pendingResetRequestId(preferences)
+                            ?: return@launch
+                    val components = androidHealthConnectPermissionComponents(applicationContext)
+                    components.maintenance.clearAllSyncStates(
+                        context = applicationContext,
+                        shouldClear = {
+                            HealthConnectResetPromptState.pendingResetRequestId(preferences) == requestId
+                        },
+                        completePendingReset = {
+                            HealthConnectResetPromptState.completePendingReset(preferences, requestId)
+                        }
+                    )
+                    recheckPendingReset = true
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    LOG.error("Failed to apply the pending Health Connect sync-state reset.", e)
+                } finally {
+                    resetResumeInFlight.set(false)
+                    if (recheckPendingReset) {
+                        // A second reset may have been acknowledged while the first clear held
+                        // the coordinator lock. Give it a fresh chance to run.
+                        resumePendingClearAllSyncStates(applicationContext)
                     }
                 }
-
-            } catch (e: Exception) {
-                LOG.error("Proactive Check: Failed to get or process system granted permissions.", e)
             }
+        } catch (e: Exception) {
+            resetResumeInFlight.set(false)
+            LOG.error("Failed to launch the pending Health Connect sync-state reset.", e)
         }
     }
 
     @JvmStatic
-    fun clearAllSyncStates(context: Context) {
-        ioScope.launch {
-            LOG.info("Clearing ALL HealthConnect sync states from DAO.")
-            try {
-                GBApplication.acquireDB().use { db ->
-                    db.daoSession.healthConnectSyncStateDao.deleteAll()
-                    db.daoSession.healthConnectWorkoutSyncFailureDao.deleteAll()
-                    db.daoSession.clear()
-                    LOG.info("Successfully cleared all HealthConnect sync states and session cache.")
-                }
-                HealthConnectWorkoutSync.notifyStateChanged(context)
-                setHealthConnectPermissionResetNeeded(context, false) // Use new setter
-                // LOG.info("Cleared PREF_KEY_HC_PROMPT_FOR_FULL_DAO_RESET after DAO reset.") // Log is now part of setter
-
-            } catch (e: Exception) {
-                LOG.error("Failed to clear all HealthConnect sync states.", e)
-            }
-        }
+    suspend fun handlePermissionsResult(
+        context: Context,
+        grantedPermissionsFromFlow: Set<String>
+    ): PermissionsResultOutcome {
+        val healthConnectClient = HealthConnectClientProvider.healthConnectInit(context)
+        return androidHealthConnectPermissionComponents(context).maintenance
+            .handlePermissionsResult(context, grantedPermissionsFromFlow, healthConnectClient)
     }
+
+    suspend fun checkPermissionChange(context: Context) =
+        androidHealthConnectPermissionComponents(context).maintenance.checkPermissionChange()
+
 
     @JvmStatic
-    fun showResetDialogIfNecessary(activity: FragmentActivity) {
-        if (isHealthConnectPermissionResetNeeded(activity)) { // Use new getter, activity is a Context
-            if (activity.supportFragmentManager.findFragmentByTag(HealthConnectResetDialogFragment.TAG) == null) {
-                val dialogFragment = HealthConnectResetDialogFragment()
-                dialogFragment.show(activity.supportFragmentManager, HealthConnectResetDialogFragment.TAG)
-            } else {
-                LOG.debug("HealthConnectResetDialogFragment is already showing or an attempt to show it again was made.")
-            }
-        }
-    }
+    suspend fun checkAndRectifyPermissions(context: Context) =
+        androidHealthConnectPermissionComponents(context).maintenance.checkAndRectifyPermissions(context)
+
+    @JvmStatic
+    suspend fun clearAllSyncStates(context: Context) =
+        androidHealthConnectPermissionComponents(context).maintenance.clearAllSyncStates(context)
+
+    internal suspend fun resetSyncState(context: Context, gbDevice: GBDevice, dataType: HealthConnectDataType) =
+        androidHealthConnectPermissionComponents(context).maintenance.resetSyncState(context, gbDevice, dataType)
+
+    @JvmStatic
+    fun showResetDialogIfNecessary(activity: FragmentActivity) =
+        HealthConnectPermissionUiAdapter.showResetDialogIfNecessary(activity)
 }

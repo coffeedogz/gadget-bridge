@@ -1,4 +1,4 @@
-/*  Copyright (C) 2026 Gadgetbridge contributors
+/*  Copyright (C) 2026 ggrensteiner, Thomas Kuehne
 
     This file is part of Gadgetbridge.
 
@@ -17,23 +17,15 @@
 package nodomain.freeyourgadget.gadgetbridge.util.healthconnect.syncers
 
 import androidx.health.connect.client.HealthConnectClient
-import androidx.health.connect.client.permission.HealthPermission
-import androidx.health.connect.client.records.BasalMetabolicRateRecord
-import androidx.health.connect.client.records.BoneMassRecord
-import androidx.health.connect.client.records.BodyFatRecord
-import androidx.health.connect.client.records.BodyWaterMassRecord
-import androidx.health.connect.client.records.LeanBodyMassRecord
-import androidx.health.connect.client.records.Record
+import androidx.health.connect.client.records.*
 import androidx.health.connect.client.records.metadata.Metadata
 import androidx.health.connect.client.units.Mass
 import androidx.health.connect.client.units.Percentage
 import androidx.health.connect.client.units.Power
-import nodomain.freeyourgadget.gadgetbridge.GBApplication
+import kotlinx.coroutines.CancellationException
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import nodomain.freeyourgadget.gadgetbridge.util.BodyCompositionCalculator
-import nodomain.freeyourgadget.gadgetbridge.util.BodyCompositionEstimates
-import nodomain.freeyourgadget.gadgetbridge.util.healthconnect.HealthConnectUtils
-import nodomain.freeyourgadget.gadgetbridge.util.healthconnect.SyncException
+import nodomain.freeyourgadget.gadgetbridge.util.healthconnect.*
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import java.time.Instant
@@ -45,7 +37,7 @@ import java.time.ZoneOffset
  *
  * Gadgetbridge stores the raw bio-impedance of weight measurements but derives the body
  * composition values on the fly whenever they are displayed; nothing is persisted. This
- * syncer recomputes the same estimates (see [BodyCompositionEstimates]) for every weight
+ * syncer recomputes the same estimates  for every weight
  * sample carrying an impedance and writes them to the Health Connect record types that
  * exist for the individual values:
  *
@@ -63,38 +55,67 @@ import java.time.ZoneOffset
 internal object BodyCompositionSyncer : HealthConnectSyncer {
     private val logger: Logger = LoggerFactory.getLogger(BodyCompositionSyncer::class.java)
 
-    private const val RECORD_TYPE = "BodyComposition"
+    private val reportCategory = ReportCategory.BODY_COMPOSITION
+    private const val MAX_BODY_COMPOSITION_MASS_KG = 1_000.0
+    private const val MIN_BODY_FAT_PERCENT_EXCLUSIVE = 0.0
+    private const val MAX_BODY_FAT_PERCENT_EXCLUSIVE = 100.0
+    private const val MIN_BASAL_METABOLIC_RATE_KCAL_PER_DAY = 1
+    private const val MAX_BASAL_METABOLIC_RATE_KCAL_PER_DAY = 10_000
 
     /**
      * A derivable Health Connect record type: the write permission guarding it and the
-     * closure turning an estimate into a record. [weightKg] is the sample's weight in
-     * kilograms, needed by the mass-based types. A closure returning null skips that
+     * closure turning an estimate into a record. A closure returning null skips that
      * type for the sample (e.g. a value outside its plausible range).
      */
-    private data class RecordType(
-        val name: String,
-        val permission: String,
+    private data class CompositionRecordDefinition(
+        val recordType: RecordType,
         val build: (Instant, ZoneOffset, Metadata, BodyCompositionCalculator.BodyComposition, Float) -> Record?
     )
 
-    private val recordTypes: List<RecordType> = listOf(
-        RecordType("BodyFatRecord", HealthPermission.getWritePermission(BodyFatRecord::class)) { time, offset, metadata, composition, _ ->
-            BodyFatRecord(time, offset, Percentage(composition.bodyFatPercent.toDouble()), metadata)
+    private val recordTypes: List<CompositionRecordDefinition> = listOf(
+        CompositionRecordDefinition(RecordType.BODY_FAT) { time, offset, metadata, composition, _ ->
+            val bodyFatPercent = composition.bodyFatPercent.toDouble()
+            if (bodyFatPercent.isFinite() &&
+                bodyFatPercent > MIN_BODY_FAT_PERCENT_EXCLUSIVE &&
+                bodyFatPercent < MAX_BODY_FAT_PERCENT_EXCLUSIVE
+            ) {
+                BodyFatRecord(time, offset, Percentage(bodyFatPercent), metadata)
+            } else {
+                null
+            }
         },
-        RecordType("BodyWaterMassRecord", HealthPermission.getWritePermission(BodyWaterMassRecord::class)) { time, offset, metadata, composition, weightKg ->
+        CompositionRecordDefinition(RecordType.BODY_WATER_MASS) { time, offset, metadata, composition, weightKg ->
             val waterKg = weightKg * composition.bodyWaterPercent / 100f
-            if (waterKg in 0f..weightKg) BodyWaterMassRecord(time, offset, Mass.kilograms(waterKg.toDouble()), metadata) else null
+            if (waterKg.isFinite() && waterKg > 0f && waterKg <= weightKg && waterKg <= MAX_BODY_COMPOSITION_MASS_KG) {
+                BodyWaterMassRecord(time, offset, Mass.kilograms(waterKg.toDouble()), metadata)
+            } else {
+                null
+            }
         },
-        RecordType("BoneMassRecord", HealthPermission.getWritePermission(BoneMassRecord::class)) { time, offset, metadata, composition, _ ->
-            BoneMassRecord(time, offset, Mass.kilograms(composition.boneMassKg.toDouble()), metadata)
+        CompositionRecordDefinition(RecordType.BONE_MASS) { time, offset, metadata, composition, _ ->
+            val boneMassKg = composition.boneMassKg
+            if (boneMassKg.isFinite() && boneMassKg > 0f && boneMassKg <= MAX_BODY_COMPOSITION_MASS_KG) {
+                BoneMassRecord(time, offset, Mass.kilograms(boneMassKg.toDouble()), metadata)
+            } else {
+                null
+            }
         },
-        RecordType("LeanBodyMassRecord", HealthPermission.getWritePermission(LeanBodyMassRecord::class)) { time, offset, metadata, composition, weightKg ->
+        CompositionRecordDefinition(RecordType.LEAN_BODY_MASS) { time, offset, metadata, composition, weightKg ->
             val leanKg = weightKg * (100f - composition.bodyFatPercent) / 100f
-            if (leanKg in 0f..weightKg) LeanBodyMassRecord(time, offset, Mass.kilograms(leanKg.toDouble()), metadata) else null
+            if (leanKg.isFinite() && leanKg > 0f && leanKg <= weightKg && leanKg <= MAX_BODY_COMPOSITION_MASS_KG) {
+                LeanBodyMassRecord(time, offset, Mass.kilograms(leanKg.toDouble()), metadata)
+            } else {
+                null
+            }
         },
-        RecordType("BasalMetabolicRateRecord", HealthPermission.getWritePermission(BasalMetabolicRateRecord::class)) { time, offset, metadata, composition, _ ->
-            if (composition.basalMetabolicRate > 0) {
-                BasalMetabolicRateRecord(time, offset, Power.kilocaloriesPerDay(composition.basalMetabolicRate.toDouble()), metadata)
+        CompositionRecordDefinition(RecordType.BASAL_METABOLIC_RATE) { time, offset, metadata, composition, _ ->
+            if (composition.basalMetabolicRate in MIN_BASAL_METABOLIC_RATE_KCAL_PER_DAY..MAX_BASAL_METABOLIC_RATE_KCAL_PER_DAY) {
+                BasalMetabolicRateRecord(
+                    time,
+                    offset,
+                    Power.kilocaloriesPerDay(composition.basalMetabolicRate.toDouble()),
+                    metadata
+                )
             } else {
                 null
             }
@@ -119,109 +140,135 @@ internal object BodyCompositionSyncer : HealthConnectSyncer {
         grantedPermissions: Set<String>,
         version: Long
     ): List<Record> = recordTypes
-        .filter { it.permission in grantedPermissions }
+        .filter { type -> type.recordType.writePermissions.any { it in grantedPermissions } }
         .mapNotNull { type ->
-            val stampedMetadata = clientRecordMetadata(metadata, type.name, timestamp.toEpochMilli(), version)
+            val stampedMetadata = clientRecordMetadata(metadata, type.recordType, timestamp.toEpochMilli(), version)
             type.build(timestamp, offset, stampedMetadata, composition, weightKg)
         }
 
-    override suspend fun sync(
+    override suspend fun sync(slice: SyncSliceContext, sampleReader: HealthConnectSampleReader): SyncerStatistics =
+        syncWithRunContext(
+            slice.healthConnectClient,
+            slice.gbDevice,
+            slice.metadata,
+            slice.runContext.zoneId,
+            slice.sliceStartBoundary,
+            slice.sliceEndBoundary,
+            slice.grantedPermissions,
+            slice.runContext,
+            sampleReader
+        )
+
+    private suspend fun syncWithRunContext(
         healthConnectClient: HealthConnectClient,
         gbDevice: GBDevice,
         metadata: Metadata,
         offset: ZoneId,
         sliceStartBoundary: Instant,
         sliceEndBoundary: Instant,
-        grantedPermissions: Set<String>
+        grantedPermissions: Set<String>,
+        runContext: SyncRunContext,
+        sampleReader: HealthConnectSampleReader
     ): SyncerStatistics {
         val deviceName = gbDevice.aliasOrName
 
         // Only the record types the user has granted write permission for
-        val enabledTypes = recordTypes.filter { it.permission in grantedPermissions }
+        val enabledTypes =
+            recordTypes.filter { type -> type.recordType.writePermissions.any { it in grantedPermissions } }
         if (enabledTypes.isEmpty()) {
-            logger.info("Skipping $RECORD_TYPE sync for device '$deviceName'; no body composition permissions granted.")
-            return SyncerStatistics(recordType = RECORD_TYPE)
+            logger.info("Skipping BodyComposition sync for device '$deviceName'; no body composition permissions granted.")
+            return SyncerStatistics(
+                reportCategory = reportCategory,
+                skippedReason = "Missing write permission for BodyComposition"
+            )
         }
 
         // Fetch weight samples (the only source of impedance data)
         val samples = try {
-            GBApplication.acquireDbReadOnly().use { dbInstance ->
-                val provider = gbDevice.deviceCoordinator.getWeightSampleProvider(gbDevice, dbInstance.daoSession)
-                if (provider == null) {
-                    logger.info("$RECORD_TYPE sample provider not available for device '$deviceName'.")
-                    return SyncerStatistics(recordType = RECORD_TYPE)
-                }
-                provider.getAllSamples(sliceStartBoundary.toEpochMilli(), sliceEndBoundary.toEpochMilli())
-            }
+            sampleReader.bodyCompositionSamples(
+                gbDevice,
+                sliceStartBoundary.toEpochMilli(),
+                sliceEndBoundary.toEpochMilli()
+            )
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             throw SyncException(
-                "Error fetching weight samples for device '$deviceName' for slice $sliceStartBoundary to $sliceEndBoundary.",
-                e
+                kind = SyncFailureKind.DATA_UNAVAILABLE,
+                message = "Error fetching weight samples for device '$deviceName' for slice $sliceStartBoundary to $sliceEndBoundary.",
+                cause = e
             )
         }
 
         if (samples.isEmpty()) {
             logger.info("No weight samples found by provider for device '$deviceName' in slice $sliceStartBoundary to $sliceEndBoundary.")
-            return SyncerStatistics(recordType = RECORD_TYPE)
+            return SyncerStatistics(reportCategory = reportCategory)
         }
 
-        logger.info("Processing ${samples.size} weight samples for $RECORD_TYPE for device '$deviceName'.")
+        logger.info("Processing ${samples.size} weight samples for BodyComposition for device '$deviceName'.")
 
         // clientRecordVersion: every record in this slice shares the run's wall-clock so a
         // later sync always outranks the value it previously wrote for a sample. HC keeps the
         // highest version on a clientRecordId collision, so the freshest re-read wins.
-        val recordVersion = System.currentTimeMillis()
+        val recordVersion = runContext.nextRecordVersion()
 
         var skippedCount = 0
         var latestSyncedTimestamp: Instant? = null
         val recordsToInsert = mutableListOf<Record>()
 
-        GBApplication.acquireDbReadOnly().use { dbInstance ->
-            samples.forEach { sample ->
-                val timestamp = Instant.ofEpochMilli(sample.timestamp)
-                if (timestamp.isBefore(sliceStartBoundary) || timestamp.isAfter(sliceEndBoundary)) {
-                    logger.trace(
-                        "Skipping weight sample at {} as it's outside the slice {} - {}.",
-                        timestamp, sliceStartBoundary, sliceEndBoundary
-                    )
-                    return@forEach
-                }
+        samples.forEach { sampleInput ->
+            val sample = sampleInput.weight
+            val timestamp = Instant.ofEpochMilli(sample.timestamp)
+            if (!isWithinSliceWriteRange(timestamp, sliceStartBoundary, sliceEndBoundary)) {
+                logger.trace(
+                    "Skipping weight sample at {} as it's outside the slice {} - {}.",
+                    timestamp, sliceStartBoundary, sliceEndBoundary
+                )
+                return@forEach
+            }
 
-                val composition = BodyCompositionEstimates.composition(dbInstance.daoSession, sample)
-                if (composition == null) {
-                    // No impedance, or the estimate is implausible
-                    skippedCount++
-                    return@forEach
-                }
+            val composition = sampleInput.composition
+            if (composition == null) {
+                // No impedance, or the estimate is implausible
+                skippedCount++
+                return@forEach
+            }
 
-                val sampleOffset = offset.rules.getOffset(timestamp)
-                val records = buildRecords(timestamp, sampleOffset, metadata, composition, sample.getWeightKg(), grantedPermissions, recordVersion)
-                if (records.isEmpty()) {
-                    skippedCount++
-                } else {
-                    recordsToInsert.addAll(records)
-                    if (latestSyncedTimestamp == null || timestamp.isAfter(latestSyncedTimestamp)) {
-                        latestSyncedTimestamp = timestamp
-                    }
+            val sampleOffset = offset.rules.getOffset(timestamp)
+            val records = buildRecords(
+                timestamp,
+                sampleOffset,
+                metadata,
+                composition,
+                sample.getWeightKg(),
+                grantedPermissions,
+                recordVersion
+            )
+            if (records.isEmpty()) {
+                skippedCount++
+            } else {
+                recordsToInsert.addAll(records)
+                if (latestSyncedTimestamp == null || timestamp.isAfter(latestSyncedTimestamp)) {
+                    latestSyncedTimestamp = timestamp
                 }
             }
         }
 
         if (recordsToInsert.isEmpty()) {
-            logger.info("No valid $RECORD_TYPE records to insert for device '$deviceName' in slice $sliceStartBoundary to $sliceEndBoundary after processing samples.")
-            return SyncerStatistics(recordsSkipped = skippedCount, recordType = RECORD_TYPE)
+            logger.info("No valid BodyComposition records to insert for device '$deviceName' in slice $sliceStartBoundary to $sliceEndBoundary after processing samples.")
+            return SyncerStatistics(recordsSkipped = skippedCount, reportCategory = reportCategory)
         }
 
         // Insert records
-        logger.info("Attempting to insert ${recordsToInsert.size} $RECORD_TYPE record(s) for device '$deviceName' for slice $sliceStartBoundary to $sliceEndBoundary.")
-        HealthConnectUtils.insertRecords(recordsToInsert, healthConnectClient)
+        logger.info("Attempting to insert ${recordsToInsert.size} BodyComposition record(s) for device '$deviceName' for slice $sliceStartBoundary to $sliceEndBoundary.")
+        val invalidRecords = runContext.recordWriter.insertRecords(recordsToInsert, healthConnectClient)
 
-        logger.info("Successfully inserted ${recordsToInsert.size} $RECORD_TYPE record(s) for device '$deviceName' for slice $sliceStartBoundary to $sliceEndBoundary.")
+        logger.info("Successfully inserted ${recordsToInsert.size - invalidRecords} BodyComposition record(s) for device '$deviceName' for slice $sliceStartBoundary to $sliceEndBoundary; skipped $invalidRecords invalid.")
         return SyncerStatistics(
-            recordsSynced = recordsToInsert.size,
-            recordsSkipped = skippedCount,
-            recordType = RECORD_TYPE,
-            latestRecordTimestamp = latestSyncedTimestamp
+            recordsSynced = recordsToInsert.size - invalidRecords,
+            recordsSkipped = skippedCount + invalidRecords,
+            reportCategory = reportCategory,
+            checkpoint = latestSyncedTimestamp
         )
     }
 }

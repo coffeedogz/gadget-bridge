@@ -5,8 +5,11 @@ import androidx.health.connect.client.records.DistanceRecord
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.metadata.Device
 import androidx.health.connect.client.records.metadata.Metadata
+import androidx.health.connect.client.units.Energy
+import androidx.health.connect.client.units.Length
 import nodomain.freeyourgadget.gadgetbridge.model.ActivityKind
 import nodomain.freeyourgadget.gadgetbridge.model.ActivitySample
+import nodomain.freeyourgadget.gadgetbridge.util.healthconnect.RecordType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -15,6 +18,7 @@ import org.junit.Test
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import java.time.Instant
+import java.time.ZoneId
 import java.time.ZoneOffset
 import kotlin.reflect.KClass
 
@@ -38,7 +42,8 @@ class ActivitySampleMinuteBucketingTest {
         override fun convertMinute(
             endTs: Instant,
             minuteSamples: List<ActivitySample>,
-            offset: ZoneOffset,
+            startOffset: ZoneOffset,
+            endOffset: ZoneOffset,
             metadata: Metadata,
             deviceName: String,
             version: Long
@@ -96,6 +101,34 @@ class ActivitySampleMinuteBucketingTest {
         assertEquals(Instant.ofEpochSecond(minute), buckets.first().first)
     }
 
+    @Test
+    fun `distance slices use fixed five-minute UTC boundaries with closing-edge membership`() {
+        assertEquals(0L, distanceSliceEndForEndTime(0L))
+        assertEquals(300L, distanceSliceEndForEndTime(1L))
+        assertEquals(300L, distanceSliceEndForEndTime(300L))
+        assertEquals(600L, distanceSliceEndForEndTime(301L))
+
+        val sliceEnd = 1_700_000_100L
+        val buckets = DistanceSyncer.bucketByMinute(
+            listOf(
+                sample(sliceEnd - 30, distanceCm = 10),
+                sample(sliceEnd, distanceCm = 20),
+                sample(sliceEnd + 30, distanceCm = 30)
+            )
+        )
+        assertEquals(
+            listOf(Instant.ofEpochSecond(sliceEnd), Instant.ofEpochSecond(sliceEnd + 60)),
+            buckets.map { it.first }
+        )
+    }
+
+    @Test
+    fun `given negative timestamps when finding minute end then uses ceiling division`() {
+        assertEquals(-60L, minuteBucketEnd(-61L))
+        assertEquals(-60L, minuteBucketEnd(-60L))
+        assertEquals(-120L, minuteBucketEnd(-121L))
+    }
+
     // The issue #5735 guard: driving the real record-building path (not just bucketByMinute or
     // convertMinute in isolation) must yield exactly one record per minute, summed, whose interval
     // contains the samples. Reverting to one-record-per-sample produces nine records and fails here.
@@ -140,6 +173,23 @@ class ActivitySampleMinuteBucketingTest {
     }
 
     @Test
+    fun buildRecords_dropsSamplesAfterSliceEndFromStraddlingBucket() {
+        val sliceEnd = Instant.ofEpochSecond(minute + 30)
+        val built = StepsSyncer.buildRecords(
+            listOf(sample(minute + 25, 5), sample(minute + 40, 7)),
+            ZoneOffset.UTC,
+            metadata,
+            device,
+            version,
+            Instant.ofEpochSecond(minute - 3600),
+            sliceEnd
+        )
+
+        assertEquals(5L, built.records.single().count)
+        assertEquals(Instant.ofEpochSecond(minute + 25), built.latestSampleTs)
+    }
+
+    @Test
     fun buildRecords_distancePerSecondSamplesProduceOneRecordPerMinute() {
         val built = DistanceSyncer.buildRecords(
             listOf(sample(minute + 13, distanceCm = 100), sample(minute + 20, distanceCm = 50)),
@@ -152,7 +202,46 @@ class ActivitySampleMinuteBucketingTest {
         )
         val records = built.records
         assertEquals(1, records.size)
-        assertEquals(androidx.health.connect.client.units.Length.meters(1.5), (records.first() as DistanceRecord).distance)
+        assertEquals(Length.meters(1.5), (records.first() as DistanceRecord).distance)
+    }
+
+    @Test
+    fun `steps and active calories use utc minute start for record identity`() {
+        val namespace = "steps-calories-namespace"
+        val namespacedMetadata = metadataWithClientRecordNamespace(metadata, namespace)
+        val samples = listOf(
+            sample(minute + 13, steps = 10, calories = 20)
+        )
+        val sliceStart = Instant.ofEpochSecond(minute - 3600)
+        val sliceEnd = Instant.ofEpochSecond(minute + 3600)
+
+        val steps = StepsSyncer.buildRecords(
+            samples,
+            offset,
+            namespacedMetadata,
+            device,
+            version,
+            sliceStart,
+            sliceEnd
+        ).records.single()
+        val calories = ActiveCaloriesSyncer.buildRecords(
+            samples,
+            offset,
+            namespacedMetadata,
+            device,
+            version,
+            sliceStart,
+            sliceEnd
+        ).records.single()
+
+        assertEquals(
+            clientRecordId(namespace, RecordType.STEPS, minute.toString()),
+            steps.metadata.clientRecordId
+        )
+        assertEquals(
+            clientRecordId(namespace, RecordType.ACTIVE_CALORIES, minute.toString()),
+            calories.metadata.clientRecordId
+        )
     }
 
     @Test
@@ -168,19 +257,138 @@ class ActivitySampleMinuteBucketingTest {
         )
         val records = built.records
         assertEquals(1, records.size)
-        assertEquals(androidx.health.connect.client.units.Energy.calories(30.0), (records.first() as ActiveCaloriesBurnedRecord).energy)
+        assertEquals(Energy.calories(30.0), (records.first() as ActiveCaloriesBurnedRecord).energy)
+    }
+
+    @Test
+    fun `given extreme activity samples when summing minute metrics then does not overflow Int`() {
+        val samples = listOf(
+            sample(minute + 10, steps = Int.MAX_VALUE, distanceCm = Int.MAX_VALUE, calories = Int.MAX_VALUE),
+            sample(minute + 20, steps = Int.MAX_VALUE, distanceCm = Int.MAX_VALUE, calories = Int.MAX_VALUE),
+            sample(minute + 30, steps = 3, distanceCm = 3, calories = 3)
+        )
+        val start = Instant.ofEpochSecond(minute - 60)
+        val end = Instant.ofEpochSecond(minute + 60)
+
+        assertEquals(
+            1,
+            StepsSyncer.buildRecords(samples, ZoneOffset.UTC, metadata, device, version, start, end).skippedCount
+        )
+        assertEquals(
+            1,
+            DistanceSyncer.buildRecords(samples, ZoneOffset.UTC, metadata, device, version, start, end).skippedCount
+        )
+        assertEquals(
+            1,
+            ActiveCaloriesSyncer.buildRecords(samples, ZoneOffset.UTC, metadata, device, version, start, end).skippedCount
+        )
+    }
+
+    @Test
+    fun buildRecords_springForwardMinuteUsesOffsetForEachEndpoint() {
+        assertDstTransitionOffsets(
+            zoneId = ZoneId.of("America/New_York"),
+            transition = Instant.parse("2025-03-09T07:00:00Z"),
+            expectedStartOffset = ZoneOffset.ofHours(-5),
+            expectedEndOffset = ZoneOffset.ofHours(-4)
+        )
+    }
+
+    @Test
+    fun buildRecords_fallBackMinuteUsesOffsetForEachEndpoint() {
+        assertDstTransitionOffsets(
+            zoneId = ZoneId.of("America/New_York"),
+            transition = Instant.parse("2025-11-02T06:00:00Z"),
+            expectedStartOffset = ZoneOffset.ofHours(-4),
+            expectedEndOffset = ZoneOffset.ofHours(-5)
+        )
+    }
+
+    private fun assertDstTransitionOffsets(
+        zoneId: ZoneId,
+        transition: Instant,
+        expectedStartOffset: ZoneOffset,
+        expectedEndOffset: ZoneOffset
+    ) {
+        val samples = listOf(
+            sample(transition.epochSecond - 1, steps = 1, distanceCm = 100, calories = 1)
+        )
+        val sliceStart = transition.minusSeconds(3600)
+        val sliceEnd = transition.plusSeconds(3600)
+
+        val steps = StepsSyncer.buildRecords(
+            samples, zoneId, metadata, device, version, sliceStart, sliceEnd
+        ).records.single()
+        val calories = ActiveCaloriesSyncer.buildRecords(
+            samples, zoneId, metadata, device, version, sliceStart, sliceEnd
+        ).records.single()
+        val distance = DistanceSyncer.buildRecords(
+            samples, zoneId, metadata, device, version, sliceStart, sliceEnd
+        ).records.single()
+
+        assertMinuteOffsets(
+            transition, steps.startTime, steps.endTime, steps.startZoneOffset, steps.endZoneOffset,
+            expectedStartOffset, expectedEndOffset
+        )
+        assertMinuteOffsets(
+            transition, calories.startTime, calories.endTime, calories.startZoneOffset, calories.endZoneOffset,
+            expectedStartOffset, expectedEndOffset
+        )
+        assertMinuteOffsets(
+            transition, distance.startTime, distance.endTime, distance.startZoneOffset, distance.endZoneOffset,
+            expectedStartOffset, expectedEndOffset
+        )
+    }
+
+    private fun assertMinuteOffsets(
+        transition: Instant,
+        startTime: Instant,
+        endTime: Instant,
+        startZoneOffset: ZoneOffset?,
+        endZoneOffset: ZoneOffset?,
+        expectedStartOffset: ZoneOffset,
+        expectedEndOffset: ZoneOffset
+    ) {
+        assertEquals(transition.minusSeconds(60), startTime)
+        assertEquals(transition, endTime)
+        assertEquals(expectedStartOffset, startZoneOffset)
+        assertEquals(expectedEndOffset, endZoneOffset)
+    }
+
+    // check that sparse samples' totals (#7391) are correct
+    @Test
+    fun buildRecords_samplesMoreThanMinuteApartPreserveTotalsForAllActivityMetrics() {
+        val samples = listOf(
+            sample(minute + 13, steps = 10, distanceCm = 100, calories = 100),
+            sample(minute + 10 * 60 + 20, steps = 20, distanceCm = 250, calories = 200),
+            sample(minute + 20 * 60 + 30, steps = 30, distanceCm = 300, calories = 300)
+        )
+        val sliceStart = Instant.ofEpochSecond(minute - 3600)
+        val sliceEnd = Instant.ofEpochSecond(minute + 3600)
+
+        val steps = StepsSyncer.buildRecords(samples, offset, metadata, device, version, sliceStart, sliceEnd).records
+        val calories = ActiveCaloriesSyncer.buildRecords(samples, offset, metadata, device, version, sliceStart, sliceEnd).records
+        val distances = DistanceSyncer.buildRecords(samples, offset, metadata, device, version, sliceStart, sliceEnd).records
+
+        assertEquals(60L, steps.sumOf { it.count })
+        assertEquals(600.0, calories.sumOf { it.energy.inCalories }, 0.001)
+        assertEquals(6.5, distances.sumOf { it.distance.inMeters }, 0.001)
     }
 
     @Test
     fun convertMinute_sumsPerSecondSamples() {
-        val record = StepsSyncer.convertMinute(Instant.ofEpochSecond(minute), perSecondSamples, offset, metadata, device, version)
+        val record = StepsSyncer.convertMinute(
+            Instant.ofEpochSecond(minute), perSecondSamples, offset, offset, metadata, device, version
+        )
         assertNotNull(record)
         assertEquals(26L, record!!.count)
     }
 
     @Test
     fun convertMinute_intervalIsASingleNonOverlappingMinute() {
-        val record = StepsSyncer.convertMinute(Instant.ofEpochSecond(minute), perSecondSamples, offset, metadata, device, version)
+        val record = StepsSyncer.convertMinute(
+            Instant.ofEpochSecond(minute), perSecondSamples, offset, offset, metadata, device, version
+        )
         assertEquals(Instant.ofEpochSecond(minute - 60), record!!.startTime)
         assertEquals(Instant.ofEpochSecond(minute), record.endTime)
     }
@@ -188,7 +396,9 @@ class ActivitySampleMinuteBucketingTest {
     @Test
     fun convertMinute_notMeasuredDoesNotCorruptSum() {
         val samples = listOf(sample(minute + 5, ActivitySample.NOT_MEASURED), sample(minute + 10, 5))
-        val record = StepsSyncer.convertMinute(Instant.ofEpochSecond(minute), samples, offset, metadata, device, version)
+        val record = StepsSyncer.convertMinute(
+            Instant.ofEpochSecond(minute), samples, offset, offset, metadata, device, version
+        )
         assertEquals(5L, record!!.count)
     }
 
@@ -196,7 +406,9 @@ class ActivitySampleMinuteBucketingTest {
     fun convertMinute_perMinuteSampleUnchanged() {
         // A per-minute device (e.g. Garmin): one sample at the minute boundary maps to itself.
         val samples = listOf(sample(minute, 42))
-        val record = StepsSyncer.convertMinute(Instant.ofEpochSecond(minute), samples, offset, metadata, device, version)
+        val record = StepsSyncer.convertMinute(
+            Instant.ofEpochSecond(minute), samples, offset, offset, metadata, device, version
+        )
         assertEquals(42L, record!!.count)
         assertEquals(Instant.ofEpochSecond(minute - 60), record.startTime)
         assertEquals(Instant.ofEpochSecond(minute), record.endTime)
@@ -205,7 +417,11 @@ class ActivitySampleMinuteBucketingTest {
     @Test
     fun convertMinute_allZeroReturnsNull() {
         val samples = listOf(sample(minute + 5, 0), sample(minute + 10, ActivitySample.NOT_MEASURED))
-        assertNull(StepsSyncer.convertMinute(Instant.ofEpochSecond(minute), samples, offset, metadata, device, version))
+        assertNull(
+            StepsSyncer.convertMinute(
+                Instant.ofEpochSecond(minute), samples, offset, offset, metadata, device, version
+            )
+        )
     }
 
     @Test

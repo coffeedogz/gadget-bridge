@@ -27,7 +27,9 @@ import nodomain.freeyourgadget.gadgetbridge.devices.GenericBloodPressureSamplePr
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import nodomain.freeyourgadget.gadgetbridge.service.btle.profiles.bloodpressure.BloodPressureProfile
 import nodomain.freeyourgadget.gadgetbridge.util.healthconnect.HealthConnectPermissionManager
-import nodomain.freeyourgadget.gadgetbridge.util.healthconnect.HealthConnectUtils
+import nodomain.freeyourgadget.gadgetbridge.util.healthconnect.HealthConnectDataType
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 /**
  * Adds a heart rate interval [ListSetting] with key [DeviceSettingsPreferenceConst.PREF_HEARTRATE_MEASUREMENT_INTERVAL].
@@ -78,12 +80,16 @@ fun DeviceSettingsScope.bloodPressureActiveUser(device: GBDevice) {
             connectedOnly = false,
             onValueChange = { _, oldValue, newValue ->
                 if (oldValue != newValue) {
-                    HealthConnectUtils.resetSyncState(
-                        device,
-                        HealthConnectPermissionManager.HealthConnectDataType.BLOOD_PRESSURE
-                    )
+                    GBApplication.app().applicationScope.launch(Dispatchers.IO) {
+                        HealthConnectPermissionManager.resetSyncState(
+                            GBApplication.getContext(),
+                            device,
+                            HealthConnectDataType.BLOOD_PRESSURE
+                        )
+                    }
                 }
             },
         )
     )
 }
+

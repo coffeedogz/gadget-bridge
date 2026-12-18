@@ -30,6 +30,7 @@ class WeightSyncerTest {
 
     private val offset = ZoneOffset.UTC
     private val deviceName = "Test Scale"
+    private val recordVersion = 1_700_000_000_000L
 
     private fun metadata(): Metadata =
         Metadata.autoRecorded(
@@ -51,29 +52,29 @@ class WeightSyncerTest {
     // non-positive weights ("must be a positive number").
     @Test
     fun zeroWeight_isSkipped() {
-        assertNull(WeightSyncer.convertSample(sample(0.0f), offset, metadata(), deviceName))
+        assertNull(WeightSyncer.convertSample(sample(0.0f), offset, metadata(), deviceName, recordVersion))
     }
 
     @Test
     fun negativeWeight_isSkipped() {
-        assertNull(WeightSyncer.convertSample(sample(-5.0f), offset, metadata(), deviceName))
+        assertNull(WeightSyncer.convertSample(sample(-5.0f), offset, metadata(), deviceName, recordVersion))
     }
 
     @Test
     fun overMaxWeight_isSkipped() {
-        assertNull(WeightSyncer.convertSample(sample(2000.0f), offset, metadata(), deviceName))
+        assertNull(WeightSyncer.convertSample(sample(2000.0f), offset, metadata(), deviceName, recordVersion))
     }
 
     @Test
     fun validWeight_producesRecord() {
-        val record = WeightSyncer.convertSample(sample(75.5f), offset, metadata(), deviceName)
+        val record = WeightSyncer.convertSample(sample(75.5f), offset, metadata(), deviceName, recordVersion)
         assertNotNull(record)
         assertEquals(Mass.kilograms(75.5), record!!.weight)
     }
 
     @Test
     fun upperBound_isInclusive() {
-        assertNotNull(WeightSyncer.convertSample(sample(1000.0f), offset, metadata(), deviceName))
-        assertNull(WeightSyncer.convertSample(sample(1000.1f), offset, metadata(), deviceName))
+        assertNotNull(WeightSyncer.convertSample(sample(1000.0f), offset, metadata(), deviceName, recordVersion))
+        assertNull(WeightSyncer.convertSample(sample(1000.1f), offset, metadata(), deviceName, recordVersion))
     }
 }

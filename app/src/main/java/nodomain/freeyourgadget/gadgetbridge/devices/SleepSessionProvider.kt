@@ -42,23 +42,38 @@ interface SleepSessionProvider {
             }
             windowStart = windowEnd
         }
+        val earliestStartTime = firstStartTime ?: return null
+        val earliestStartSecond = maxOf(tsFrom.toLong(), Math.floorDiv(earliestStartTime, 1000L)).toInt()
 
         var lastEndTime: Long? = null
         var windowEnd = tsTo
-        while (windowEnd > tsFrom) {
-            val windowStart = maxOf(tsFrom.toLong(), windowEnd.toLong() - BOUNDS_SEARCH_WINDOW_SECONDS).toInt()
-            lastEndTime = getSleepSessions(windowStart, windowEnd).maxOfOrNull { it.endTime }
-            if (lastEndTime != null) {
+        while (windowEnd > earliestStartSecond) {
+            val windowStart = maxOf(
+                earliestStartSecond.toLong(),
+                windowEnd.toLong() - BOUNDS_SEARCH_WINDOW_SECONDS
+            ).toInt()
+            val windowLastEnd = getSleepSessions(windowStart, windowEnd).maxOfOrNull { it.endTime }
+            if (windowLastEnd != null) {
+                lastEndTime = maxOf(lastEndTime ?: windowLastEnd, windowLastEnd)
+                // A session that starts before this window can only end later when the latest
+                // session found so far ends within MAX_SESSION_SECONDS of the window start.
+                if (windowStart > earliestStartSecond &&
+                    lastEndTime < (windowStart.toLong() + MAX_SESSION_SECONDS) * 1000L
+                ) {
+                    val overlapStart = maxOf(
+                        earliestStartSecond.toLong(),
+                        windowStart.toLong() - MAX_SESSION_SECONDS
+                    ).toInt()
+                    getSleepSessions(overlapStart, windowStart)
+                        .maxOfOrNull { it.endTime }
+                        ?.let { earlierEnd -> lastEndTime = maxOf(lastEndTime, earlierEnd) }
+                }
                 break
             }
             windowEnd = windowStart
         }
 
-        return if (firstStartTime != null && lastEndTime != null) {
-            SleepSessionTimestampBounds(firstStartTime, lastEndTime)
-        } else {
-            null
-        }
+        return lastEndTime?.let { SleepSessionTimestampBounds(earliestStartTime, it) }
     }
 
     /**

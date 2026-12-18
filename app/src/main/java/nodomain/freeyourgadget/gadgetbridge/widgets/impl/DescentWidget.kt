@@ -50,10 +50,10 @@ object DescentWidget : MetricWidget<DescentWidget.Data>() {
     override val icon = R.drawable.ic_south_east
     override val chartTab = "genericmetrics"
 
-    override fun chartMode(variant: WidgetVariant): String = MetricSample.Metric.DAILY_TOTAL_DESCENT.name
+    override fun chartMode(variant: WidgetVariant): String = MetricSample.Metric.CUMULATIVE_TOTAL_DESCENT.name
 
     override fun isSupportedBy(device: GBDevice): Boolean =
-        GenericMetricSampleProvider.supportsMetrics(device, MetricSample.Metric.DAILY_TOTAL_DESCENT)
+        GenericMetricSampleProvider.supportsMetrics(device, MetricSample.Metric.CUMULATIVE_TOTAL_DESCENT)
 
     override suspend fun loadData(scope: WidgetDataScope, config: WidgetConfig): Data {
         var value = -1f
@@ -61,7 +61,7 @@ object DescentWidget : MetricWidget<DescentWidget.Data>() {
             scope.db { db ->
                 for (dev in scope.devices) {
                     val sample = GenericMetricSampleProvider.getLatestMetricSample(
-                        db, dev, MetricSample.Metric.DAILY_TOTAL_DESCENT,
+                        db, dev, MetricSample.Metric.CUMULATIVE_TOTAL_DESCENT,
                         scope.query.timeFrom * 1000L, scope.query.timeTo * 1000L
                     )
                     if (sample != null) {
@@ -107,7 +107,7 @@ object DescentWidget : MetricWidget<DescentWidget.Data>() {
             scope.db { db ->
                 scope.devices.flatMap { dev ->
                     GenericMetricSampleProvider.getMetricSamples(
-                        db, dev, MetricSample.Metric.DAILY_TOTAL_DESCENT, from, to
+                        db, dev, MetricSample.Metric.CUMULATIVE_TOTAL_DESCENT, from, to
                     ).map { TimedValue(it.timestamp / 1000L, it.metricScore.toFloat()) }
                 }
             }

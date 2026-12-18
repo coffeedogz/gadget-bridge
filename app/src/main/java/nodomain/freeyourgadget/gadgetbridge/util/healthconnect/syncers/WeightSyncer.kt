@@ -1,4 +1,4 @@
-/*  Copyright (C) 2025 Gideon Zenz
+/*  Copyright (C) 2025-2026 Gideon Zenz, Thomas Kuehne
 
     This file is part of Gadgetbridge.
 
@@ -19,10 +19,8 @@ package nodomain.freeyourgadget.gadgetbridge.util.healthconnect.syncers
 import androidx.health.connect.client.records.WeightRecord
 import androidx.health.connect.client.records.metadata.Metadata
 import androidx.health.connect.client.units.Mass
-import nodomain.freeyourgadget.gadgetbridge.devices.TimeSampleProvider
-import nodomain.freeyourgadget.gadgetbridge.entities.DaoSession
-import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import nodomain.freeyourgadget.gadgetbridge.model.WeightSample
+import nodomain.freeyourgadget.gadgetbridge.util.healthconnect.RecordType
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import java.time.Instant
@@ -32,24 +30,20 @@ import kotlin.reflect.KClass
 internal object WeightSyncer : AbstractTimeSampleSyncer<WeightSample, WeightRecord>() {
     override val logger: Logger = LoggerFactory.getLogger(WeightSyncer::class.java)
     override val recordClass: KClass<WeightRecord> = WeightRecord::class
+    override val sampleClass: KClass<WeightSample> = WeightSample::class
 
-    override fun getSampleProvider(
-        gbDevice: GBDevice,
-        daoSession: DaoSession
-    ): TimeSampleProvider<out WeightSample>? {
-        return gbDevice.deviceCoordinator.getWeightSampleProvider(gbDevice, daoSession)
-    }
 
     override fun convertSample(
-        sample: WeightSample,
-        offset: ZoneOffset,
-        metadata: Metadata,
-        deviceName: String
+        sample: WeightSample, offset: ZoneOffset, metadata: Metadata, deviceName: String, recordVersion: Long
+    ): WeightRecord? = convertWeightSample(sample, offset, metadata, deviceName, recordVersion)
+
+    private fun convertWeightSample(
+        sample: WeightSample, offset: ZoneOffset, metadata: Metadata, deviceName: String, recordVersion: Long
     ): WeightRecord? {
         val weightInKg = sample.getWeightKg().toDouble()
 
         if (weightInKg <= 0.0 || weightInKg > 1000.0 || !weightInKg.isFinite()) {
-            logger.skipOutOfRange(deviceName, "Weight", weightInKg, ">0..1000 kg")
+            logger.skipOutOfRange(deviceName, RecordType.WEIGHT.displayName, weightInKg, ">0..1000 kg")
             return null
         }
 
@@ -57,7 +51,7 @@ internal object WeightSyncer : AbstractTimeSampleSyncer<WeightSample, WeightReco
             time = Instant.ofEpochMilli(sample.timestamp),
             zoneOffset = offset,
             weight = Mass.kilograms(weightInKg),
-            metadata = metadata
+            metadata = clientRecordMetadata(metadata, RecordType.WEIGHT, sample.timestamp, recordVersion)
         )
     }
 }

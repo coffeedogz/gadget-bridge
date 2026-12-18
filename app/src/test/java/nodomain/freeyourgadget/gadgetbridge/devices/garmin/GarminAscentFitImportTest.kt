@@ -25,6 +25,7 @@ import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.FileType
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.FitFile
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.FitImporter
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.RecordData
+import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.AbstractFitMonitoring
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitFileId
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitMonitoringInfo
 import nodomain.freeyourgadget.gadgetbridge.test.TestBase
@@ -33,7 +34,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 import java.time.Instant
-import java.util.TimeZone
 
 class GarminAscentFitImportTest : TestBase() {
     private fun device(macAddress: String): GBDevice {
@@ -49,20 +49,18 @@ class GarminAscentFitImportTest : TestBase() {
     }
 
     private fun monitoringInfo(
-        utcTimestamp: Long?,
-        localTimestamp: Long?
-    ): FitMonitoringInfo {
-        val builder = FitMonitoringInfo.Builder()
-        utcTimestamp?.let(builder::setTimestamp)
-        localTimestamp?.let(builder::setLocalTimestamp)
-        return builder.build(1)
-    }
+        utcTimestamp: Long,
+        localTimestamp: Long
+    ): FitMonitoringInfo = FitMonitoringInfo.Builder()
+        .setTimestamp(utcTimestamp)
+        .setLocalTimestamp(localTimestamp)
+        .build(1)
 
-    private fun importMonitoringInfoFile(
+    private fun importMonitoringFile(
         device: GBDevice,
-        vararg infos: FitMonitoringInfo
+        vararg records: RecordData
     ) {
-        val records = buildList<RecordData> {
+        val fileRecords = buildList<RecordData> {
             add(
                 FitFileId.Builder()
                     .setType(FileType.FILETYPE.MONITOR)
@@ -72,10 +70,10 @@ class GarminAscentFitImportTest : TestBase() {
                     .setTimeCreated(Instant.parse("2026-01-15T00:00:00Z").epochSecond)
                     .build(0)
             )
-            addAll(infos)
+            addAll(records)
         }
         val file = File(app.cacheDir, "monitoring-${System.nanoTime()}.fit")
-        file.writeBytes(FitFile(records).outgoingMessage)
+        file.writeBytes(FitFile(fileRecords).outgoingMessage)
 
         FitImporter(app, device).importFile(file, false)
     }
@@ -88,99 +86,34 @@ class GarminAscentFitImportTest : TestBase() {
         )
 
     @Test
-    fun monitoringInfoInsertsZeroAtFitLocalMidnight() {
-        val previousTimeZone = TimeZone.getDefault()
-        TimeZone.setDefault(TimeZone.getTimeZone("Asia/Tokyo"))
-        try {
-            val device = device("00:00:00:00:10")
-
-            // Local wall time is 2026-01-15 00:15 at UTC-08:00.
-            importMonitoringInfoFile(
-                device,
-                monitoringInfo(
-                    utcTimestamp = Instant.parse("2026-01-15T08:15:00Z").epochSecond,
-                    localTimestamp = Instant.parse("2026-01-15T00:15:00Z").epochSecond
-                )
-            )
-
-            val sample = ascentSamples(device).single()
-            assertEquals(
-                Instant.parse("2026-01-15T08:00:00Z").toEpochMilli(),
-                sample.timestamp
-            )
-            assertEquals(0.0, sample.metricScore, 0.0)
-        } finally {
-            TimeZone.setDefault(previousTimeZone)
-        }
-    }
-
-    @Test
-    fun monitoringInfoInsertsOneZeroBaselinePerLocalDay() {
+    fun monitoringInfoDoesNotInsertSyntheticAscentBaseline() {
         val device = device("00:00:00:00:11")
 
-        importMonitoringInfoFile(
-            device,
-            // 2026-01-15 00:15 at UTC-08:00.
-            monitoringInfo(
-                utcTimestamp = Instant.parse("2026-01-15T08:15:00Z").epochSecond,
-                localTimestamp = Instant.parse("2026-01-15T00:15:00Z").epochSecond
-            ),
-            // 2026-01-16 00:15 at UTC-05:00.
-            monitoringInfo(
-                utcTimestamp = Instant.parse("2026-01-16T05:15:00Z").epochSecond,
-                localTimestamp = Instant.parse("2026-01-16T00:15:00Z").epochSecond
-            )
-        )
-
-        assertEquals(
-            listOf(
-                Instant.parse("2026-01-15T08:00:00Z").toEpochMilli(),
-                Instant.parse("2026-01-16T05:00:00Z").toEpochMilli()
-            ),
-            ascentSamples(device).map { it.timestamp }
-        )
-    }
-
-    @Test
-    fun repeatedMonitoringInfoForSameLocalDayProducesOneBaseline() {
-        val device = device("00:00:00:00:12")
-
-        importMonitoringInfoFile(
+        importMonitoringFile(
             device,
             monitoringInfo(
                 utcTimestamp = Instant.parse("2026-01-15T08:15:00Z").epochSecond,
-                localTimestamp = Instant.parse("2026-01-15T00:15:00Z").epochSecond
-            ),
-            monitoringInfo(
-                utcTimestamp = Instant.parse("2026-01-15T09:45:00Z").epochSecond,
-                localTimestamp = Instant.parse("2026-01-15T01:45:00Z").epochSecond
-            )
-        )
-
-        val samples = ascentSamples(device)
-        assertEquals(1, samples.size)
-        assertEquals(
-            Instant.parse("2026-01-15T08:00:00Z").toEpochMilli(),
-            samples.single().timestamp
-        )
-    }
-
-    @Test
-    fun monitoringInfoRequiresBothUtcAndLocalTimestamp() {
-        val device = device("00:00:00:00:13")
-
-        importMonitoringInfoFile(
-            device,
-            monitoringInfo(
-                utcTimestamp = Instant.parse("2026-01-15T08:15:00Z").epochSecond,
-                localTimestamp = null
-            ),
-            monitoringInfo(
-                utcTimestamp = null,
                 localTimestamp = Instant.parse("2026-01-15T00:15:00Z").epochSecond
             )
         )
 
         assertTrue(ascentSamples(device).isEmpty())
+    }
+
+    @Test
+    fun monitoringRecordStillImportsPositiveAscent() {
+        val device = device("00:00:00:00:12")
+        val timestamp = Instant.parse("2026-01-15T08:15:00Z").epochSecond
+        val monitoring = AbstractFitMonitoring.Builder()
+            .setTimestamp(timestamp)
+            .setTotalAscent(73.5)
+            .build(0)
+
+        importMonitoringFile(device, monitoring)
+
+        val samples = ascentSamples(device)
+        assertEquals(1, samples.size)
+        assertEquals(timestamp * 1000L, samples.single().timestamp)
+        assertEquals(73.5, samples.single().metricScore, 0.0)
     }
 }

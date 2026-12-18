@@ -1,4 +1,4 @@
-/*  Copyright (C) 2025 Gideon Zenz
+/*  Copyright (C) 2025-2026 Gideon Zenz, Thomas Kuehne
 
     This file is part of Gadgetbridge.
 
@@ -16,24 +16,26 @@
     along with this program.  If not, see <https://www.gnu.org/licenses/>. */
 package nodomain.freeyourgadget.gadgetbridge.util.healthconnect.syncers
 
-import android.content.Context
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.SleepSessionRecord
-import androidx.health.connect.client.records.metadata.Device
 import androidx.health.connect.client.records.metadata.Metadata
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import nodomain.freeyourgadget.gadgetbridge.model.ActivityKind
 import nodomain.freeyourgadget.gadgetbridge.model.SleepSession
-import nodomain.freeyourgadget.gadgetbridge.util.healthconnect.HealthConnectUtils
+import nodomain.freeyourgadget.gadgetbridge.util.healthconnect.deleteClientRecordIds
+import nodomain.freeyourgadget.gadgetbridge.util.healthconnect.HealthConnectStringProvider
+import nodomain.freeyourgadget.gadgetbridge.util.healthconnect.RecordType
+import nodomain.freeyourgadget.gadgetbridge.util.healthconnect.SyncRunContext
+import nodomain.freeyourgadget.gadgetbridge.util.healthconnect.isMissingHealthConnectRecordException
 import org.slf4j.LoggerFactory
 import java.time.Instant
 import java.time.ZoneId
 
-private val LOG = LoggerFactory.getLogger("SleepSyncer")
+private val LOG = LoggerFactory.getLogger(SleepSyncer::class.java)
 
-internal fun sleepSessionClientRecordId(device: Device, start: Instant): String =
-    "gb-sleep-${device.manufacturer ?: "unknown"}-${device.model ?: "unknown"}-${start.epochSecond}"
+internal fun sleepSessionClientRecordId(deviceNamespace: String, start: Instant): String =
+    clientRecordId(deviceNamespace, RecordType.SLEEP, start.epochSecond.toString())
 
 // Persisted per-night identity. The SleepSessionProvider can re-segment a night's start earlier across syncs, so
 // we freeze a clientRecordId on first sight and reuse it for any later time-overlapping detection;
@@ -58,7 +60,8 @@ internal data class PlannedSleepRecord(
 
 internal data class SleepSyncPlan(
     val planned: List<PlannedSleepRecord>,
-    val rows: List<SleepSessionRow>
+    val rows: List<SleepSessionRow>,
+    val deletedClientRecordIds: List<String> = emptyList()
 )
 
 internal data class SleepSyncResult(
@@ -79,51 +82,136 @@ internal object SleepSyncer {
         detected: List<DetectedSleepSession>,
         mintId: (Instant) -> String
     ): SleepSyncPlan {
-        val rows = existingRows.toMutableList()
-        val used = HashSet<Int>()
-        val planned = ArrayList<PlannedSleepRecord>(detected.size)
-
-        for ((i, d) in detected.withIndex()) {
-            var matchIdx = -1
-            for (idx in rows.indices) {
-                if (idx in used) continue
-                val r = rows[idx]
-                // Strict overlap (d.start < r.end && d.end > r.start): distinct sessions may share
-                // an edge (the segmenter splits on awake samples with steps, and device records can
-                // abut), so only interior overlap matches. A fragment inside the grown session's
-                // start edge still matches.
-                if (d.start.isBefore(r.endTime) && d.end.isAfter(r.startTime)) {
-                    matchIdx = idx
-                    break
-                }
+        // Providers can expose the same candidate more than once. Stop equal-start detections
+        // from minting the same time-based clientRecordId twice; the longest span wins.
+        val normalized = linkedMapOf<String, Pair<Int, DetectedSleepSession>>()
+        detected.forEachIndexed { originalIndex, session ->
+            val clientRecordId = mintId(session.start)
+            val existing = normalized[clientRecordId]
+            if (existing == null || session.end.isAfter(existing.second.end)) {
+                normalized[clientRecordId] = originalIndex to session
             }
+        }
+        val detections = normalized.values
+            .sortedWith(compareBy<Pair<Int, DetectedSleepSession>> { it.second.start }.thenBy { it.second.end })
 
-            if (matchIdx >= 0) {
-                val r = rows[matchIdx]
-                val start = if (d.start.isBefore(r.startTime)) d.start else r.startTime
-                val end = if (d.end.isAfter(r.endTime)) d.end else r.endTime
-                used.add(matchIdx)
-                val changed = start != r.startTime || end != r.endTime
-                if (changed) {
-                    rows[matchIdx] = SleepSessionRow(r.clientRecordId, start, end)
-                    planned.add(PlannedSleepRecord(i, r.clientRecordId, start, end))
+        val matchedRows = detections.map { (_, detection) ->
+            existingRows.indices.filter { rowIndex ->
+                overlaps(detection, existingRows[rowIndex])
+            }
+        }
+        val rowUsage = IntArray(existingRows.size) { rowIndex ->
+            detections.count { (_, detection) -> overlaps(detection, existingRows[rowIndex]) }
+        }
+
+        // Reuse at most one existing identity per detected session. Rows matched by a merge but
+        // not selected as the identity become stale deletions.
+        val claimedRowByDetection = IntArray(detections.size) { -1 }
+        val claimedRows = mutableSetOf<Int>()
+        for (detectionIndex in detections.indices) {
+            val claimed = matchedRows[detectionIndex]
+                .filter { it !in claimedRows }
+                .minWithOrNull(
+                    compareBy<Int> { rowUsage[it] }
+                        .thenBy { existingRows[it].startTime }
+                        .thenBy { it }
+                )
+                ?: continue
+            claimedRowByDetection[detectionIndex] = claimed
+            claimedRows.add(claimed)
+        }
+
+        val planned = ArrayList<PlannedSleepRecord>(detections.size)
+        val resultRows = ArrayList<SleepSessionRow>(existingRows.size + detections.size)
+        val deletedClientRecordIds = linkedSetOf<String>()
+
+        detections.forEachIndexed { detectionIndex, (originalIndex, detection) ->
+            val claimedRowIndex = claimedRowByDetection[detectionIndex]
+            if (claimedRowIndex >= 0) {
+                val existing = existingRows[claimedRowIndex]
+                val clientRecordId = if (isCanonicalClientRecordId(existing.clientRecordId)) {
+                    existing.clientRecordId
+                } else {
+                    mintId(existing.startTime)
+                }
+
+                val matchedIds = matchedRows[detectionIndex]
+                val subsumedRows = matchedIds.filter { it != claimedRowIndex && it !in claimedRows }
+                subsumedRows.forEach { deletedClientRecordIds.add(existingRows[it].clientRecordId) }
+                if (clientRecordId != existing.clientRecordId) {
+                    deletedClientRecordIds.add(existing.clientRecordId)
+                }
+
+                // When an old row is split across multiple detections, narrow it to the piece it
+                // now owns. Otherwise preserve growth by taking the union of the prior row(s).
+                val start: Instant
+                val end: Instant
+                if (rowUsage[claimedRowIndex] > 1) {
+                    start = detection.start
+                    end = detection.end
+                } else {
+                    val preservedRows = matchedIds
+                        .filter { it == claimedRowIndex || it !in claimedRows }
+                        .map { existingRows[it] }
+                    start = (preservedRows + existing).minOf { it.startTime }
+                        .let { rowStart -> if (detection.start.isBefore(rowStart)) detection.start else rowStart }
+                    end = (preservedRows + existing).maxOf { it.endTime }
+                        .let { rowEnd -> if (detection.end.isAfter(rowEnd)) detection.end else rowEnd }
+                }
+
+                val updated = SleepSessionRow(clientRecordId, start, end)
+                resultRows.add(updated)
+                if (start != existing.startTime ||
+                    end != existing.endTime ||
+                    clientRecordId != existing.clientRecordId
+                ) {
+                    planned.add(PlannedSleepRecord(originalIndex, clientRecordId, start, end))
                 }
             } else {
-                val id = mintId(d.start)
-                rows.add(SleepSessionRow(id, d.start, d.end))
-                used.add(rows.size - 1)
-                planned.add(PlannedSleepRecord(i, id, d.start, d.end))
+                val clientRecordId = mintId(detection.start)
+                val added = SleepSessionRow(clientRecordId, detection.start, detection.end)
+                resultRows.add(added)
+                planned.add(PlannedSleepRecord(originalIndex, clientRecordId, added.startTime, added.endTime))
             }
         }
 
-        return SleepSyncPlan(planned, rows)
+        val matchedRowIndexes = matchedRows.flatten().toSet()
+        existingRows.forEachIndexed { rowIndex, row ->
+            if (rowIndex !in matchedRowIndexes) resultRows.add(row)
+        }
+
+        return SleepSyncPlan(
+            planned = planned,
+            rows = resultRows.sortedWith(compareBy<SleepSessionRow> { it.startTime }.thenBy { it.endTime }),
+            deletedClientRecordIds = deletedClientRecordIds.toList()
+        )
     }
+
+    private fun overlaps(detected: DetectedSleepSession, row: SleepSessionRow): Boolean =
+        detected.start.isBefore(row.endTime) && detected.end.isAfter(row.startTime)
 
     /** Drops rows whose end predates the prune horizon (cursor - look-back): unreachable by any
      *  future scan, so the frozen id is dead weight. */
     internal fun pruneSleepRows(rows: List<SleepSessionRow>, pruneBefore: Instant): List<SleepSessionRow> {
         return rows.filter { it.endTime.isAfter(pruneBefore) }
     }
+
+    internal suspend fun sync(
+        slice: SyncSliceContext,
+        sleepSessions: List<SleepSession>,
+        existingRows: List<SleepSessionRow>,
+        stringProvider: HealthConnectStringProvider
+    ): SleepSyncResult = sync(
+        healthConnectClient = slice.healthConnectClient,
+        gbDevice = slice.gbDevice,
+        metadata = slice.metadata,
+        offset = slice.runContext.zoneId,
+        grantedPermissions = slice.grantedPermissions,
+        sleepSessions = sleepSessions,
+        existingRows = existingRows,
+        runContext = slice.runContext,
+        stringProvider = stringProvider
+    )
 
     suspend fun sync(
         healthConnectClient: HealthConnectClient,
@@ -132,26 +220,33 @@ internal object SleepSyncer {
         offset: ZoneId,
         grantedPermissions: Set<String>,
         sleepSessions: List<SleepSession>,
-        context: Context,
-        existingRows: List<SleepSessionRow>
+        existingRows: List<SleepSessionRow>,
+        runContext: SyncRunContext,
+        stringProvider: HealthConnectStringProvider
     ): SleepSyncResult {
 
         val deviceName = gbDevice.aliasOrName
 
         if (HealthPermission.getWritePermission(SleepSessionRecord::class) !in grantedPermissions) {
             LOG.info("Skipping Sleep sync for device '$deviceName'; SleepSessionRecord permission not granted.")
-            return SleepSyncResult(SyncerStatistics(recordType = "Sleep"), existingRows)
+            return SleepSyncResult(
+                SyncerStatistics(
+                    recordKind = RecordType.SLEEP,
+                    skippedReason = "Missing write permission for SleepSessionRecord"
+                ),
+                existingRows
+            )
         }
 
         val device = metadata.device
         if (device == null) {
             LOG.warn("Skipping Sleep sync for device '$deviceName'; no Health Connect device metadata.")
-            return SleepSyncResult(SyncerStatistics(recordType = "Sleep"), existingRows)
+            return SleepSyncResult(SyncerStatistics(recordKind = RecordType.SLEEP), existingRows)
         }
 
         if (sleepSessions.isEmpty()) {
             LOG.info("No sleep sessions found for device '$deviceName'.")
-            return SleepSyncResult(SyncerStatistics(recordType = "Sleep"), existingRows)
+            return SleepSyncResult(SyncerStatistics(recordKind = RecordType.SLEEP), existingRows)
         }
 
         // No slice-ownership filter: the frozen clientRecordId dedups, so look-back re-discovery
@@ -164,10 +259,15 @@ internal object SleepSyncer {
 
         if (candidates.isEmpty()) {
             LOG.info("No valid sleep sessions to sync for device '$deviceName'.")
-            return SleepSyncResult(SyncerStatistics(recordType = "Sleep", recordsSkipped = skippedCount), existingRows)
+            return SleepSyncResult(
+                SyncerStatistics(recordKind = RecordType.SLEEP, recordsSkipped = skippedCount),
+                existingRows
+            )
         }
 
-        val mintId: (Instant) -> String = { start -> sleepSessionClientRecordId(device, start) }
+        val mintId: (Instant) -> String = { start ->
+            sleepSessionClientRecordId(clientRecordNamespace(metadata), start)
+        }
 
         val plan = planSleepSessions(
             existingRows = existingRows,
@@ -177,7 +277,7 @@ internal object SleepSyncer {
 
         // Version = wall clock so a later run outranks its own earlier write (HC keeps the highest),
         // letting a grown session overwrite the partial it replaces.
-        val version = Instant.now().epochSecond
+        val version = runContext.nextRecordVersion()
 
         val records = plan.planned.map { p ->
             val candidate = candidates[p.detectedIndex]
@@ -187,8 +287,14 @@ internal object SleepSyncer {
                 startZoneOffset = offset.rules.getOffset(p.start),
                 endTime = p.end,
                 endZoneOffset = offset.rules.getOffset(p.end),
-                title = context.getString(nodomain.freeyourgadget.gadgetbridge.R.string.health_connect_sleep_session_title, deviceName),
-                notes = context.getString(nodomain.freeyourgadget.gadgetbridge.R.string.health_connect_sleep_session_notes, deviceName),
+                title = stringProvider.getString(
+                    nodomain.freeyourgadget.gadgetbridge.R.string.health_connect_sleep_session_title,
+                    deviceName
+                ),
+                notes = stringProvider.getString(
+                    nodomain.freeyourgadget.gadgetbridge.R.string.health_connect_sleep_session_notes,
+                    deviceName
+                ),
                 stages = candidate.stages,
                 metadata = Metadata.autoRecorded(
                     clientRecordId = p.clientRecordId,
@@ -198,9 +304,30 @@ internal object SleepSyncer {
             )
         }
 
-        LOG.info("Attempting to insert ${records.size} SleepSessionRecord(s) for device '$deviceName'.")
-        HealthConnectUtils.insertRecords(records, healthConnectClient)
-        LOG.info("Successfully inserted SleepSessionRecord(s) for device '$deviceName'.")
+        // Insert individually so an invalid record is not mistaken for an accepted sibling. This
+        // keeps rejected records out of the persisted identity rows and eligible for a later retry.
+        val acceptedClientRecordIds = mutableSetOf<String>()
+        var invalidRecords = 0
+        for (record in records) {
+            val invalidForRecord = runContext.recordWriter.insertRecords(listOf(record), healthConnectClient)
+            val clientRecordId = record.metadata.clientRecordId
+            if (invalidForRecord == 0 && clientRecordId != null) {
+                acceptedClientRecordIds.add(clientRecordId)
+            } else {
+                invalidRecords += invalidForRecord.coerceAtLeast(1)
+            }
+        }
+        LOG.info("Successfully inserted ${acceptedClientRecordIds.size} SleepSessionRecord(s) for device '$deviceName'; skipped $invalidRecords invalid.")
+
+        var recordsDeleted = 0
+        if (invalidRecords == 0 && plan.deletedClientRecordIds.isNotEmpty()) {
+            recordsDeleted = deleteClientRecordIds(
+                healthConnectClient = healthConnectClient,
+                recordClass = SleepSessionRecord::class,
+                clientRecordIds = plan.deletedClientRecordIds,
+                isMissing = ::isMissingHealthConnectRecordException
+            ).size
+        }
 
         // Plain forward cursor: latest end synced this slice, null to hold when nothing synced.
         // Safe to advance past an open night: it re-enters the 24h look-back next run and
@@ -208,17 +335,41 @@ internal object SleepSyncer {
         val cursor = plan.planned.maxOfOrNull { it.end }
 
         val stats = SyncerStatistics(
-            recordsSynced = records.size,
-            recordsSkipped = skippedCount,
-            recordType = "Sleep",
-            latestRecordTimestamp = cursor
+            recordsSynced = acceptedClientRecordIds.size + recordsDeleted,
+            recordsSkipped = skippedCount + invalidRecords,
+            recordKind = RecordType.SLEEP,
+            checkpoint = cursor
         )
-        return SleepSyncResult(stats, plan.rows)
+
+        val persistedRows = LinkedHashMap<String, SleepSessionRow>()
+        existingRows.forEach { persistedRows[it.clientRecordId] = it }
+        if (invalidRecords == 0) {
+            plan.deletedClientRecordIds.forEach(persistedRows::remove)
+        }
+        plan.planned.forEach { planned ->
+            if (planned.clientRecordId in acceptedClientRecordIds) {
+                persistedRows[planned.clientRecordId] = SleepSessionRow(
+                    planned.clientRecordId,
+                    planned.start,
+                    planned.end
+                )
+            }
+        }
+        return SleepSyncResult(
+            stats,
+            persistedRows.values.sortedWith(compareBy<SleepSessionRow> { it.startTime }.thenBy { it.endTime })
+        )
     }
 
     private data class SleepCandidate(
         val detected: DetectedSleepSession,
         val stages: List<SleepSessionRecord.Stage>
+    )
+
+    private data class MappedSleepStage(
+        val startTime: Instant,
+        val endTime: Instant,
+        val stageType: Int
     )
 
     /**
@@ -228,7 +379,7 @@ internal object SleepSyncer {
         val sessionBoundaryStart = Instant.ofEpochMilli(sleepSession.startTime)
         val sessionBoundaryEndInclusive = Instant.ofEpochMilli(sleepSession.endTime)
 
-        val stages = sleepSession.stages.mapNotNull { stage ->
+        val mappedStages = sleepSession.stages.mapNotNull { stage ->
             val stageType = mapActivityKindToSleepStage(stage.kind)
             if (stageType == SleepSessionRecord.STAGE_TYPE_UNKNOWN) {
                 return@mapNotNull null
@@ -242,16 +393,36 @@ internal object SleepSyncer {
                 )
                 return@mapNotNull null
             }
-            SleepSessionRecord.Stage(stageStartTime, stageEndTime, stageType)
-        }
+            MappedSleepStage(stageStartTime, stageEndTime, stageType)
+        }.sortedWith(
+            compareBy<MappedSleepStage> { it.startTime }
+                .thenBy { it.endTime }
+        )
 
-        if (stages.isEmpty()) {
-            LOG.warn("No valid sleep stages for session ({} to {}) for device '$deviceName'. Skipping this session.", sessionBoundaryStart, sessionBoundaryEndInclusive)
+        if (mappedStages.isEmpty()) {
+            LOG.warn(
+                "No valid sleep stages for session ({} to {}) for device '$deviceName'. Skipping this session.",
+                sessionBoundaryStart,
+                sessionBoundaryEndInclusive
+            )
             return null
         }
 
-        val recordFinalStartTime = stages.first().startTime
-        val recordFinalEndTime = stages.last().endTime
+        val stages = mappedStages.mapIndexedNotNull { index, stage ->
+            val nextStageStart = mappedStages.getOrNull(index + 1)?.startTime
+            val effectiveEnd = if (nextStageStart != null && nextStageStart.isBefore(stage.endTime)) {
+                nextStageStart
+            } else {
+                stage.endTime
+            }
+            if (!effectiveEnd.isAfter(stage.startTime)) {
+                return@mapIndexedNotNull null
+            }
+            SleepSessionRecord.Stage(stage.startTime, effectiveEnd, stage.stageType)
+        }
+
+        val recordFinalStartTime = stages.minOf { it.startTime }
+        val recordFinalEndTime = stages.maxOf { it.endTime }
 
         if (!recordFinalEndTime.isAfter(recordFinalStartTime)) {
             LOG.warn("Skipping sleep session for device '$deviceName' due to invalid overall stage timings after processing (End: $recordFinalEndTime, Start: $recordFinalStartTime). Stages: ${stages.size}")

@@ -212,6 +212,30 @@ public class WorkoutVo2MaxSampleProvider implements Vo2MaxSampleProvider<Vo2MaxS
         return findFirstSample(coordinator, qb);
     }
 
+    @Nullable
+    @Override
+    public Vo2MaxSample getFirstSampleAfter(final long timestamp) {
+        if (timestamp == Long.MAX_VALUE) {
+            return null;
+        }
+        final Device dbDevice = DBHelper.findDevice(device, session);
+        if (dbDevice == null) {
+            return null;
+        }
+
+        final DeviceCoordinator coordinator = device.getDeviceCoordinator();
+        final BaseActivitySummaryDao summaryDao = session.getBaseActivitySummaryDao();
+        final QueryBuilder<BaseActivitySummary> qb = summaryDao.queryBuilder();
+        qb.where(
+                BaseActivitySummaryDao.Properties.DeviceId.eq(dbDevice.getId()),
+                BaseActivitySummaryDao.Properties.StartTime.gt(new Date(timestamp))
+        );
+        whereMayHaveVo2Max(qb);
+        qb.orderAsc(BaseActivitySummaryDao.Properties.StartTime);
+
+        return findFirstSample(coordinator, qb);
+    }
+
     /**
      * Some devices (e.g. Xiaomi) persist only the raw bytes and no or a partial summary json
      * (just the GPS flag), so the VO2 max can only be found after re-parsing. Keep those

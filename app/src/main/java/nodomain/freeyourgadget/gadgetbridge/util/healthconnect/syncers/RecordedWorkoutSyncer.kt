@@ -1,4 +1,4 @@
-/*  Copyright (C) 2025 Gideon Zenz
+/*  Copyright (C) 2025-2026 Gideon Zenz, Thomas Kuehne
 
     This file is part of Gadgetbridge.
 
@@ -16,55 +16,26 @@
     along with this program.  If not, see <https://www.gnu.org/licenses/>. */
 package nodomain.freeyourgadget.gadgetbridge.util.healthconnect.syncers
 
-import android.annotation.SuppressLint
-import android.content.Context
-import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.permission.HealthPermission
-import androidx.health.connect.client.permission.HealthPermission.Companion.PERMISSION_WRITE_EXERCISE_ROUTE
-import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
-import androidx.health.connect.client.records.CyclingPedalingCadenceRecord
-import androidx.health.connect.client.records.DistanceRecord
-import androidx.health.connect.client.records.ElevationGainedRecord
-import androidx.health.connect.client.records.ExerciseLap
-import androidx.health.connect.client.records.ExerciseRoute
-import androidx.health.connect.client.records.ExerciseSegment
 import androidx.health.connect.client.records.ExerciseSessionRecord
-import androidx.health.connect.client.records.HeartRateRecord
-import androidx.health.connect.client.records.PowerRecord
 import androidx.health.connect.client.records.Record
-import androidx.health.connect.client.records.SpeedRecord
-import androidx.health.connect.client.records.StepsCadenceRecord
-import androidx.health.connect.client.records.TotalCaloriesBurnedRecord
-import androidx.health.connect.client.records.metadata.Metadata
-import androidx.health.connect.client.units.Energy
-import androidx.health.connect.client.units.Length
-import androidx.health.connect.client.units.Power
-import androidx.health.connect.client.units.Velocity
-import nodomain.freeyourgadget.gadgetbridge.GBApplication
-import nodomain.freeyourgadget.gadgetbridge.model.ActivityPoint
-import nodomain.freeyourgadget.gadgetbridge.model.ActivitySample
-import nodomain.freeyourgadget.gadgetbridge.model.ActivityTrack
-import nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryData
-import nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries
-import nodomain.freeyourgadget.gadgetbridge.model.GPSCoordinate
-import nodomain.freeyourgadget.gadgetbridge.database.DBHelper
+import kotlinx.coroutines.CancellationException
 import nodomain.freeyourgadget.gadgetbridge.entities.BaseActivitySummary
-import nodomain.freeyourgadget.gadgetbridge.entities.BaseActivitySummaryDao
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import nodomain.freeyourgadget.gadgetbridge.model.ActivityKind
-import nodomain.freeyourgadget.gadgetbridge.util.GBPrefs
-import nodomain.freeyourgadget.gadgetbridge.util.Prefs
-import nodomain.freeyourgadget.gadgetbridge.util.elevation.ElevationTiles
-import nodomain.freeyourgadget.gadgetbridge.util.healthconnect.HealthConnectUtils
-import nodomain.freeyourgadget.gadgetbridge.util.healthconnect.HealthConnectWorkoutSync
+import nodomain.freeyourgadget.gadgetbridge.model.ActivityPoint
+import nodomain.freeyourgadget.gadgetbridge.model.ActivityTrack
+import nodomain.freeyourgadget.gadgetbridge.util.healthconnect.*
 import org.slf4j.LoggerFactory
-import java.time.Duration
 import java.time.Instant
-import java.time.ZoneId
-import java.time.ZoneOffset
-import java.util.Date
 
-private val LOG = LoggerFactory.getLogger("RecordedWorkoutSyncer")
+private val LOG = LoggerFactory.getLogger(RecordedWorkoutSyncer::class.java)
+
+internal fun activityPointsForProcessingMode(
+    processingMode: WorkoutProcessingMode,
+    loadedPoints: List<ActivityPoint>
+): List<ActivityPoint> =
+    if (processingMode == WorkoutProcessingMode.DETAILED) loadedPoints else emptyList()
 
 /** Time span of a recorded workout whose summary distance is written as one session-wide DistanceRecord. */
 internal data class WorkoutWindow(val start: Instant, val end: Instant) {
@@ -79,51 +50,70 @@ internal data class WorkoutWindow(val start: Instant, val end: Instant) {
  *
  * Use this syncer for devices where coordinator.supportsActivityTracks() returns true.
  */
-@SuppressLint("RestrictedApi")
 internal object RecordedWorkoutSyncer {
-    /** HC's ExerciseLap accepts a length in the range 0..1,000,000 m; clamp to the upper bound. */
-    private const val LAP_MAX_LENGTH_METERS = 1_000_000
 
-    /** Largest gap between consecutive segments still treated as sample spacing, not a pause. */
-    private val SEGMENT_GAP_TOLERANCE: Duration = Duration.ofSeconds(10)
-
-    suspend fun sync(
-        healthConnectClient: HealthConnectClient,
-        gbDevice: GBDevice,
-        metadata: Metadata,
-        zoneId: ZoneId,
-        sliceStartBoundary: Instant,
-        sliceEndBoundary: Instant,
-        grantedPermissions: Set<String>,
-        context: Context
+    internal suspend fun sync(
+        slice: SyncSliceContext,
+        workoutRepository: HealthConnectWorkoutRepository,
+        userSettings: HealthConnectUserSettings,
+        sampleReader: HealthConnectSampleReader,
+        workoutFailureRepository: HealthConnectWorkoutFailureRepository,
+        stringProvider: HealthConnectStringProvider,
+        workoutsOverride: List<BaseActivitySummary>? = null,
+        excludedWorkoutIds: Set<Long> = emptySet(),
+        excludePreviouslyFailedWorkouts: Boolean = true,
+        checkpoint: Instant? = slice.sliceEndBoundary
     ): SyncerStatistics {
+        val healthConnectClient = slice.healthConnectClient
+        val gbDevice = slice.gbDevice
+        val metadata = slice.metadata
+        val zoneId = slice.runContext.zoneId
+        val sliceStartBoundary = slice.sliceStartBoundary
+        val sliceEndBoundary = slice.sliceEndBoundary
+        val grantedPermissions = slice.grantedPermissions
+        val runContext = slice.runContext
 
         val deviceName = gbDevice.aliasOrName
 
-        val prefs = Prefs(GBApplication.getPrefs().preferences)
-        val useDetailedSync = prefs.getBoolean(GBPrefs.HEALTH_CONNECT_DETAILED_WORKOUT_SYNC, true)
+        val useDetailedSync = userSettings.detailedWorkoutSyncEnabled()
 
         // Permission Check for ExerciseSessionRecord
         if (HealthPermission.getWritePermission(ExerciseSessionRecord::class) !in grantedPermissions) {
             LOG.info("Skipping Recorded Workout sync for device '$deviceName'; ExerciseSessionRecord permission not granted.")
-            return SyncerStatistics(recordType = "Workout")
+            return SyncerStatistics(reportCategory = ReportCategory.WORKOUT)
         }
 
         // Query BaseActivitySummary from database
-        val workouts = queryWorkoutsFromDatabase(gbDevice, sliceStartBoundary, sliceEndBoundary)
+        val candidateWorkouts = (workoutsOverride ?: workoutRepository.findWorkouts(
+            gbDevice,
+            sliceStartBoundary,
+            sliceEndBoundary
+        )).filterNot { it.id in excludedWorkoutIds }
+        val previouslyFailedWorkoutIds = if (excludePreviouslyFailedWorkouts) {
+            workoutFailureRepository.failedIds(
+                candidateWorkouts.mapNotNullTo(HashSet()) { it.id }
+            )
+        } else {
+            emptySet()
+        }
+        // Ineligible rows still flow through the loop below so their stale failure rows are cleared.
+        val workouts = candidateWorkouts.filterNot {
+            it.id in previouslyFailedWorkoutIds && WorkoutSyncPlanner.isSyncedWorkout(it)
+        }
 
         if (workouts.isEmpty()) {
             LOG.info("No workouts found in database for device '$deviceName' for slice $sliceStartBoundary to $sliceEndBoundary.")
-            return SyncerStatistics(recordType = "Workout")
+            return SyncerStatistics(reportCategory = ReportCategory.WORKOUT, checkpoint = checkpoint)
         }
 
         LOG.info("Found ${workouts.size} workout(s) from BaseActivitySummary for device '$deviceName' in slice: $sliceStartBoundary to $sliceEndBoundary.")
 
-        parseWorkoutSummaries(workouts, gbDevice, context, deviceName)
+        workoutRepository.parseWorkoutSummaries(workouts, gbDevice)
 
         var workoutsProcessedInThisSlice = 0
-        val workoutRecordList = mutableListOf<Record>()
-        var latestWorkoutEndTs: Instant? = null
+        var syncedWorkoutCount = 0
+        var syncedRecordCount = 0
+        var skippedRecordCount = 0
 
         for (workout in workouts) {
             try {
@@ -131,14 +121,21 @@ internal object RecordedWorkoutSyncer {
                 val workoutEndInstant = workout.endTime.toInstant()
                 val activityKind = ActivityKind.fromCode(workout.activityKind)
 
-                if (!isSyncedWorkout(workout)) {
-                    LOG.debug("Skipping workout for device '{}' (Type: {}, Start: {}, End: {}): invalid span or non-exercise kind.",
-                        deviceName, activityKind, workoutStartInstant, workoutEndInstant)
+                if (!WorkoutSyncPlanner.isSyncedWorkout(workout)) {
+                    workout.id?.let { workoutFailureRepository.clearFailure(it) }
+                    LOG.debug(
+                        "Skipping workout for device '{}' (Type: {}, Start: {}, End: {}): invalid span or non-exercise kind.",
+                        deviceName, activityKind, workoutStartInstant, workoutEndInstant
+                    )
                     continue
                 }
                 val workoutId = workout.id
                 if (workoutId == null) {
-                    LOG.warn("Skipping workout for device '{}' at {} because it has no database id.", deviceName, workoutStartInstant)
+                    LOG.warn(
+                        "Skipping workout for device '{}' at {} because it has no database id.",
+                        deviceName,
+                        workoutStartInstant
+                    )
                     continue
                 }
 
@@ -147,95 +144,156 @@ internal object RecordedWorkoutSyncer {
 
                 val startOffset = zoneId.rules.getOffset(workoutStartInstant)
                 val endOffset = zoneId.rules.getOffset(workoutEndInstant)
-                val recordVersion = System.currentTimeMillis()
+                val recordVersion = runContext.nextRecordVersion()
 
                 val recordsToInsert = mutableListOf<Record>()
                 val exerciseType = WorkoutSyncerUtils.mapActivityKindToExerciseType(activityKind)
 
                 val needsTrackForSets = WorkoutSyncerUtils.usesSetSegments(exerciseType)
-                val loadedTrack = if (useDetailedSync || needsTrackForSets) {
-                    loadActivityTrack(workout, gbDevice, context)
+                val loadedActivityTrack = if (useDetailedSync || needsTrackForSets) {
+                    workoutRepository.loadActivityTrack(workout, gbDevice)
                 } else {
                     null
                 }
-                val activityPoints = loadedTrack?.points
-
-                if (useDetailedSync && loadedTrack != null && activityPoints != null && activityPoints.isNotEmpty()) {
-                    LOG.info("Using detailed sync with ${activityPoints.size} activity points for workout (Type: ${activityKind}, Start: $workoutStartInstant).")
-                    correctElevation(workout, gbDevice, context, activityPoints)
-                    processDetailedWorkout(
-                        workout,
-                        loadedTrack.track,
-                        activityPoints,
-                        loadedTrack.track.sets,
-                        workoutStartInstant,
-                        workoutEndInstant,
-                        startOffset,
-                        endOffset,
-                        metadata,
-                        workoutId,
-                        recordVersion,
-                        grantedPermissions,
-                        recordsToInsert,
-                        gbDevice,
-                        activityKind,
-                        exerciseType,
-                        context
-                    )
-                } else {
-                    if (useDetailedSync) {
-                        LOG.info("No track file or no activity points for workout, falling back to aggregate data.")
-                    }
-                    processAggregateWorkout(
-                        gbDevice,
-                        workout,
-                        loadedTrack?.track?.sets.orEmpty(),
-                        workoutStartInstant,
-                        workoutEndInstant,
-                        startOffset,
-                        endOffset,
-                        metadata,
-                        workoutId,
-                        recordVersion,
-                        grantedPermissions,
-                        recordsToInsert,
-                        deviceName,
-                        activityKind,
-                        exerciseType,
-                        context
-                    )
+                val loadedTrack = loadedActivityTrack?.let { LoadedTrack(it, it.allPoints) }
+                val processingMode = WorkoutSyncPlanner.processingMode(
+                    useDetailedSync,
+                    loadedTrack != null && !loadedTrack.points.isNullOrEmpty()
+                )
+                // Set metadata is also needed in aggregate mode, but its track points must not
+                // leak into detailed-only consumers such as route and point-distance builders.
+                val activityPoints = activityPointsForProcessingMode(
+                    processingMode,
+                    loadedTrack?.points.orEmpty()
+                )
+                if (processingMode == WorkoutProcessingMode.DETAILED) {
+                    correctElevation(workout, gbDevice, activityPoints, workoutRepository)
                 }
+                val buildContext = WorkoutBuildContext(
+                    workout = workout,
+                    activityTrack = loadedTrack?.track,
+                    activityPoints = activityPoints,
+                    sets = loadedTrack?.track?.sets.orEmpty(),
+                    startTime = workoutStartInstant,
+                    endTime = workoutEndInstant,
+                    startOffset = startOffset,
+                    endOffset = endOffset,
+                    metadata = metadata,
+                    workoutId = workoutId,
+                    recordVersion = recordVersion,
+                    grantedPermissions = grantedPermissions,
+                    device = gbDevice,
+                    activityKind = activityKind,
+                    exerciseType = exerciseType,
+                    stringProvider = stringProvider,
+                    zoneId = zoneId
+                )
+                val workoutRecords = when (processingMode) {
+                    WorkoutProcessingMode.DETAILED -> {
+                        val detailedPoints = activityPoints
+                        LOG.info("Using detailed sync with ${detailedPoints.size} activity points for workout (Type: ${activityKind}, Start: $workoutStartInstant).")
+                        WorkoutRecordBuilder.buildDetailed(buildContext)
+                    }
 
-                addWorkoutDistanceRecord(
-                    healthConnectClient,
+                    WorkoutProcessingMode.AGGREGATE -> {
+                        if (useDetailedSync) {
+                            LOG.info("No track file or no activity points for workout, falling back to aggregate data.")
+                        }
+                        WorkoutRecordBuilder.buildAggregate(buildContext)
+                    }
+                }
+                recordsToInsert.addAll(workoutRecords)
+
+                val distancePlan = WorkoutDistanceService.planWorkoutDistanceRecords(
                     gbDevice,
                     workout,
                     WorkoutWindow(workoutStartInstant, workoutEndInstant),
+                    activityPoints,
+                    loadedTrack?.track,
+                    zoneId,
                     startOffset,
                     endOffset,
                     metadata,
                     workoutId,
                     recordVersion,
                     grantedPermissions,
-                    recordsToInsert
+                    sampleReader
                 )
+                recordsToInsert.addAll(distancePlan.records)
 
-                if (recordsToInsert.isEmpty()) {
-                    LOG.warn("No records were created for workout (Type: ${activityKind}, Start: $workoutStartInstant) for device '$deviceName'. This should not happen.")
-                    continue
-                }
+                when (val publishOutcome = WorkoutPublisher.publish(
+                    records = recordsToInsert,
+                    healthConnectClient = healthConnectClient,
+                    runContext = runContext,
+                    beforeMetricPublish = {
+                        if (!WorkoutDistanceService.deleteReplacedDeviceRecords(
+                                healthConnectClient = healthConnectClient,
+                                plan = distancePlan,
+                                workoutWindow = WorkoutWindow(workoutStartInstant, workoutEndInstant),
+                                deviceName = deviceName
+                            )
+                        ) {
+                            throw SyncException(
+                                kind = SyncFailureKind.WRITE_REJECTED,
+                                message = "Failed to replace device-owned DistanceRecords for workout $workoutId."
+                            )
+                        }
+                    }
+                )) {
+                    is WorkoutPublisher.PublishOutcome.Published -> {
+                        val insertedRecords = 1 + publishOutcome.insertedMetricRecords
+                        syncedWorkoutCount++
+                        syncedRecordCount += insertedRecords
+                        skippedRecordCount += publishOutcome.skippedMetricRecords
+                        workoutFailureRepository.clearFailure(workoutId)
+                        LOG.info(
+                            "Successfully inserted workout session and {} metric record(s) for workout (Type: {}, Start: {}) for device '{}'; skipped {} invalid metric record(s).",
+                            publishOutcome.insertedMetricRecords,
+                            activityKind,
+                            workoutStartInstant,
+                            deviceName,
+                            publishOutcome.skippedMetricRecords
+                        )
+                    }
 
-                HealthConnectUtils.insertRecords(recordsToInsert, healthConnectClient)
-                LOG.info("Successfully inserted ${recordsToInsert.size} record(s) for workout (Type: ${activityKind}, Start: $workoutStartInstant) for device '$deviceName'.")
-                workout.id?.let { HealthConnectWorkoutSync.clearFailure(it) }
-                workoutRecordList.addAll(recordsToInsert)
-                val currentEnd = workoutEndInstant
-                if (latestWorkoutEndTs == null || currentEnd.isAfter(latestWorkoutEndTs)) {
-                    latestWorkoutEndTs = currentEnd
+                    is WorkoutPublisher.PublishOutcome.SessionRejected -> {
+                        skippedRecordCount += publishOutcome.skippedSessionRecords
+                        val error =
+                            "Health Connect rejected ExerciseSessionRecord; ${publishOutcome.metricRecordsNotAttempted} metric record(s) were not inserted."
+                        LOG.warn(
+                            "Skipping workout metric publish for device '{}' (Type: {}, Start: {}): {}",
+                            deviceName,
+                            activityKind,
+                            workoutStartInstant,
+                            error
+                        )
+                        workoutFailureRepository.recordFailure(
+                            summaryId = workoutId,
+                            deviceId = workout.deviceId,
+                            timestampMillis = runContext.clock.millis(),
+                            error = error
+                        )
+                    }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
+                if (e is SecurityException ||
+                    (e is SyncException &&
+                        e.kind in setOf(
+                            SyncFailureKind.PERMISSION_DENIED,
+                            SyncFailureKind.PERSISTENCE_FAILED
+                        ))
+                ) {
+                    throw e
+                }
                 LOG.error("Error processing workout for device '$deviceName'", e)
-                HealthConnectWorkoutSync.recordFailure(workout, e.message ?: e.javaClass.simpleName)
+                workoutFailureRepository.recordFailure(
+                    summaryId = workout.id ?: continue,
+                    deviceId = workout.deviceId,
+                    timestampMillis = runContext.clock.millis(),
+                    error = e.message ?: e.javaClass.simpleName
+                )
                 // Continue with next workout instead of failing entire sync
             }
         }
@@ -246,1200 +304,44 @@ internal object RecordedWorkoutSyncer {
             LOG.info("Finished processing $workoutsProcessedInThisSlice workout(s) for device '$deviceName' for slice $sliceStartBoundary to $sliceEndBoundary.")
         }
 
-        if (workoutRecordList.isEmpty()) {
+        // Persisted workout failures remain visible without blocking this completed slice's cursor.
+        if (syncedWorkoutCount == 0) {
             LOG.info("No valid ExerciseSessionRecord(s) created for device '$deviceName' for slice $sliceStartBoundary to $sliceEndBoundary.")
-            return SyncerStatistics(recordType = "Workout")
+            return SyncerStatistics(
+                recordsSkipped = skippedRecordCount,
+                reportCategory = ReportCategory.WORKOUT,
+                checkpoint = checkpoint
+            )
         }
 
-        LOG.info("Successfully inserted ${workoutRecordList.size} ExerciseSessionRecord(s) for device '$deviceName' for slice $sliceStartBoundary to $sliceEndBoundary.")
-        return SyncerStatistics(recordsSynced = workoutRecordList.size, recordType = "Workout", latestRecordTimestamp = latestWorkoutEndTs)
+        LOG.info("Successfully inserted $syncedWorkoutCount ExerciseSessionRecord(s) and $syncedRecordCount total record(s) for device '$deviceName' for slice $sliceStartBoundary to $sliceEndBoundary.")
+        return SyncerStatistics(
+            recordsSynced = syncedRecordCount,
+            recordsSkipped = skippedRecordCount,
+            reportCategory = ReportCategory.WORKOUT,
+            checkpoint = checkpoint
+        )
     }
 
-    /** UNKNOWN is kept: a BaseActivitySummary row was explicitly recorded as a workout. */
-    private fun isSyncedWorkout(workout: BaseActivitySummary): Boolean {
-        if (workout.endTime.before(workout.startTime)) {
-            return false
-        }
+    internal fun shouldLoadActivityTrack(workout: BaseActivitySummary, useDetailedSync: Boolean): Boolean {
         val activityKind = ActivityKind.fromCode(workout.activityKind)
-        return activityKind != ActivityKind.NOT_MEASURED &&
-            activityKind != ActivityKind.NOT_WORN &&
-            !ActivityKind.isSleep(activityKind)
+        val exerciseType = WorkoutSyncerUtils.mapActivityKindToExerciseType(activityKind)
+        return useDetailedSync || WorkoutSyncerUtils.usesSetSegments(exerciseType)
     }
 
-    /** Windows of the workouts overlapping [from, to] that this syncer writes a summary distance for. */
-    internal fun queryWorkoutWindows(gbDevice: GBDevice, from: Instant, to: Instant): List<WorkoutWindow> {
-        val workouts = try {
-            GBApplication.acquireDbReadOnly().use { db ->
-                val device = DBHelper.getDevice(gbDevice, db.daoSession)
-                db.daoSession.baseActivitySummaryDao.queryBuilder()
-                    .where(
-                        BaseActivitySummaryDao.Properties.DeviceId.eq(device.id),
-                        BaseActivitySummaryDao.Properties.StartTime.lt(Date.from(to)),
-                        BaseActivitySummaryDao.Properties.EndTime.gt(Date.from(from))
-                    )
-                    .build()
-                    .list()
-            }
-        } catch (e: Exception) {
-            LOG.error("Error querying workout windows for device '{}'", gbDevice.aliasOrName, e)
-            return emptyList()
-        }
-        // Some devices (Xiaomi) only fill summaryData when the workout is parsed.
-        parseWorkoutSummaries(workouts, gbDevice, GBApplication.getContext(), gbDevice.aliasOrName)
-        return distanceWindows(workouts)
-    }
-
-    /** Windows of the [workouts] whose summary carries a distance; only those replace per-minute distance. */
-    internal fun distanceWindows(workouts: List<BaseActivitySummary>): List<WorkoutWindow> =
-        workouts
-            .filter { isSyncedWorkout(it) && summaryDistanceMeters(parseSummaryData(it.summaryData)) > 0 }
-            .map { WorkoutWindow(it.startTime.toInstant(), it.endTime.toInstant()) }
-
-    private fun queryWorkoutsFromDatabase(
-        gbDevice: GBDevice,
-        sliceStartBoundary: Instant,
-        sliceEndBoundary: Instant
-    ): List<BaseActivitySummary> {
-        try {
-            GBApplication.acquireDbReadOnly().use { db ->
-                val device = DBHelper.getDevice(gbDevice, db.daoSession)
-
-                val startDate = Date.from(sliceStartBoundary)
-                val endDate = Date.from(sliceEndBoundary)
-
-                return db.daoSession.baseActivitySummaryDao.queryBuilder()
-                    .where(
-                        BaseActivitySummaryDao.Properties.DeviceId.eq(device.id),
-                        BaseActivitySummaryDao.Properties.StartTime.ge(startDate),
-                        BaseActivitySummaryDao.Properties.StartTime.lt(endDate)
-                    )
-                    .build()
-                    .list()
-            }
-        } catch (e: Exception) {
-            LOG.error("Error querying workouts from database for device '{}'", gbDevice.aliasOrName, e)
-            return emptyList()
-        }
-    }
-
-    private fun parseWorkoutSummaries(
-        workouts: List<BaseActivitySummary>,
-        gbDevice: GBDevice,
-        context: Context,
-        deviceName: String
-    ) {
-        val coordinator = gbDevice.deviceCoordinator
-        val activitySummaryParser = coordinator.getActivitySummaryParser(gbDevice, context)
-
-        if (activitySummaryParser == null) {
-            LOG.warn("No ActivitySummaryParser available for device '{}'", deviceName)
-            return
-        }
-
-        for (workout in workouts) {
-            try {
-                activitySummaryParser.parseWorkout(workout, true, false)
-                LOG.debug("Parsed workout summary for device '{}' at {}", deviceName, workout.startTime)
-            } catch (e: Exception) {
-                LOG.error("Error parsing workout summary for device '{}' at {}", deviceName, workout.startTime, e)
-            }
-        }
-    }
 
     private data class LoadedTrack(val track: ActivityTrack, val points: List<ActivityPoint>)
 
-    private fun loadActivityTrack(workout: BaseActivitySummary, device: GBDevice, context: Context): LoadedTrack? {
-        val activityTrackProvider = device.deviceCoordinator.getActivityTrackProvider(device, context)
-        if (activityTrackProvider == null) {
-            LOG.debug("No activity track provider available device '{}'.", device)
-            return null
-        }
-
-        val activityTrack = activityTrackProvider.getActivityTrack(workout) ?: return null
-        val points = activityTrack.allPoints
-        if (points.isEmpty()) {
-            LOG.debug("Track file for workout {} contains no activity points", workout.id)
-        }
-        return LoadedTrack(activityTrack, points)
-    }
-
-    private fun correctElevation(workout: BaseActivitySummary, device: GBDevice, context: Context, points: List<ActivityPoint>) {
+    private suspend fun correctElevation(
+        workout: BaseActivitySummary,
+        device: GBDevice,
+        points: List<ActivityPoint>,
+        workoutRepository: HealthConnectWorkoutRepository
+    ) {
         // Altitude from imported elevation tiles replaces what the device recorded, and so does
         // the elevation gained read from the summary below
-        if (ElevationTiles.correct(context, device, ActivityKind.fromCode(workout.activityKind), points)) {
-            parseSummaryData(workout.summaryData)?.let { summaryData ->
-                ElevationTiles.applyToSummary(summaryData, points)
-                workout.summaryData = summaryData.toString()
-            }
-        }
+        workoutRepository.correctElevation(workout, device, points)
     }
 
-    internal fun processDetailedWorkout(
-        workout: BaseActivitySummary,
-        activityTrack: ActivityTrack,
-        activityPoints: List<ActivityPoint>,
-        sets: List<ActivityTrack.SetInfo>,
-        workoutStartInstant: Instant,
-        workoutEndInstant: Instant,
-        startOffset: ZoneOffset,
-        endOffset: ZoneOffset,
-        metadata: Metadata,
-        workoutId: Long,
-        recordVersion: Long,
-        grantedPermissions: Set<String>,
-        recordsToInsert: MutableList<Record>,
-        device: GBDevice,
-        activityKind: ActivityKind,
-        exerciseType: Int,
-        context: Context
-    ) {
-        val deviceName = device.aliasOrName
 
-        val exerciseRoute = if (PERMISSION_WRITE_EXERCISE_ROUTE in grantedPermissions) {
-            buildSanitisedRoute(activityPoints, workoutStartInstant, workoutEndInstant, deviceName)
-        } else {
-            null
-        }
-
-        val setSegments = WorkoutSyncerUtils.buildExerciseSegments(
-            sets,
-            workoutStartInstant,
-            workoutEndInstant,
-            exerciseType
-        )
-
-        // Interval structure (Xiaomi rowing, Garmin FIT laps): the track's segments become
-        // HC laps (work intervals, drop-REST) and segments (full work/rest, typed). Both lists
-        // derive from the same sanitised boundaries. Emit each only when there are >= 2 entries —
-        // a single entry spanning the whole session conveys nothing. Strength sets, when present,
-        // take the segments list instead.
-        val segmentBounds = buildSanitisedSegmentBounds(activityTrack, workoutStartInstant, workoutEndInstant, deviceName)
-        val laps = buildLaps(segmentBounds).takeIf { it.size >= 2 } ?: emptyList()
-        val segments = setSegments.ifEmpty { buildSegments(segmentBounds, exerciseType).takeIf { it.size >= 2 } ?: emptyList() }
-        if (laps.isNotEmpty() || segments.isNotEmpty()) {
-            LOG.info("Adding ${laps.size} lap(s) and ${segments.size} segment(s) for workout on device '$deviceName'.")
-        }
-
-        recordsToInsert.add(
-            ExerciseSessionRecord(
-                startTime = workoutStartInstant,
-                startZoneOffset = startOffset,
-                endTime = workoutEndInstant,
-                endZoneOffset = endOffset,
-                exerciseType = exerciseType,
-                title = workout.name ?: activityKind.getLabel(context),
-                laps = laps,
-                segments = segments,
-                exerciseRoute = exerciseRoute,
-                metadata = WorkoutSyncerUtils.workoutRecordMetadata(
-                    metadata,
-                    WorkoutSyncerUtils.RECORD_TYPE_SESSION,
-                    workoutId,
-                    recordVersion
-                )
-            )
-        )
-
-        addDetailedHeartRateRecords(activityPoints, workoutStartInstant, workoutEndInstant, startOffset, endOffset, metadata, workoutId, recordVersion, grantedPermissions, recordsToInsert, deviceName)
-        addDetailedSpeedRecords(activityPoints, workoutStartInstant, workoutEndInstant, startOffset, endOffset, metadata, workoutId, recordVersion, grantedPermissions, recordsToInsert, deviceName)
-        addDetailedPowerRecords(activityPoints, workoutStartInstant, workoutEndInstant, startOffset, endOffset, metadata, workoutId, recordVersion, grantedPermissions, recordsToInsert, deviceName)
-        val hasDetailedCadence = addDetailedCadenceRecords(activityPoints, activityKind, workoutStartInstant, workoutEndInstant, startOffset, endOffset, metadata, workoutId, recordVersion, grantedPermissions, recordsToInsert, deviceName)
-
-        val summaryData = parseSummaryData(workout.summaryData)
-        if (summaryData != null) {
-            if (!device.deviceCoordinator.supportsActiveCalories(device)) {
-                addCaloriesRecords(summaryData, workoutStartInstant, workoutEndInstant, startOffset, endOffset, metadata, workoutId, recordVersion, grantedPermissions, recordsToInsert, deviceName)
-            }
-            addElevationGainedRecord(summaryData, workoutStartInstant, workoutEndInstant, startOffset, endOffset, metadata, workoutId, recordVersion, grantedPermissions, recordsToInsert, deviceName)
-            if (!hasDetailedCadence) {
-                addCadenceRecords(summaryData, activityKind, workoutStartInstant, workoutEndInstant, startOffset, endOffset, metadata, workoutId, recordVersion, grantedPermissions, recordsToInsert, deviceName)
-            }
-        }
-
-        // If the summary carried no elevation gain, derive it from per-sample altitude in the
-        // track (e.g. Huawei GPS altitude, or any device that samples altitude but doesn't
-        // populate a summary ascent field).
-        val hasSummaryElevation = summaryData != null && summaryElevationGain(summaryData) > 0.0
-        if (!hasSummaryElevation) {
-            addElevationGainedFromPoints(activityPoints, workoutStartInstant, workoutEndInstant, startOffset, endOffset, metadata, workoutId, recordVersion, grantedPermissions, recordsToInsert, deviceName)
-        }
-    }
-
-    internal fun buildSanitisedRoute(
-        activityPoints: List<ActivityPoint>,
-        workoutStartInstant: Instant,
-        workoutEndInstant: Instant,
-        deviceName: String
-    ): ExerciseRoute? {
-        return try {
-            val locations = ArrayList<ExerciseRoute.Location>()
-            val seenInstants = HashSet<Instant>()
-            var droppedOutOfWindow = 0
-            var droppedInvalidCoords = 0
-            var droppedDuplicateTime = 0
-
-            for (point in activityPoints) {
-                val time = point.time ?: continue
-                val location = point.location ?: continue
-                val pointInstant = time.toInstant()
-                if (pointInstant.isBefore(workoutStartInstant) || !pointInstant.isBefore(workoutEndInstant)) {
-                    droppedOutOfWindow++
-                    continue
-                }
-                val lat = location.latitude
-                val lng = location.longitude
-                if (!lat.isFinite() || !lng.isFinite() || lat !in -90.0..90.0 || lng !in -180.0..180.0) {
-                    droppedInvalidCoords++
-                    continue
-                }
-                if (!seenInstants.add(pointInstant)) {
-                    droppedDuplicateTime++
-                    continue
-                }
-                val altitude = if (location.hasAltitude() && location.altitude.isFinite()) {
-                    Length.meters(location.altitude)
-                } else null
-                val hdop = if (location.hasHdop() && location.hdop.isFinite() && location.hdop >= 0) {
-                    Length.meters(location.hdop)
-                } else null
-                val vdop = if (location.hasVdop() && location.vdop.isFinite() && location.vdop >= 0) {
-                    Length.meters(location.vdop)
-                } else null
-                locations.add(
-                    ExerciseRoute.Location(
-                        time = pointInstant,
-                        latitude = lat,
-                        longitude = lng,
-                        altitude = altitude,
-                        horizontalAccuracy = hdop,
-                        verticalAccuracy = vdop
-                    )
-                )
-            }
-
-            if (droppedOutOfWindow > 0 || droppedInvalidCoords > 0 || droppedDuplicateTime > 0) {
-                LOG.info(
-                    "[HC_SYNC] GPS route sanitization for device '{}': dropped {} out-of-window, {} invalid coords, {} duplicate timestamps; kept {}.",
-                    deviceName, droppedOutOfWindow, droppedInvalidCoords, droppedDuplicateTime, locations.size
-                )
-            }
-
-            if (locations.size < 2) {
-                if (locations.isNotEmpty()) {
-                    LOG.info("[HC_SYNC] GPS route for device '{}' has only {} usable point(s); skipping route.", deviceName, locations.size)
-                }
-                return null
-            }
-
-            LOG.info("Adding GPS route with ${locations.size} location points for workout on device '$deviceName'.")
-            ExerciseRoute(locations)
-        } catch (e: IllegalArgumentException) {
-            LOG.error("[HC_SYNC] Failed to build GPS route for device '{}': {}. Skipping route.", deviceName, e.message)
-            null
-        }
-    }
-
-    /** A single sanitised interval boundary: its clamped, non-overlapping HC time window plus the
-     *  source [ActivityTrack.SegmentInfo] (intensity + optional per-segment distance). */
-    internal data class SegmentBound(val start: Instant, val end: Instant, val info: ActivityTrack.SegmentInfo)
-
-    /**
-     * Derive sanitised, HC-safe interval boundaries from the track's segments. Both the lap and
-     * segment lists are built from these, so the clamping/ordering work happens once here.
-     * HC requires each list to be sorted, non-overlapping and within [workoutStartInstant,
-     * workoutEndInstant]; a violation throws and fails the whole insert. Mirrors the defensive
-     * approach of [buildSanitisedRoute].
-     */
-    internal fun buildSanitisedSegmentBounds(
-        track: ActivityTrack,
-        workoutStartInstant: Instant,
-        workoutEndInstant: Instant,
-        deviceName: String
-    ): List<SegmentBound> {
-        return try {
-            val segments = track.segments
-            val infos = track.segmentInfos
-            val bounds = ArrayList<SegmentBound>()
-            var lastEnd: Instant? = null
-            var droppedEmpty = 0
-            var droppedNonLap = 0
-            var droppedNoTime = 0
-            var droppedDegenerate = 0
-            var clamped = 0
-
-            for (i in segments.indices) {
-                val seg = segments[i]
-                if (seg.isEmpty()) {
-                    droppedEmpty++
-                    continue
-                }
-                val info = if (i < infos.size) infos[i] else ActivityTrack.SegmentInfo()
-                // Only genuine lap/interval boundaries (Xiaomi rowing phases, FIT lap
-                // messages) become HC laps/segments. Incidental recording breaks — GPX
-                // <trkseg> gaps, auto-pauses — carry lap=false and are skipped, so a
-                // paused recording does not turn into phantom laps.
-                if (!info.isLap) {
-                    droppedNonLap++
-                    continue
-                }
-                val startDate = seg.first().time
-                val endDate = seg.last().time
-                if (startDate == null || endDate == null) {
-                    droppedNoTime++
-                    continue
-                }
-                var start = startDate.toInstant()
-                var end = endDate.toInstant()
-                if (start.isBefore(workoutStartInstant)) {
-                    start = workoutStartInstant
-                    clamped++
-                }
-                if (end.isAfter(workoutEndInstant)) {
-                    end = workoutEndInstant
-                    clamped++
-                }
-                // Non-overlap: a segment can never start before the previous one ended.
-                val prevEnd = lastEnd
-                if (prevEnd != null && start.isBefore(prevEnd)) {
-                    start = prevEnd
-                    clamped++
-                }
-                if (!start.isBefore(end)) {
-                    // Zero-length / reversed after clamping — HC's require(start < end) would throw.
-                    droppedDegenerate++
-                    continue
-                }
-                // A segment's end is its last sample, so consecutive phases are one sample
-                // interval apart. HC allows a segment to end exactly where the next starts, so
-                // close that gap; longer gaps are real pauses and stay.
-                if (prevEnd != null && Duration.between(prevEnd, start) <= SEGMENT_GAP_TOLERANCE) {
-                    bounds[bounds.lastIndex] = bounds.last().copy(end = start)
-                }
-                bounds.add(SegmentBound(start, end, info))
-                lastEnd = end
-            }
-
-            if (droppedEmpty > 0 || droppedNonLap > 0 || droppedNoTime > 0 || droppedDegenerate > 0 || clamped > 0) {
-                LOG.info(
-                    "[HC_SYNC] Segment sanitisation for device '{}': dropped {} empty, {} non-lap, {} without timestamps, {} degenerate; clamped {}; kept {}.",
-                    deviceName, droppedEmpty, droppedNonLap, droppedNoTime, droppedDegenerate, clamped, bounds.size
-                )
-            }
-            bounds
-        } catch (e: Exception) {
-            LOG.error("[HC_SYNC] Failed to build segment boundaries for device '{}': {}. Skipping laps/segments.", deviceName, e.message)
-            emptyList()
-        }
-    }
-
-    /** Work-interval laps: one [ExerciseLap] per non-REST boundary. REST boundaries become gaps —
-     *  HC laps carry no intensity, so recovery is represented as absence (matches HC's interval
-     *  example). `length` is set only from a directly-parsed per-segment distance, never derived. */
-    internal fun buildLaps(bounds: List<SegmentBound>): List<ExerciseLap> {
-        val laps = ArrayList<ExerciseLap>(bounds.size)
-        for (b in bounds) {
-            if (b.info.intensity == ActivityTrack.SegmentIntensity.REST) {
-                continue
-            }
-            val distanceMeters = b.info.distanceMeters
-            val length = if (distanceMeters != null && distanceMeters > 0) {
-                Length.meters(distanceMeters.coerceAtMost(LAP_MAX_LENGTH_METERS).toDouble())
-            } else {
-                null
-            }
-            laps.add(ExerciseLap(startTime = b.start, endTime = b.end, length = length))
-        }
-        return laps
-    }
-
-    /** Full typed phase list: one [ExerciseSegment] per boundary (REST included). REST maps to
-     *  EXERCISE_SEGMENT_TYPE_REST, everything else to [workSegmentType] of the session. Segments
-     *  carry no length; per-interval distance lives on the laps instead. */
-    internal fun buildSegments(bounds: List<SegmentBound>, exerciseType: Int): List<ExerciseSegment> {
-        val workType = workSegmentType(exerciseType)
-        val segments = ArrayList<ExerciseSegment>(bounds.size)
-        for (b in bounds) {
-            val segmentType = if (b.info.intensity == ActivityTrack.SegmentIntensity.REST) {
-                ExerciseSegment.EXERCISE_SEGMENT_TYPE_REST
-            } else {
-                workType
-            }
-            segments.add(ExerciseSegment(startTime = b.start, endTime = b.end, segmentType = segmentType))
-        }
-        return segments
-    }
-
-    /**
-     * Segment type of a session's working phases: every session type in HC's compatibility table
-     * that allows exactly one sport, whether or not an ActivityKind maps to it yet. Left out are
-     * EXERCISE_CLASS, which allows several sports, and the strength-style sessions (calisthenics,
-     * gymnastics, strength training, weightlifting), whose segments name individual exercises that
-     * a timed interval does not identify. All other sessions allow only universal segments
-     * (UNKNOWN, REST, PAUSE, ...).
-     */
-    private val WORK_SEGMENT_TYPES: Map<Int, Int> = mapOf(
-        ExerciseSessionRecord.EXERCISE_TYPE_BIKING to ExerciseSegment.EXERCISE_SEGMENT_TYPE_BIKING,
-        ExerciseSessionRecord.EXERCISE_TYPE_BIKING_STATIONARY to ExerciseSegment.EXERCISE_SEGMENT_TYPE_BIKING_STATIONARY,
-        ExerciseSessionRecord.EXERCISE_TYPE_ELLIPTICAL to ExerciseSegment.EXERCISE_SEGMENT_TYPE_ELLIPTICAL,
-        ExerciseSessionRecord.EXERCISE_TYPE_HIKING to ExerciseSegment.EXERCISE_SEGMENT_TYPE_WALKING,
-        ExerciseSessionRecord.EXERCISE_TYPE_PILATES to ExerciseSegment.EXERCISE_SEGMENT_TYPE_PILATES,
-        ExerciseSessionRecord.EXERCISE_TYPE_ROWING_MACHINE to ExerciseSegment.EXERCISE_SEGMENT_TYPE_ROWING_MACHINE,
-        ExerciseSessionRecord.EXERCISE_TYPE_RUNNING to ExerciseSegment.EXERCISE_SEGMENT_TYPE_RUNNING,
-        ExerciseSessionRecord.EXERCISE_TYPE_RUNNING_TREADMILL to ExerciseSegment.EXERCISE_SEGMENT_TYPE_RUNNING_TREADMILL,
-        ExerciseSessionRecord.EXERCISE_TYPE_STAIR_CLIMBING to ExerciseSegment.EXERCISE_SEGMENT_TYPE_STAIR_CLIMBING,
-        ExerciseSessionRecord.EXERCISE_TYPE_STAIR_CLIMBING_MACHINE to ExerciseSegment.EXERCISE_SEGMENT_TYPE_STAIR_CLIMBING_MACHINE,
-        ExerciseSessionRecord.EXERCISE_TYPE_SWIMMING_OPEN_WATER to ExerciseSegment.EXERCISE_SEGMENT_TYPE_SWIMMING_OPEN_WATER,
-        ExerciseSessionRecord.EXERCISE_TYPE_SWIMMING_POOL to ExerciseSegment.EXERCISE_SEGMENT_TYPE_SWIMMING_POOL,
-        ExerciseSessionRecord.EXERCISE_TYPE_WALKING to ExerciseSegment.EXERCISE_SEGMENT_TYPE_WALKING,
-        ExerciseSessionRecord.EXERCISE_TYPE_WHEELCHAIR to ExerciseSegment.EXERCISE_SEGMENT_TYPE_WHEELCHAIR,
-        ExerciseSessionRecord.EXERCISE_TYPE_YOGA to ExerciseSegment.EXERCISE_SEGMENT_TYPE_YOGA,
-    )
-
-    /** HC rejects a whole session whose segment type is incompatible with its exercise type; the
-     *  pairs in [WORK_SEGMENT_TYPES] follow HC's compatibility table, and UNKNOWN fits any session. */
-    internal fun workSegmentType(exerciseType: Int): Int =
-        WORK_SEGMENT_TYPES[exerciseType] ?: ExerciseSegment.EXERCISE_SEGMENT_TYPE_UNKNOWN
-
-    internal fun processAggregateWorkout(
-        gbDevice: GBDevice,
-        workout: BaseActivitySummary,
-        sets: List<ActivityTrack.SetInfo>,
-        workoutStartInstant: Instant,
-        workoutEndInstant: Instant,
-        startOffset: ZoneOffset,
-        endOffset: ZoneOffset,
-        metadata: Metadata,
-        workoutId: Long,
-        recordVersion: Long,
-        grantedPermissions: Set<String>,
-        recordsToInsert: MutableList<Record>,
-        deviceName: String,
-        activityKind: ActivityKind,
-        exerciseType: Int,
-        context: Context
-    ) {
-        recordsToInsert.add(
-            ExerciseSessionRecord(
-                startTime = workoutStartInstant,
-                startZoneOffset = startOffset,
-                endTime = workoutEndInstant,
-                endZoneOffset = endOffset,
-                exerciseType = exerciseType,
-                title = workout.name ?: activityKind.getLabel(context),
-                segments = WorkoutSyncerUtils.buildExerciseSegments(
-                    sets,
-                    workoutStartInstant,
-                    workoutEndInstant,
-                    exerciseType
-                ),
-                metadata = WorkoutSyncerUtils.workoutRecordMetadata(
-                    metadata,
-                    WorkoutSyncerUtils.RECORD_TYPE_SESSION,
-                    workoutId,
-                    recordVersion
-                )
-            )
-        )
-
-        val summaryData = parseSummaryData(workout.summaryData)
-        if (summaryData != null) {
-            addSpeedRecord(summaryData, workoutStartInstant, workoutEndInstant, startOffset, endOffset, metadata, workoutId, recordVersion, grantedPermissions, recordsToInsert, deviceName)
-            if (!gbDevice.deviceCoordinator.supportsActiveCalories(gbDevice)) {
-                addCaloriesRecords(summaryData, workoutStartInstant, workoutEndInstant, startOffset, endOffset, metadata, workoutId, recordVersion, grantedPermissions, recordsToInsert, deviceName)
-            }
-            addElevationGainedRecord(summaryData, workoutStartInstant, workoutEndInstant, startOffset, endOffset, metadata, workoutId, recordVersion, grantedPermissions, recordsToInsert, deviceName)
-            addCadenceRecords(summaryData, activityKind, workoutStartInstant, workoutEndInstant, startOffset, endOffset, metadata, workoutId, recordVersion, grantedPermissions, recordsToInsert, deviceName)
-        } else {
-            LOG.warn("No summary data available for workout on device '{}' at {}", deviceName, workoutStartInstant)
-        }
-    }
-
-    private fun addDetailedHeartRateRecords(
-        activityPoints: List<ActivityPoint>,
-        startTime: Instant,
-        endTime: Instant,
-        startOffset: ZoneOffset,
-        endOffset: ZoneOffset,
-        metadata: Metadata,
-        workoutId: Long,
-        recordVersion: Long,
-        grantedPermissions: Set<String>,
-        recordsToInsert: MutableList<Record>,
-        deviceName: String
-    ) {
-        val hrPermission = HealthPermission.getWritePermission(HeartRateRecord::class)
-        if (hrPermission !in grantedPermissions) {
-            return
-        }
-
-        val hrSamples = activityPoints
-            .filter { it.heartRate > 0 && it.time != null }
-            .map { point ->
-                val pointInstant = point.time.toInstant()
-                if (pointInstant.isBefore(startTime) || pointInstant.isAfter(endTime)) {
-                    return@map null
-                }
-                HeartRateRecord.Sample(
-                    time = pointInstant,
-                    beatsPerMinute = point.heartRate.toLong()
-                )
-            }
-            .filterNotNull()
-
-        if (hrSamples.isNotEmpty()) {
-            recordsToInsert.add(
-                HeartRateRecord(
-                    startTime = startTime,
-                    startZoneOffset = startOffset,
-                    endTime = endTime,
-                    endZoneOffset = endOffset,
-                    samples = hrSamples,
-                    metadata = WorkoutSyncerUtils.workoutRecordMetadata(
-                        metadata,
-                        WorkoutSyncerUtils.RECORD_TYPE_HEART_RATE,
-                        workoutId,
-                        recordVersion
-                    )
-                )
-            )
-            LOG.debug("Added detailed HeartRateRecord with ${hrSamples.size} samples for workout on device '$deviceName'.")
-        }
-    }
-
-    private fun addDetailedSpeedRecords(
-        activityPoints: List<ActivityPoint>,
-        startTime: Instant,
-        endTime: Instant,
-        startOffset: ZoneOffset,
-        endOffset: ZoneOffset,
-        metadata: Metadata,
-        workoutId: Long,
-        recordVersion: Long,
-        grantedPermissions: Set<String>,
-        recordsToInsert: MutableList<Record>,
-        deviceName: String
-    ) {
-        val speedPermission = HealthPermission.getWritePermission(SpeedRecord::class)
-        if (speedPermission !in grantedPermissions) {
-            return
-        }
-
-        val speedSamples = activityPoints
-            .filter { it.speed > 0 && it.time != null }
-            .map { point ->
-                val pointInstant = point.time.toInstant()
-                if (pointInstant.isBefore(startTime) || pointInstant.isAfter(endTime)) {
-                    return@map null
-                }
-                SpeedRecord.Sample(
-                    time = pointInstant,
-                    speed = Velocity.metersPerSecond(point.speed.toDouble())
-                )
-            }
-            .filterNotNull()
-
-        if (speedSamples.isNotEmpty()) {
-            recordsToInsert.add(
-                SpeedRecord(
-                    startTime = startTime,
-                    startZoneOffset = startOffset,
-                    endTime = endTime,
-                    endZoneOffset = endOffset,
-                    samples = speedSamples,
-                    metadata = WorkoutSyncerUtils.workoutRecordMetadata(
-                        metadata,
-                        WorkoutSyncerUtils.RECORD_TYPE_SPEED,
-                        workoutId,
-                        recordVersion
-                    )
-                )
-            )
-            LOG.debug("Added detailed SpeedRecord with ${speedSamples.size} samples for workout on device '$deviceName'.")
-        }
-    }
-
-    private fun addDetailedPowerRecords(
-        activityPoints: List<ActivityPoint>,
-        startTime: Instant,
-        endTime: Instant,
-        startOffset: ZoneOffset,
-        endOffset: ZoneOffset,
-        metadata: Metadata,
-        workoutId: Long,
-        recordVersion: Long,
-        grantedPermissions: Set<String>,
-        recordsToInsert: MutableList<Record>,
-        deviceName: String
-    ) {
-        val powerPermission = HealthPermission.getWritePermission(PowerRecord::class)
-        if (powerPermission !in grantedPermissions) {
-            return
-        }
-
-        val powerSamples = activityPoints
-            .filter { it.power > 0 && it.time != null }
-            .map { point ->
-                val pointInstant = point.time.toInstant()
-                if (pointInstant.isBefore(startTime) || pointInstant.isAfter(endTime)) {
-                    return@map null
-                }
-                PowerRecord.Sample(
-                    time = pointInstant,
-                    power = Power.watts(point.power.toDouble())
-                )
-            }
-            .filterNotNull()
-
-        if (powerSamples.isNotEmpty()) {
-            recordsToInsert.add(
-                PowerRecord(
-                    startTime = startTime,
-                    startZoneOffset = startOffset,
-                    endTime = endTime,
-                    endZoneOffset = endOffset,
-                    samples = powerSamples,
-                    metadata = WorkoutSyncerUtils.workoutRecordMetadata(
-                        metadata,
-                        WorkoutSyncerUtils.RECORD_TYPE_POWER,
-                        workoutId,
-                        recordVersion
-                    )
-                )
-            )
-            LOG.debug("Added detailed PowerRecord with ${powerSamples.size} samples for workout on device '$deviceName'.")
-        }
-    }
-
-    /**
-     * Per-point cadence as (time, rate) pairs inside the workout: steps/min for STEPS, rpm for
-     * REVOLUTIONS. Empty for any other [cycleUnit], which has no Health Connect cadence record.
-     */
-    internal fun cadenceSamples(
-        activityPoints: List<ActivityPoint>,
-        cycleUnit: ActivityKind.CycleUnit,
-        startTime: Instant,
-        endTime: Instant
-    ): List<Pair<Instant, Double>> {
-        if (cycleUnit != ActivityKind.CycleUnit.STEPS && cycleUnit != ActivityKind.CycleUnit.REVOLUTIONS) {
-            return emptyList()
-        }
-        return activityPoints
-            .filter { it.cadence > 0 && it.time != null }
-            .map { it.time.toInstant() to it.cadence.toDouble() }
-            .filter { (time, _) -> !time.isBefore(startTime) && !time.isAfter(endTime) }
-    }
-
-    /** Returns whether a cadence series was added. */
-    private fun addDetailedCadenceRecords(
-        activityPoints: List<ActivityPoint>,
-        activityKind: ActivityKind,
-        startTime: Instant,
-        endTime: Instant,
-        startOffset: ZoneOffset,
-        endOffset: ZoneOffset,
-        metadata: Metadata,
-        workoutId: Long,
-        recordVersion: Long,
-        grantedPermissions: Set<String>,
-        recordsToInsert: MutableList<Record>,
-        deviceName: String
-    ): Boolean {
-        val cycleUnit = ActivityKind.getCycleUnit(activityKind)
-        val record: Record = when (cycleUnit) {
-            ActivityKind.CycleUnit.STEPS -> {
-                if (HealthPermission.getWritePermission(StepsCadenceRecord::class) !in grantedPermissions) {
-                    return false
-                }
-                val samples = cadenceSamples(activityPoints, cycleUnit, startTime, endTime)
-                    .map { (time, rate) -> StepsCadenceRecord.Sample(time = time, rate = rate) }
-                if (samples.isEmpty()) {
-                    return false
-                }
-                StepsCadenceRecord(
-                    startTime = startTime,
-                    startZoneOffset = startOffset,
-                    endTime = endTime,
-                    endZoneOffset = endOffset,
-                    samples = samples,
-                    metadata = WorkoutSyncerUtils.workoutRecordMetadata(
-                        metadata,
-                        WorkoutSyncerUtils.RECORD_TYPE_STEPS_CADENCE,
-                        workoutId,
-                        recordVersion
-                    )
-                )
-            }
-            ActivityKind.CycleUnit.REVOLUTIONS -> {
-                if (HealthPermission.getWritePermission(CyclingPedalingCadenceRecord::class) !in grantedPermissions) {
-                    return false
-                }
-                val samples = cadenceSamples(activityPoints, cycleUnit, startTime, endTime)
-                    .map { (time, rpm) -> CyclingPedalingCadenceRecord.Sample(time = time, revolutionsPerMinute = rpm) }
-                if (samples.isEmpty()) {
-                    return false
-                }
-                CyclingPedalingCadenceRecord(
-                    startTime = startTime,
-                    startZoneOffset = startOffset,
-                    endTime = endTime,
-                    endZoneOffset = endOffset,
-                    samples = samples,
-                    metadata = WorkoutSyncerUtils.workoutRecordMetadata(
-                        metadata,
-                        WorkoutSyncerUtils.RECORD_TYPE_CYCLING_CADENCE,
-                        workoutId,
-                        recordVersion
-                    )
-                )
-            }
-            else -> return false
-        }
-        recordsToInsert.add(record)
-        LOG.debug("Added detailed {} for workout on device '{}'.", record::class.simpleName, deviceName)
-        return true
-    }
-
-    private fun parseSummaryData(summaryDataJson: String?): ActivitySummaryData? {
-        if (summaryDataJson.isNullOrBlank()) {
-            return null
-        }
-        return try {
-            ActivitySummaryData.fromJson(summaryDataJson)
-        } catch (e: Exception) {
-            LOG.warn("Failed to parse summaryData JSON", e)
-            null
-        }
-    }
-
-    /**
-     * Distance of the whole workout from its summary, 0 when the summary has none. The per-minute
-     * stream can hold far less than the workout (a fraction on Xiaomi bands, nothing for Garmin
-     * pool swims), so when this is positive [DistanceSyncer] leaves the workout's minutes to it.
-     */
-    internal fun summaryDistanceMeters(summaryData: ActivitySummaryData?): Double =
-        summaryData?.getNumber(ActivitySummaryEntries.DISTANCE_METERS, 0.0)?.toDouble() ?: 0.0
-
-    private fun samplesInWindow(samples: List<ActivitySample>, window: WorkoutWindow): List<ActivitySample> =
-        samples.filter { window.overlapsMinuteEndingAt(Instant.ofEpochSecond(minuteBucketEnd(it.timestamp.toLong()))) }
-
-    private fun loadActivitySamples(gbDevice: GBDevice, window: WorkoutWindow): List<ActivitySample> {
-        try {
-            GBApplication.acquireDbReadOnly().use { db ->
-                return HealthConnectUtils.getActivitySamples(
-                    db,
-                    gbDevice,
-                    window.start.epochSecond.toInt(),
-                    window.end.epochSecond.toInt() + 60
-                )
-            }
-        } catch (e: Exception) {
-            LOG.error("Error loading activity samples for workout at {} on device '{}'", window.start, gbDevice.aliasOrName, e)
-            return emptyList()
-        }
-    }
-
-    /**
-     * When the summary has a distance, writes one DistanceRecord spanning the workout and deletes
-     * any per-minute DistanceRecords [DistanceSyncer] wrote inside it, which it does when the
-     * workout reached the database after its minutes were synced. Without a summary distance the
-     * per-minute records are the workout's distance and stay.
-     */
-    private suspend fun addWorkoutDistanceRecord(
-        healthConnectClient: HealthConnectClient,
-        gbDevice: GBDevice,
-        workout: BaseActivitySummary,
-        window: WorkoutWindow,
-        startOffset: ZoneOffset,
-        endOffset: ZoneOffset,
-        metadata: Metadata,
-        workoutId: Long,
-        recordVersion: Long,
-        grantedPermissions: Set<String>,
-        recordsToInsert: MutableList<Record>
-    ) {
-        val deviceName = gbDevice.aliasOrName
-        if (HealthPermission.getWritePermission(DistanceRecord::class) !in grantedPermissions) {
-            return
-        }
-        if (!window.end.isAfter(window.start)) {
-            return
-        }
-        val distanceMeters = summaryDistanceMeters(parseSummaryData(workout.summaryData))
-        if (distanceMeters <= 0) {
-            return
-        }
-
-        val samples = if (gbDevice.deviceCoordinator.supportsActivityDistance(gbDevice)) {
-            loadActivitySamples(gbDevice, window)
-        } else {
-            emptyList()
-        }
-
-        val device = metadata.device
-        if (device != null) {
-            val staleIds = samplesInWindow(samples, window)
-                .map { distanceClientRecordId(device, minuteBucketEnd(it.timestamp.toLong())) }
-                .distinct()
-            if (staleIds.isNotEmpty()) {
-                try {
-                    healthConnectClient.deleteRecords(DistanceRecord::class, emptyList(), staleIds)
-                } catch (e: Exception) {
-                    LOG.warn("Failed to delete per-minute DistanceRecords inside workout at {} for device '{}'", window.start, deviceName, e)
-                }
-            }
-        }
-
-        recordsToInsert.add(
-            DistanceRecord(
-                startTime = window.start,
-                startZoneOffset = startOffset,
-                endTime = window.end,
-                endZoneOffset = endOffset,
-                distance = Length.meters(distanceMeters),
-                metadata = WorkoutSyncerUtils.workoutRecordMetadata(
-                    metadata,
-                    WorkoutSyncerUtils.RECORD_TYPE_DISTANCE,
-                    workoutId,
-                    recordVersion
-                )
-            )
-        )
-        LOG.debug("Added DistanceRecord ({} meters) for workout at {} for device '{}'.", distanceMeters, window.start, deviceName)
-    }
-
-    private fun addSpeedRecord(
-        summaryData: ActivitySummaryData,
-        startTime: Instant,
-        endTime: Instant,
-        startOffset: ZoneOffset,
-        endOffset: ZoneOffset,
-        metadata: Metadata,
-        workoutId: Long,
-        recordVersion: Long,
-        grantedPermissions: Set<String>,
-        recordsToInsert: MutableList<Record>,
-        deviceName: String
-    ) {
-        val speedPermission = HealthPermission.getWritePermission(SpeedRecord::class)
-
-        if (speedPermission !in grantedPermissions) {
-            return
-        }
-
-        val speedAvg = summaryData.getNumber(ActivitySummaryEntries.SPEED_AVG, 0.0)
-        if (speedAvg.toDouble() > 0) {
-            val midTime = startTime.plusSeconds((endTime.epochSecond - startTime.epochSecond) / 2)
-            recordsToInsert.add(
-                SpeedRecord(
-                    startTime = midTime,
-                    startZoneOffset = startOffset,
-                    endTime = midTime,
-                    endZoneOffset = startOffset,
-                    samples = listOf(
-                        SpeedRecord.Sample(
-                            time = midTime,
-                            speed = Velocity.metersPerSecond(speedAvg.toDouble())
-                        )
-                    ),
-                    metadata = WorkoutSyncerUtils.workoutRecordMetadata(
-                        metadata,
-                        WorkoutSyncerUtils.RECORD_TYPE_SPEED,
-                        workoutId,
-                        recordVersion
-                    )
-                )
-            )
-            LOG.debug("Added SpeedRecord (avg: {} m/s) for workout at {} for device '{}'.", speedAvg, startTime, deviceName)
-        }
-    }
-
-    private fun addCaloriesRecords(
-        summaryData: ActivitySummaryData,
-        startTime: Instant,
-        endTime: Instant,
-        startOffset: ZoneOffset,
-        endOffset: ZoneOffset,
-        metadata: Metadata,
-        workoutId: Long,
-        recordVersion: Long,
-        grantedPermissions: Set<String>,
-        recordsToInsert: MutableList<Record>,
-        deviceName: String
-    ) {
-        // Most fitness trackers report "caloriesBurnt" as active calories (exercise calories)
-        // Try dedicated active_calories field first, fall back to caloriesBurnt
-        val activeCaloriesPermission = HealthPermission.getWritePermission(ActiveCaloriesBurnedRecord::class)
-        if (activeCaloriesPermission in grantedPermissions) {
-            val activeCalories = summaryData.getNumber(ActivitySummaryEntries.CALORIES_BURNT, 0.0).toDouble()
-
-            if (activeCalories > 0) {
-                recordsToInsert.add(
-                    ActiveCaloriesBurnedRecord(
-                        startTime = startTime,
-                        startZoneOffset = startOffset,
-                        endTime = endTime,
-                        endZoneOffset = endOffset,
-                        energy = Energy.kilocalories(activeCalories),
-                        metadata = WorkoutSyncerUtils.workoutRecordMetadata(
-                            metadata,
-                            WorkoutSyncerUtils.RECORD_TYPE_ACTIVE_CALORIES,
-                            workoutId,
-                            recordVersion
-                        )
-                    )
-                )
-                LOG.debug("Added ActiveCaloriesBurnedRecord ({} kcal) for workout at {} for device '{}'.", activeCalories, startTime, deviceName)
-            } else {
-                LOG.debug("No active calories data in workout summary for device '{}' at {}.", deviceName, startTime)
-            }
-        } else {
-            LOG.debug("Permission for ActiveCaloriesBurnedRecord not granted for device '{}'.", deviceName)
-        }
-
-        // Only sync TotalCaloriesBurnedRecord if we either (1) have the total calories reported by the device
-        // or (2) have both active AND resting calories
-        // Otherwise, syncing the same value as both active and total would be misleading
-        val totalCaloriesPermission = HealthPermission.getWritePermission(TotalCaloriesBurnedRecord::class)
-        if (totalCaloriesPermission in grantedPermissions) {
-            val activeCalories = summaryData.getNumber(ActivitySummaryEntries.CALORIES_BURNT, 0.0).toDouble()
-            val restingCalories = summaryData.getNumber(ActivitySummaryEntries.CALORIES_RESTING, 0.0).toDouble()
-            val reportedTotalCalories = summaryData.getNumber(ActivitySummaryEntries.CALORIES_TOTAL, 0.0).toDouble()
-
-            if (reportedTotalCalories > 0 || (activeCalories > 0 && restingCalories > 0)) {
-                val totalCalories = if (reportedTotalCalories > 0) reportedTotalCalories else activeCalories + restingCalories
-                recordsToInsert.add(
-                    TotalCaloriesBurnedRecord(
-                        startTime = startTime,
-                        startZoneOffset = startOffset,
-                        endTime = endTime,
-                        endZoneOffset = endOffset,
-                        energy = Energy.kilocalories(totalCalories),
-                        metadata = WorkoutSyncerUtils.workoutRecordMetadata(
-                            metadata,
-                            WorkoutSyncerUtils.RECORD_TYPE_TOTAL_CALORIES,
-                            workoutId,
-                            recordVersion
-                        )
-                    )
-                )
-                LOG.debug(
-                    "Added TotalCaloriesBurnedRecord ({} kcal) for workout at {} for device '{}'.",
-                    totalCalories,
-                    startTime,
-                    deviceName
-                )
-            } else {
-                LOG.debug("Not syncing TotalCaloriesBurnedRecord - need both active and resting calories (have: active={}, resting={}) for device '{}'",
-                    activeCalories, restingCalories, deviceName)
-            }
-        }
-    }
-
-    private fun addElevationGainedRecord(
-        summaryData: ActivitySummaryData,
-        startTime: Instant,
-        endTime: Instant,
-        startOffset: ZoneOffset,
-        endOffset: ZoneOffset,
-        metadata: Metadata,
-        workoutId: Long,
-        recordVersion: Long,
-        grantedPermissions: Set<String>,
-        recordsToInsert: MutableList<Record>,
-        deviceName: String
-    ) {
-        val elevationPermission = HealthPermission.getWritePermission(ElevationGainedRecord::class)
-
-        if (elevationPermission !in grantedPermissions) {
-            return
-        }
-
-        val elevationGain = summaryElevationGain(summaryData)
-
-        if (elevationGain > 0) {
-            recordsToInsert.add(
-                ElevationGainedRecord(
-                    startTime = startTime,
-                    startZoneOffset = startOffset,
-                    endTime = endTime,
-                    endZoneOffset = endOffset,
-                    elevation = Length.meters(elevationGain),
-                    metadata = WorkoutSyncerUtils.workoutRecordMetadata(
-                        metadata,
-                        WorkoutSyncerUtils.RECORD_TYPE_ELEVATION,
-                        workoutId,
-                        recordVersion
-                    )
-                )
-            )
-            LOG.debug("Added ElevationGainedRecord ({} m) for workout at {} for device '{}'.", elevationGain, startTime, deviceName)
-        }
-    }
-
-    /**
-     * Cumulative elevation gain (sum of positive altitude deltas) across consecutive track
-     * points that carry a known altitude. Points without altitude are skipped without breaking
-     * the running comparison, so a mid-track gap does not fabricate a spurious climb.
-     */
-    internal fun cumulativeElevationGain(activityPoints: List<ActivityPoint>): Double {
-        var previous: Double? = null
-        var gain = 0.0
-        for (point in activityPoints) {
-            val altitude = point.altitude
-            if (altitude <= GPSCoordinate.UNKNOWN_ALTITUDE) {
-                continue
-            }
-            val prev = previous
-            if (prev != null && altitude > prev) {
-                gain += altitude - prev
-            }
-            previous = altitude
-        }
-        return gain
-    }
-
-    /** Elevation gain from the summary JSON, trying the known ascent keys in order. */
-    private fun summaryElevationGain(summaryData: ActivitySummaryData): Double {
-        var elevationGain = summaryData.getNumber(ActivitySummaryEntries.ELEVATION_GAIN, 0.0).toDouble()
-        if (elevationGain == 0.0) {
-            elevationGain = summaryData.getNumber(ActivitySummaryEntries.TOTAL_ASCENT, 0.0).toDouble()
-        }
-        if (elevationGain == 0.0) {
-            elevationGain = summaryData.getNumber(ActivitySummaryEntries.ASCENT_METERS, 0.0).toDouble()
-        }
-        return elevationGain
-    }
-
-    /**
-     * Derive cumulative elevation gain from per-sample altitude and emit an
-     * [ElevationGainedRecord]. Used as a fallback in the detailed path when the summary has no
-     * ascent field but the track samples altitude. Sums only positive deltas between
-     * consecutive points that carry a known altitude.
-     */
-    private fun addElevationGainedFromPoints(
-        activityPoints: List<ActivityPoint>,
-        startTime: Instant,
-        endTime: Instant,
-        startOffset: ZoneOffset,
-        endOffset: ZoneOffset,
-        metadata: Metadata,
-        workoutId: Long,
-        recordVersion: Long,
-        grantedPermissions: Set<String>,
-        recordsToInsert: MutableList<Record>,
-        deviceName: String
-    ) {
-        val elevationPermission = HealthPermission.getWritePermission(ElevationGainedRecord::class)
-        if (elevationPermission !in grantedPermissions) {
-            return
-        }
-
-        val gain = cumulativeElevationGain(activityPoints)
-
-        if (gain > 0.0) {
-            recordsToInsert.add(
-                ElevationGainedRecord(
-                    startTime = startTime,
-                    startZoneOffset = startOffset,
-                    endTime = endTime,
-                    endZoneOffset = endOffset,
-                    elevation = Length.meters(gain),
-                    metadata = WorkoutSyncerUtils.workoutRecordMetadata(
-                        metadata,
-                        WorkoutSyncerUtils.RECORD_TYPE_ELEVATION,
-                        workoutId,
-                        recordVersion
-                    )
-                )
-            )
-            LOG.debug("Added ElevationGainedRecord ({} m) derived from {} track points for workout at {} for device '{}'.", gain, activityPoints.size, startTime, deviceName)
-        }
-    }
-
-    private fun addCadenceRecords(
-        summaryData: ActivitySummaryData,
-        activityKind: ActivityKind,
-        startTime: Instant,
-        endTime: Instant,
-        startOffset: ZoneOffset,
-        endOffset: ZoneOffset,
-        metadata: Metadata,
-        workoutId: Long,
-        recordVersion: Long,
-        grantedPermissions: Set<String>,
-        recordsToInsert: MutableList<Record>,
-        deviceName: String
-    ) {
-        val cadenceAvg = summaryData.getNumber(ActivitySummaryEntries.CADENCE_AVG, 0.0)
-        if (cadenceAvg.toDouble() <= 0) {
-            return
-        }
-
-        // Check the cycle unit to determine if cadence syncing is appropriate
-        val cycleUnit = ActivityKind.getCycleUnit(activityKind)
-
-        when (cycleUnit) {
-            ActivityKind.CycleUnit.STEPS -> {
-                // Sync as StepsCadenceRecord for step-based activities (walking, running, hiking)
-                val stepsCadencePermission = HealthPermission.getWritePermission(StepsCadenceRecord::class)
-                if (stepsCadencePermission in grantedPermissions) {
-                    val midTime = startTime.plusSeconds((endTime.epochSecond - startTime.epochSecond) / 2)
-                    recordsToInsert.add(
-                        StepsCadenceRecord(
-                            startTime = midTime,
-                            startZoneOffset = startOffset,
-                            endTime = midTime,
-                            endZoneOffset = startOffset,
-                            samples = listOf(
-                                StepsCadenceRecord.Sample(
-                                    time = midTime,
-                                    rate = cadenceAvg.toDouble()
-                                )
-                            ),
-                            metadata = WorkoutSyncerUtils.workoutRecordMetadata(
-                                metadata,
-                                WorkoutSyncerUtils.RECORD_TYPE_STEPS_CADENCE,
-                                workoutId,
-                                recordVersion
-                            )
-                        )
-                    )
-                    LOG.debug("Added StepsCadenceRecord (avg: {} steps/min) for workout at {} for device '{}'.", cadenceAvg, startTime, deviceName)
-                }
-            }
-            ActivityKind.CycleUnit.REVOLUTIONS -> {
-                // Sync as CyclingPedalingCadenceRecord for cycling activities
-                val cyclingCadencePermission = HealthPermission.getWritePermission(CyclingPedalingCadenceRecord::class)
-                if (cyclingCadencePermission in grantedPermissions) {
-                    val midTime = startTime.plusSeconds((endTime.epochSecond - startTime.epochSecond) / 2)
-                    recordsToInsert.add(
-                        CyclingPedalingCadenceRecord(
-                            startTime = midTime,
-                            startZoneOffset = startOffset,
-                            endTime = midTime,
-                            endZoneOffset = startOffset,
-                            samples = listOf(
-                                CyclingPedalingCadenceRecord.Sample(
-                                    time = midTime,
-                                    revolutionsPerMinute = cadenceAvg.toDouble()
-                                )
-                            ),
-                            metadata = WorkoutSyncerUtils.workoutRecordMetadata(
-                                metadata,
-                                WorkoutSyncerUtils.RECORD_TYPE_CYCLING_CADENCE,
-                                workoutId,
-                                recordVersion
-                            )
-                        )
-                    )
-                    LOG.debug("Added CyclingPedalingCadenceRecord (avg: {} rpm) for workout at {} for device '{}'.", cadenceAvg, startTime, deviceName)
-                }
-            }
-            else -> {
-                // Skip cadence syncing for other cycle units (strokes, jumps, reps, swings, none)
-                // Health Connect doesn't have dedicated cadence records for these activity types
-                LOG.debug("Skipping cadence sync for {} activity (cycle unit: {}) - no appropriate Health Connect record type.", activityKind, cycleUnit)
-            }
-        }
-    }
 }

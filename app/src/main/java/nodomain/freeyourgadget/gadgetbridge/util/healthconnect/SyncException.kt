@@ -16,5 +16,18 @@
     along with this program.  If not, see <https://www.gnu.org/licenses/>. */
 package nodomain.freeyourgadget.gadgetbridge.util.healthconnect
 
-class SyncException(message: String, cause: Throwable? = null) : Exception(message, cause)
+internal enum class SyncFailureKind {
+    PERMISSION_DENIED,
+    DATA_UNAVAILABLE,
+    TRANSIENT_IO,
+    INVALID_RECORD,
+    WRITE_REJECTED,
+    PERSISTENCE_FAILED
+}
+
+internal class SyncException(
+    val kind: SyncFailureKind,
+    message: String,
+    cause: Throwable? = null
+) : Exception(message, cause)
 

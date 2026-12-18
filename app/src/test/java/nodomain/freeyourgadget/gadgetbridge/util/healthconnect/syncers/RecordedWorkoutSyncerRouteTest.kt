@@ -21,21 +21,28 @@ class RecordedWorkoutSyncerRouteTest {
         return p
     }
 
+    private fun buildRoute(points: List<ActivityPoint>) = WorkoutRouteBuilder.buildSanitisedRoute(
+        points,
+        start,
+        start.plusSeconds(points.size.toLong() + 1),
+        device
+    )
+
     @Test
     fun emptyInput_returnsNull() {
-        val route = RecordedWorkoutSyncer.buildSanitisedRoute(emptyList(), start, end, device)
+        val route = WorkoutRouteBuilder.buildSanitisedRoute(emptyList(), start, end, device)
         assertNull(route)
     }
 
     @Test
     fun singlePoint_returnsNull() {
-        val route = RecordedWorkoutSyncer.buildSanitisedRoute(listOf(point(0)), start, end, device)
+        val route = WorkoutRouteBuilder.buildSanitisedRoute(listOf(point(0)), start, end, device)
         assertNull(route)
     }
 
     @Test
     fun twoUniqueTimestamps_returnsRoute() {
-        val route = RecordedWorkoutSyncer.buildSanitisedRoute(
+        val route = WorkoutRouteBuilder.buildSanitisedRoute(
             listOf(point(0), point(1)), start, end, device
         )
         assertNotNull(route)
@@ -44,7 +51,7 @@ class RecordedWorkoutSyncerRouteTest {
 
     @Test
     fun duplicateTimestamps_areDeduped() {
-        val route = RecordedWorkoutSyncer.buildSanitisedRoute(
+        val route = WorkoutRouteBuilder.buildSanitisedRoute(
             listOf(point(0), point(0, lat = 52.6), point(1)), start, end, device
         )
         assertNotNull(route)
@@ -53,7 +60,7 @@ class RecordedWorkoutSyncerRouteTest {
 
     @Test
     fun allSameTimestamp_returnsNull() {
-        val route = RecordedWorkoutSyncer.buildSanitisedRoute(
+        val route = WorkoutRouteBuilder.buildSanitisedRoute(
             listOf(point(5), point(5), point(5)), start, end, device
         )
         assertNull(route)
@@ -61,11 +68,15 @@ class RecordedWorkoutSyncerRouteTest {
 
     @Test
     fun reverseOrderTimestamps_routeBuilt() {
-        val route = RecordedWorkoutSyncer.buildSanitisedRoute(
+        val route = WorkoutRouteBuilder.buildSanitisedRoute(
             listOf(point(10), point(5), point(0)), start, end, device
         )
         assertNotNull(route)
         assertEquals(3, route!!.route.size)
+        assertEquals(
+            listOf(start, start.plusSeconds(5), start.plusSeconds(10)),
+            route.route.map { it.time }
+        )
     }
 
     @Test
@@ -76,7 +87,7 @@ class RecordedWorkoutSyncerRouteTest {
         val after = ActivityPoint(Date.from(end.plusSeconds(5))).apply {
             location = GPSCoordinate(13.4, 52.5, GPSCoordinate.UNKNOWN_ALTITUDE)
         }
-        val route = RecordedWorkoutSyncer.buildSanitisedRoute(
+        val route = WorkoutRouteBuilder.buildSanitisedRoute(
             listOf(before, point(1), point(2), after), start, end, device
         )
         assertNotNull(route)
@@ -88,7 +99,7 @@ class RecordedWorkoutSyncerRouteTest {
         val atEnd = ActivityPoint(Date.from(end)).apply {
             location = GPSCoordinate(13.4, 52.5, GPSCoordinate.UNKNOWN_ALTITUDE)
         }
-        val route = RecordedWorkoutSyncer.buildSanitisedRoute(
+        val route = WorkoutRouteBuilder.buildSanitisedRoute(
             listOf(point(1), point(2), atEnd), start, end, device
         )
         assertNotNull(route)
@@ -100,7 +111,7 @@ class RecordedWorkoutSyncerRouteTest {
 
     @Test
     fun nanLatitude_dropped() {
-        val route = RecordedWorkoutSyncer.buildSanitisedRoute(
+        val route = WorkoutRouteBuilder.buildSanitisedRoute(
             listOf(point(0, lat = Double.NaN), point(1), point(2)),
             start, end, device
         )
@@ -110,7 +121,7 @@ class RecordedWorkoutSyncerRouteTest {
 
     @Test
     fun outOfRangeLatitude_dropped() {
-        val route = RecordedWorkoutSyncer.buildSanitisedRoute(
+        val route = WorkoutRouteBuilder.buildSanitisedRoute(
             listOf(point(0, lat = 95.0), point(1), point(2)),
             start, end, device
         )
@@ -120,7 +131,7 @@ class RecordedWorkoutSyncerRouteTest {
 
     @Test
     fun outOfRangeLongitude_dropped() {
-        val route = RecordedWorkoutSyncer.buildSanitisedRoute(
+        val route = WorkoutRouteBuilder.buildSanitisedRoute(
             listOf(point(0, lng = 200.0), point(1), point(2)),
             start, end, device
         )
@@ -130,7 +141,7 @@ class RecordedWorkoutSyncerRouteTest {
 
     @Test
     fun infiniteLongitude_dropped() {
-        val route = RecordedWorkoutSyncer.buildSanitisedRoute(
+        val route = WorkoutRouteBuilder.buildSanitisedRoute(
             listOf(point(0, lng = Double.POSITIVE_INFINITY), point(1), point(2)),
             start, end, device
         )
@@ -141,7 +152,7 @@ class RecordedWorkoutSyncerRouteTest {
     @Test
     fun pointWithNullLocation_dropped() {
         val noLoc = ActivityPoint(Date.from(start.plusSeconds(0)))
-        val route = RecordedWorkoutSyncer.buildSanitisedRoute(
+        val route = WorkoutRouteBuilder.buildSanitisedRoute(
             listOf(noLoc, point(1), point(2)), start, end, device
         )
         assertNotNull(route)
@@ -153,10 +164,23 @@ class RecordedWorkoutSyncerRouteTest {
         val noTime = ActivityPoint().apply {
             location = GPSCoordinate(13.4, 52.5, GPSCoordinate.UNKNOWN_ALTITUDE)
         }
-        val route = RecordedWorkoutSyncer.buildSanitisedRoute(
+        val route = WorkoutRouteBuilder.buildSanitisedRoute(
             listOf(noTime, point(1), point(2)), start, end, device
         )
         assertNotNull(route)
         assertEquals(2, route!!.route.size)
+    }
+
+    @Test
+    fun largeRouteIsNotPreThinnedByBuilder() {
+        val points = (0 until 10_000).map { index ->
+            point(index.toLong(), lat = 0.0, lng = index * 0.00001)
+        }
+
+        val route = buildRoute(points)!!
+
+        assertEquals(points.size, route.route.size)
+        assertEquals(start, route.route.first().time)
+        assertEquals(start.plusSeconds(points.lastIndex.toLong()), route.route.last().time)
     }
 }

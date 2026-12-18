@@ -1,4 +1,4 @@
-/*  Copyright (C) 2026 Gadgetbridge contributors
+/*  Copyright (C) 2026 Ludwig Ettner, Thomas Kuehne
 
     This file is part of Gadgetbridge.
 
@@ -19,10 +19,8 @@ package nodomain.freeyourgadget.gadgetbridge.util.healthconnect.syncers
 import androidx.health.connect.client.records.BasalMetabolicRateRecord
 import androidx.health.connect.client.records.metadata.Metadata
 import androidx.health.connect.client.units.Power
-import nodomain.freeyourgadget.gadgetbridge.devices.TimeSampleProvider
-import nodomain.freeyourgadget.gadgetbridge.entities.DaoSession
-import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import nodomain.freeyourgadget.gadgetbridge.model.MetricSample
+import nodomain.freeyourgadget.gadgetbridge.util.healthconnect.RecordType
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import java.time.Instant
@@ -36,26 +34,22 @@ import kotlin.reflect.KClass
 internal object BasalMetabolicRateSyncer : AbstractTimeSampleSyncer<MetricSample, BasalMetabolicRateRecord>() {
     override val logger: Logger = LoggerFactory.getLogger(BasalMetabolicRateSyncer::class.java)
     override val recordClass: KClass<BasalMetabolicRateRecord> = BasalMetabolicRateRecord::class
-
-    override fun getSampleProvider(
-        gbDevice: GBDevice,
-        daoSession: DaoSession
-    ): TimeSampleProvider<out MetricSample>? {
-        return gbDevice.deviceCoordinator.getMetricsSampleProvider(gbDevice, daoSession)
-    }
+    override val sampleClass: KClass<MetricSample> = MetricSample::class
+    override val genericMetric = MetricSample.Metric.GENERIC_RESTING_METABOLIC_RATE
 
     override fun convertSample(
         sample: MetricSample,
         offset: ZoneOffset,
         metadata: Metadata,
-        deviceName: String
+        deviceName: String,
+        recordVersion: Long
     ): BasalMetabolicRateRecord? {
         if (sample.metric != MetricSample.Metric.GENERIC_RESTING_METABOLIC_RATE) {
             return null
         }
         val kcalPerDay = sample.metricScore
         if (kcalPerDay !in 1.0..10000.0 || !kcalPerDay.isFinite()) {
-            logger.skipOutOfRange(deviceName, "BasalMetabolicRate", kcalPerDay, "1..10000 kcal/day")
+            logger.skipOutOfRange(deviceName, RecordType.BASAL_METABOLIC_RATE.displayName, kcalPerDay, "1..10000 kcal/day")
             return null
         }
 
@@ -63,7 +57,7 @@ internal object BasalMetabolicRateSyncer : AbstractTimeSampleSyncer<MetricSample
             time = Instant.ofEpochMilli(sample.timestamp),
             zoneOffset = offset,
             basalMetabolicRate = Power.kilocaloriesPerDay(kcalPerDay),
-            metadata = metadata
+            metadata = genericMetricClientRecordMetadata(metadata, RecordType.BASAL_METABOLIC_RATE, sample.timestamp, recordVersion)
         )
     }
 }

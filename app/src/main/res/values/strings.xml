@@ -2844,6 +2844,7 @@
     <string name="metric_garmin_training_readiness">Training Readiness</string>
     <string name="metric_garmin_dive_readiness">Dive Readiness</string>
     <string name="metric_garmin_training_status">Training Status</string>
+    <string name="metric_user_height">User Height</string>
     <string name="training_status_productive">Productive</string>
     <string name="training_status_maintaining">Maintaining</string>
     <string name="training_status_recovery">Recovery</string>
@@ -4204,6 +4205,7 @@
     <string name="body_composition_percent">%1$.1f %%</string>
     <string name="body_composition_kcal">%1$d kcal</string>
     <string name="body_composition_ohm">%1$d Ω</string>
+    <string name="body_composition_lean_mass">Lean Mass</string>
     <string name="pref_title_chart_weight_body_composition">Body composition values</string>
     <string name="pref_summary_chart_weight_body_composition">Values shown below the weight chart. BMI only needs the weight and your height; the others need a scale that reports impedance</string>
     <string name="redmi_buds_5_pro_anc_balanced">Balanced</string>
@@ -6349,7 +6351,9 @@ The result is the average of all the measurements.</string>
     <string name="health_connect_finished_with_stats">Finished Health Connect Data Sync (%1$s)</string>
     <string name="health_connect_finished_with_stats_and_errors">Finished Health Connect Data Sync (%1$s) [Errors: %2$s]</string>
     <string name="health_connect_finished_with_errors">Health Connect Sync experienced errors, some data will not be available.</string>
+    <string name="health_connect_skipped_records">(%1$d records skipped)</string>
     <string name="health_connect_syncing">Syncing…</string>
+    <string name="health_connect_sync_cancelled">Health Connect sync cancelled.</string>
     <string name="notification_channel_health_connect_sync_name">Health Connect Sync</string>
     <string name="notification_channel_device_warnings">Device Warnings</string>
     <string name="health_connect_sync_status_title">Sync Status</string>

@@ -1,4 +1,4 @@
-/*  Copyright (C) 2025 Gideon Zenz
+/*  Copyright (C) 2025-2026 Gideon Zenz, Thomas Kuehne
 
     This file is part of Gadgetbridge.
 
@@ -16,24 +16,18 @@
     along with this program.  If not, see <https://www.gnu.org/licenses/>. */
 package nodomain.freeyourgadget.gadgetbridge.util.healthconnect.syncers
 
-import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
-import androidx.health.connect.client.records.CyclingPedalingCadenceRecord
-import androidx.health.connect.client.records.DistanceRecord
-import androidx.health.connect.client.records.ElevationGainedRecord
 import androidx.health.connect.client.records.ExerciseSegment
 import androidx.health.connect.client.records.ExerciseSessionRecord
-import androidx.health.connect.client.records.HeartRateRecord
-import androidx.health.connect.client.records.PowerRecord
 import androidx.health.connect.client.records.Record
-import androidx.health.connect.client.records.SpeedRecord
-import androidx.health.connect.client.records.StepsCadenceRecord
-import androidx.health.connect.client.records.TotalCaloriesBurnedRecord
 import androidx.health.connect.client.records.metadata.Metadata
+import nodomain.freeyourgadget.gadgetbridge.GBApplication
 import nodomain.freeyourgadget.gadgetbridge.model.ActivityKind
 import nodomain.freeyourgadget.gadgetbridge.model.ActivityTrack
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.enums.ExerciseCategory
+import nodomain.freeyourgadget.gadgetbridge.util.healthconnect.RecordType
 import org.slf4j.LoggerFactory
 import java.time.Instant
+import java.util.UUID
 import kotlin.math.roundToLong
 import kotlin.reflect.KClass
 
@@ -43,51 +37,195 @@ private val LOG = LoggerFactory.getLogger(WorkoutSyncerUtils::class.java)
  * Shared utilities for workout syncing.
  */
 internal object WorkoutSyncerUtils {
-    const val RECORD_TYPE_SESSION = "session"
-    const val RECORD_TYPE_HEART_RATE = "heart-rate"
-    const val RECORD_TYPE_SPEED = "speed"
-    const val RECORD_TYPE_POWER = "power"
-    const val RECORD_TYPE_DISTANCE = "distance"
-    const val RECORD_TYPE_ACTIVE_CALORIES = "active-calories"
-    const val RECORD_TYPE_TOTAL_CALORIES = "total-calories"
-    const val RECORD_TYPE_ELEVATION = "elevation"
-    const val RECORD_TYPE_STEPS_CADENCE = "steps-cadence"
-    const val RECORD_TYPE_CYCLING_CADENCE = "cycling-cadence"
+    const val METRIC_CHUNK_INTERVAL_SECONDS: Long = 60L
+    internal const val MAX_WORKOUT_DURATION_SECONDS: Long = 30L * 24L * 60L * 60L
+    internal const val WORKOUT_CLIENT_RECORD_UUID_PREFERENCE = "health_connect_workout_client_record_uuid"
 
-    data class WorkoutRecordType(
-        val key: String,
-        val recordClass: KClass<out Record>
+    // Plain JVM utility tests have no initialized application; real syncs always use the stored UUID.
+    private const val UNINITIALIZED_APPLICATION_UUID = "00000000-0000-0000-0000-000000000000"
+    private val applicationUuidLock = Any()
+
+    val RECORD_TYPE_SESSION = RecordType.WORKOUT_SESSION
+    val RECORD_TYPE_HEART_RATE = RecordType.WORKOUT_HEART_RATE
+    val RECORD_TYPE_SPEED = RecordType.WORKOUT_SPEED
+    val RECORD_TYPE_POWER = RecordType.WORKOUT_POWER
+    val RECORD_TYPE_DISTANCE = RecordType.WORKOUT_DISTANCE
+    val RECORD_TYPE_ACTIVE_CALORIES = RecordType.WORKOUT_ACTIVE_CALORIES
+    val RECORD_TYPE_TOTAL_CALORIES = RecordType.WORKOUT_TOTAL_CALORIES
+    val RECORD_TYPE_ELEVATION = RecordType.WORKOUT_ELEVATION
+    val RECORD_TYPE_STEPS_CADENCE = RecordType.WORKOUT_STEPS_CADENCE
+    val RECORD_TYPE_CYCLING_CADENCE = RecordType.WORKOUT_CYCLING_CADENCE
+    val WORKOUT_METRIC_CHUNK_RECORD_TYPES = setOf(
+        RECORD_TYPE_HEART_RATE,
+        RECORD_TYPE_SPEED,
+        RECORD_TYPE_POWER,
+        RECORD_TYPE_STEPS_CADENCE,
+        RECORD_TYPE_CYCLING_CADENCE
     )
+
+    data class WorkoutRecordType(val kind: RecordType) {
+        val recordClass: KClass<out Record>
+            get() = kind.recordClass
+    }
 
     val WORKOUT_RECORD_TYPES = listOf(
-        WorkoutRecordType(RECORD_TYPE_SESSION, ExerciseSessionRecord::class),
-        WorkoutRecordType(RECORD_TYPE_HEART_RATE, HeartRateRecord::class),
-        WorkoutRecordType(RECORD_TYPE_SPEED, SpeedRecord::class),
-        WorkoutRecordType(RECORD_TYPE_POWER, PowerRecord::class),
-        WorkoutRecordType(RECORD_TYPE_DISTANCE, DistanceRecord::class),
-        WorkoutRecordType(RECORD_TYPE_ACTIVE_CALORIES, ActiveCaloriesBurnedRecord::class),
-        WorkoutRecordType(RECORD_TYPE_TOTAL_CALORIES, TotalCaloriesBurnedRecord::class),
-        WorkoutRecordType(RECORD_TYPE_ELEVATION, ElevationGainedRecord::class),
-        WorkoutRecordType(RECORD_TYPE_STEPS_CADENCE, StepsCadenceRecord::class),
-        WorkoutRecordType(RECORD_TYPE_CYCLING_CADENCE, CyclingPedalingCadenceRecord::class)
+        WorkoutRecordType(RECORD_TYPE_SESSION),
+        WorkoutRecordType(RECORD_TYPE_HEART_RATE),
+        WorkoutRecordType(RECORD_TYPE_SPEED),
+        WorkoutRecordType(RECORD_TYPE_POWER),
+        WorkoutRecordType(RECORD_TYPE_DISTANCE),
+        WorkoutRecordType(RECORD_TYPE_ACTIVE_CALORIES),
+        WorkoutRecordType(RECORD_TYPE_TOTAL_CALORIES),
+        WorkoutRecordType(RECORD_TYPE_ELEVATION),
+        WorkoutRecordType(RECORD_TYPE_STEPS_CADENCE),
+        WorkoutRecordType(RECORD_TYPE_CYCLING_CADENCE)
     )
 
-    fun workoutClientRecordId(recordTypeKey: String, summaryId: Long): String {
-        return "gb-workout-$recordTypeKey-$summaryId"
+    fun workoutClientRecordId(deviceNamespace: String, kind: RecordType, summaryId: Long): String =
+        workoutClientRecordId(deviceNamespace, kind, summaryId, applicationUuid())
+
+    internal fun workoutClientRecordId(
+        deviceNamespace: String,
+        kind: RecordType,
+        summaryId: Long,
+        applicationUuid: String
+    ): String = clientRecordId(deviceNamespace, kind, summaryId.toString(), applicationUuid)
+
+    fun workoutMetricChunkClientRecordId(
+        deviceNamespace: String,
+        kind: RecordType,
+        summaryId: Long,
+        windowStartEpochSeconds: Long
+    ): String = workoutMetricChunkClientRecordId(
+        deviceNamespace,
+        kind,
+        summaryId,
+        windowStartEpochSeconds,
+        applicationUuid()
+    )
+
+    internal fun workoutMetricChunkClientRecordId(
+        deviceNamespace: String,
+        kind: RecordType,
+        summaryId: Long,
+        windowStartEpochSeconds: Long,
+        applicationUuid: String
+    ): String = clientRecordId(
+        deviceNamespace,
+        kind,
+        "$summaryId:$windowStartEpochSeconds",
+        applicationUuid
+    )
+
+    private fun applicationUuid(): String {
+        val preferences = GBApplication.appOrNull()?.defaultSharedPreferences
+            ?: return UNINITIALIZED_APPLICATION_UUID
+
+        return synchronized(applicationUuidLock) {
+            val stored = preferences.all[WORKOUT_CLIENT_RECORD_UUID_PREFERENCE] as? String
+            if (stored != null && isUuid(stored)) {
+                return@synchronized stored
+            }
+
+            val generated = UUID.randomUUID().toString()
+            check(preferences.edit().putString(WORKOUT_CLIENT_RECORD_UUID_PREFERENCE, generated).commit()) {
+                "Unable to persist the Health Connect workout identity"
+            }
+            generated
+        }
+    }
+
+    private fun isUuid(value: String): Boolean = try {
+        UUID.fromString(value).toString() == value
+    } catch (_: IllegalArgumentException) {
+        false
+    }
+
+    fun workoutMetricChunkWindowStartEpochSeconds(sampleTime: Instant, workoutEndTime: Instant): Long {
+        val windowStart =
+            Math.floorDiv(sampleTime.epochSecond, METRIC_CHUNK_INTERVAL_SECONDS) * METRIC_CHUNK_INTERVAL_SECONDS
+        return if (sampleTime == workoutEndTime && sampleTime.nano == 0 &&
+            Math.floorMod(sampleTime.epochSecond, METRIC_CHUNK_INTERVAL_SECONDS) == 0L
+        ) {
+            windowStart - METRIC_CHUNK_INTERVAL_SECONDS
+        } else {
+            windowStart
+        }
+    }
+
+    fun workoutMetricChunkWindowStarts(startTime: Instant, endTime: Instant): List<Long> {
+        if (!startTime.isBefore(endTime)) return emptyList()
+        if (endTime.isAfter(startTime.plusSeconds(MAX_WORKOUT_DURATION_SECONDS))) {
+            LOG.warn(
+                "Refusing to expand Health Connect workout chunk IDs for a {} span (maximum {} seconds).",
+                java.time.Duration.between(startTime, endTime),
+                MAX_WORKOUT_DURATION_SECONDS
+            )
+            return emptyList()
+        }
+
+        val firstWindowStart =
+            Math.floorDiv(startTime.epochSecond, METRIC_CHUNK_INTERVAL_SECONDS) * METRIC_CHUNK_INTERVAL_SECONDS
+        val endWindowStart =
+            Math.floorDiv(endTime.epochSecond, METRIC_CHUNK_INTERVAL_SECONDS) * METRIC_CHUNK_INTERVAL_SECONDS
+        val lastWindowStart =
+            if (endTime.nano == 0 && Math.floorMod(endTime.epochSecond, METRIC_CHUNK_INTERVAL_SECONDS) == 0L) {
+                endWindowStart - METRIC_CHUNK_INTERVAL_SECONDS
+            } else {
+                endWindowStart
+            }
+        if (lastWindowStart < firstWindowStart) return emptyList()
+
+        return buildList {
+            var windowStart = firstWindowStart
+            while (windowStart <= lastWindowStart) {
+                add(windowStart)
+                if (windowStart > Long.MAX_VALUE - METRIC_CHUNK_INTERVAL_SECONDS) break
+                windowStart += METRIC_CHUNK_INTERVAL_SECONDS
+            }
+        }
     }
 
     fun workoutRecordMetadata(
         base: Metadata,
-        recordTypeKey: String,
+        kind: RecordType,
         summaryId: Long,
         version: Long
+    ): Metadata = workoutRecordMetadata(
+        base,
+        version,
+        workoutClientRecordId(clientRecordNamespace(base), kind, summaryId)
+    )
+
+    fun workoutChunkRecordMetadata(
+        base: Metadata,
+        kind: RecordType,
+        summaryId: Long,
+        windowStartEpochSeconds: Long,
+        version: Long
+    ): Metadata = workoutRecordMetadata(
+        base,
+        version,
+        workoutMetricChunkClientRecordId(
+            clientRecordNamespace(base),
+            kind,
+            summaryId,
+            windowStartEpochSeconds
+        )
+    )
+
+    private fun workoutRecordMetadata(
+        base: Metadata,
+        version: Long,
+        clientRecordId: String
     ): Metadata {
         val device = base.device ?: return base
-        val id = workoutClientRecordId(recordTypeKey, summaryId)
-        return when (base.recordingMethod) {
-            Metadata.RECORDING_METHOD_ACTIVELY_RECORDED -> Metadata.activelyRecorded(device, id, version)
-            else -> Metadata.autoRecorded(device, id, version)
+        val recordingMethod = if (base.recordingMethod == Metadata.RECORDING_METHOD_ACTIVELY_RECORDED) {
+            Metadata.RECORDING_METHOD_ACTIVELY_RECORDED
+        } else {
+            Metadata.RECORDING_METHOD_AUTOMATICALLY_RECORDED
         }
+        return metadataWithClientRecord(device, clientRecordId, version, recordingMethod)
     }
 
     /**
@@ -97,11 +235,13 @@ internal object WorkoutSyncerUtils {
         return when (activityKind) {
             ActivityKind.RUNNING, ActivityKind.OUTDOOR_RUNNING, ActivityKind.CROSS_COUNTRY_RUNNING, ActivityKind.TRAIL_RUN,
             ActivityKind.STREET_RUNNING, ActivityKind.TRACK_RUN, ActivityKind.ULTRA_RUN, ActivityKind.VIRTUAL_RUN -> ExerciseSessionRecord.EXERCISE_TYPE_RUNNING
+
             ActivityKind.WALKING, ActivityKind.OUTDOOR_WALKING, ActivityKind.RACE_WALKING -> ExerciseSessionRecord.EXERCISE_TYPE_WALKING
             ActivityKind.SWIMMING -> ExerciseSessionRecord.EXERCISE_TYPE_SWIMMING_POOL
             ActivityKind.CYCLING, ActivityKind.OUTDOOR_CYCLING, ActivityKind.BIKE_TOUR, ActivityKind.CYCLING_DOWNHILL,
             ActivityKind.CYCLO_CROSS, ActivityKind.E_MOUNTAIN_BIKE, ActivityKind.GRAVEL_BIKE, ActivityKind.MOUNTAIN_BIKE,
             ActivityKind.ROAD_BIKE -> ExerciseSessionRecord.EXERCISE_TYPE_BIKING
+
             ActivityKind.TREADMILL, ActivityKind.INDOOR_RUNNING -> ExerciseSessionRecord.EXERCISE_TYPE_RUNNING_TREADMILL
             ActivityKind.INDOOR_CYCLING, ActivityKind.DYNAMIC_CYCLE, ActivityKind.SPINNING -> ExerciseSessionRecord.EXERCISE_TYPE_BIKING_STATIONARY
             ActivityKind.SWIMMING_OPENWATER, ActivityKind.FINSWIMMING -> ExerciseSessionRecord.EXERCISE_TYPE_SWIMMING_OPEN_WATER
@@ -118,13 +258,13 @@ internal object WorkoutSyncerUtils {
             ActivityKind.STRENGTH_TRAINING, ActivityKind.DUMBBELL, ActivityKind.BARBELL, ActivityKind.DEADLIFT, ActivityKind.PULL_UPS, ActivityKind.PUSH_UPS, ActivityKind.SIT_UPS, ActivityKind.PLANK, ActivityKind.BURPEE, ActivityKind.ABS, ActivityKind.BACK, ActivityKind.UPPER_BODY, ActivityKind.LOWER_BODY, ActivityKind.SMITH_MACHINE, ActivityKind.BATTLE_ROPE, ActivityKind.CROSS_TRAINING -> ExerciseSessionRecord.EXERCISE_TYPE_STRENGTH_TRAINING
             ActivityKind.WEIGHTLIFTING -> ExerciseSessionRecord.EXERCISE_TYPE_WEIGHTLIFTING
             ActivityKind.HIKING, ActivityKind.MOUNTAIN_HIKE, ActivityKind.TREKKING, ActivityKind.TRAIL_HIKE, ActivityKind.EXPEDITION, ActivityKind.GEOCACHING -> ExerciseSessionRecord.EXERCISE_TYPE_HIKING
-            ActivityKind.CLIMBING, ActivityKind.ROCK_CLIMBING, ActivityKind.CLIMB_INDOOR, ActivityKind.BOULDERING, ActivityKind.FLOOR_CLIMBING, ActivityKind.MOUNTAINEERING -> ExerciseSessionRecord.EXERCISE_TYPE_ROCK_CLIMBING
+            ActivityKind.CLIMBING, ActivityKind.ROCK_CLIMBING, ActivityKind.CLIMB_INDOOR, ActivityKind.BOULDERING, ActivityKind.MOUNTAINEERING -> ExerciseSessionRecord.EXERCISE_TYPE_ROCK_CLIMBING
             ActivityKind.HANDCYCLING, ActivityKind.HANDCYCLING_INDOOR -> ExerciseSessionRecord.EXERCISE_TYPE_BIKING_STATIONARY
             ActivityKind.E_BIKE -> ExerciseSessionRecord.EXERCISE_TYPE_BIKING
             ActivityKind.E_SCOOTER -> ExerciseSessionRecord.EXERCISE_TYPE_BIKING
             ActivityKind.BIKE_COMMUTE -> ExerciseSessionRecord.EXERCISE_TYPE_BIKING
             ActivityKind.STAIR_STEPPER, ActivityKind.STAIR_CLIMBER, ActivityKind.STEPPER -> ExerciseSessionRecord.EXERCISE_TYPE_STAIR_CLIMBING_MACHINE
-            ActivityKind.STAIRS -> ExerciseSessionRecord.EXERCISE_TYPE_STAIR_CLIMBING
+            ActivityKind.STAIRS, ActivityKind.FLOOR_CLIMBING -> ExerciseSessionRecord.EXERCISE_TYPE_STAIR_CLIMBING
             ActivityKind.PILATES -> ExerciseSessionRecord.EXERCISE_TYPE_PILATES
             ActivityKind.POOL_SWIM, ActivityKind.ARTISTIC_SWIMMING -> ExerciseSessionRecord.EXERCISE_TYPE_SWIMMING_POOL
             ActivityKind.TENNIS, ActivityKind.PLATFORM_TENNIS, ActivityKind.PICKLEBALL, ActivityKind.PADEL -> ExerciseSessionRecord.EXERCISE_TYPE_TENNIS
@@ -133,7 +273,8 @@ internal object WorkoutSyncerUtils {
             ActivityKind.AMERICAN_FOOTBALL -> ExerciseSessionRecord.EXERCISE_TYPE_FOOTBALL_AMERICAN
             ActivityKind.AUSTRALIAN_FOOTBALL -> ExerciseSessionRecord.EXERCISE_TYPE_FOOTBALL_AUSTRALIAN
             ActivityKind.RUGBY -> ExerciseSessionRecord.EXERCISE_TYPE_RUGBY
-            ActivityKind.CARDIO -> ExerciseSessionRecord.EXERCISE_TYPE_DANCING
+            // Health Connect has no generic cardio type
+            ActivityKind.CARDIO -> ExerciseSessionRecord.EXERCISE_TYPE_OTHER_WORKOUT
             ActivityKind.AEROBICS, ActivityKind.AEROBIC_EXERCISE, ActivityKind.AEROBIC_COMBO, ActivityKind.STEP_AEROBICS -> ExerciseSessionRecord.EXERCISE_TYPE_EXERCISE_CLASS
             ActivityKind.BREATHWORK -> ExerciseSessionRecord.EXERCISE_TYPE_GUIDED_BREATHING
             ActivityKind.MEDITATION, ActivityKind.MIND_AND_BODY -> ExerciseSessionRecord.EXERCISE_TYPE_GUIDED_BREATHING
@@ -247,13 +388,16 @@ internal object WorkoutSyncerUtils {
         for ((index, set) in sortedSets.withIndex()) {
             if (set.setType == 0) continue
             val setStart = Instant.ofEpochSecond(set.startTimeSec)
-            val nextStart = sortedSets.getOrNull(index + 1)?.let { Instant.ofEpochSecond(it.startTimeSec) }
+            val nextStart = sortedSets.subList(index + 1, sortedSets.size)
+                .firstOrNull { it.startTimeSec > set.startTimeSec }
+                ?.let { Instant.ofEpochSecond(it.startTimeSec) }
             val start = maxOf(setStart, sessionStart)
             val durationSec = set.durationSec
 
             var end = when {
-                durationSec != null && durationSec > 0.0 ->
+                durationSec != null && durationSec.isFinite() && durationSec > 0.0 ->
                     setStart.plusMillis((durationSec * 1000.0).roundToLong())
+
                 nextStart != null -> nextStart
                 else -> {
                     LOG.debug("Dropping set at {} with no duration and no following set", setStart)

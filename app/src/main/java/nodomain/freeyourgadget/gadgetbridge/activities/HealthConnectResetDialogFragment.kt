@@ -37,26 +37,24 @@ class HealthConnectResetDialogFragment : DialogFragment() {
             .setTitle(R.string.healthconnect_settings)
             .setMessage(R.string.health_connect_prompt_full_dao_reset)
             .setPositiveButton(R.string.health_connect_reset_sync_history) { _, _ ->
+                val context = requireContext().applicationContext
+                HealthConnectPermissionManager.acknowledgeHealthConnectResetPrompt(context, true)
                 LOG.info("User chose to reset Health Connect sync states.")
-                HealthConnectPermissionManager.clearAllSyncStates(requireContext().applicationContext)
-                // The flag is now cleared by clearAllSyncStates via setHealthConnectPermissionResetNeeded
             }
             .setNegativeButton(R.string.health_connect_keep_sync_history) { _, _ ->
-                LOG.info("User cancelled Health Connect sync state reset.")
-                clearPromptFlag() // Call to clear the flag
+                acknowledgeKeepChoice()
             }
             .create()
     }
 
     override fun onCancel(dialog: DialogInterface) {
         super.onCancel(dialog)
-        LOG.info("Health Connect sync state reset dialog was cancelled/dismissed.")
-        clearPromptFlag() // Call to clear the flag
+        acknowledgeKeepChoice()
     }
 
-    private fun clearPromptFlag() {
-        // requireContext().applicationContext is used because the operation involves SharedPreferences
-        // and should ideally use the application context if the original context's lifecycle is a concern,
-        HealthConnectPermissionManager.setHealthConnectPermissionResetNeeded(requireContext().applicationContext, false)
+    private fun acknowledgeKeepChoice() {
+        val context = context?.applicationContext ?: return
+        HealthConnectPermissionManager.acknowledgeHealthConnectResetPrompt(context, false)
+        LOG.info("User kept Health Connect sync history.")
     }
 }

@@ -1,3 +1,19 @@
+/*  Copyright (C) 2025-2026 Gideon Zenz, José Rebelo, Manuel, Thomas Kuehne
+
+    This file is part of Gadgetbridge.
+
+    Gadgetbridge is free software: you can redistribute it and/or modify
+    it under the terms of the GNU Affero General Public License as published
+    by the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Gadgetbridge is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU Affero General Public License for more details.
+
+    You should have received a copy of the GNU Affero General Public License
+    along with this program.  If not, see <https://www.gnu.org/licenses/>. */
 package nodomain.freeyourgadget.gadgetbridge.util.healthconnect.syncers
 
 import androidx.health.connect.client.records.ExerciseSegment
@@ -7,30 +23,179 @@ import androidx.health.connect.client.records.metadata.Metadata
 import nodomain.freeyourgadget.gadgetbridge.model.ActivityKind
 import nodomain.freeyourgadget.gadgetbridge.model.ActivityTrack
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.enums.ExerciseCategory
+import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.enums.GarminSport
+import nodomain.freeyourgadget.gadgetbridge.util.healthconnect.RecordType
 import org.junit.Assert.*
 import org.junit.Test
 import java.time.Instant
 import java.time.ZoneOffset
 
 class WorkoutSyncerUtilsTest {
+    private val deviceNamespace = "5b8f29f6-4d82-4c87-87c7-241ca645f42a"
+
+    @Test
+    fun workoutMetricChunkWindowsRefuseSpansBeyondHealthConnectSessionLimit() {
+        val start = Instant.parse("1970-01-01T00:00:00Z")
+        val end = start.plusSeconds(WorkoutSyncerUtils.MAX_WORKOUT_DURATION_SECONDS + 60L)
+
+        assertTrue(
+            WorkoutSyncerUtils.workoutMetricChunkWindowStarts(start, end).isEmpty()
+        )
+    }
+
     @Test
     fun workoutClientRecordIds_stableAndUniquePerRecordType() {
         val summaryId = 1234L
 
-        assertEquals(
-            "gb-workout-session-1234",
-            WorkoutSyncerUtils.workoutClientRecordId(WorkoutSyncerUtils.RECORD_TYPE_SESSION, summaryId)
+        val sessionId = WorkoutSyncerUtils.workoutClientRecordId(
+            deviceNamespace,
+            WorkoutSyncerUtils.RECORD_TYPE_SESSION,
+            summaryId
         )
+        assertEquals(sessionId, WorkoutSyncerUtils.workoutClientRecordId(
+            deviceNamespace,
+            WorkoutSyncerUtils.RECORD_TYPE_SESSION,
+            summaryId
+        ))
 
         val ids = WorkoutSyncerUtils.WORKOUT_RECORD_TYPES
-            .map { WorkoutSyncerUtils.workoutClientRecordId(it.key, summaryId) }
+            .map { WorkoutSyncerUtils.workoutClientRecordId(deviceNamespace, it.kind, summaryId) }
 
         assertEquals(WorkoutSyncerUtils.WORKOUT_RECORD_TYPES.size, ids.toSet().size)
     }
 
     @Test
+    fun `given different application UUIDs when hashing workout IDs then IDs are stable and distinct`() {
+        val firstUuid = "8c52bd31-32df-4792-8932-564c3299f0c0"
+        val secondUuid = "fba26ab4-7a17-4dd9-9b34-107637663a50"
+
+        val firstId = WorkoutSyncerUtils.workoutClientRecordId(
+            deviceNamespace,
+            WorkoutSyncerUtils.RECORD_TYPE_SESSION,
+            1234L,
+            firstUuid
+        )
+
+        assertEquals(
+            firstId,
+            WorkoutSyncerUtils.workoutClientRecordId(
+                deviceNamespace,
+                WorkoutSyncerUtils.RECORD_TYPE_SESSION,
+                1234L,
+                firstUuid
+            )
+        )
+        assertNotEquals(
+            firstId,
+            WorkoutSyncerUtils.workoutClientRecordId(
+                deviceNamespace,
+                WorkoutSyncerUtils.RECORD_TYPE_SESSION,
+                1234L,
+                secondUuid
+            )
+        )
+
+        val firstChunkId = WorkoutSyncerUtils.workoutMetricChunkClientRecordId(
+            deviceNamespace,
+            WorkoutSyncerUtils.RECORD_TYPE_HEART_RATE,
+            1234L,
+            1_700_000_040L,
+            firstUuid
+        )
+        assertEquals(
+            firstChunkId,
+            WorkoutSyncerUtils.workoutMetricChunkClientRecordId(
+                deviceNamespace,
+                WorkoutSyncerUtils.RECORD_TYPE_HEART_RATE,
+                1234L,
+                1_700_000_040L,
+                firstUuid
+            )
+        )
+        assertNotEquals(
+            firstChunkId,
+            WorkoutSyncerUtils.workoutMetricChunkClientRecordId(
+                deviceNamespace,
+                WorkoutSyncerUtils.RECORD_TYPE_HEART_RATE,
+                1234L,
+                1_700_000_040L,
+                secondUuid
+            )
+        )
+    }
+
+    @Test
+    fun clientRecordIds_areNamespacedByGadgetbridgeDevice() {
+        val firstDeviceId = clientRecordId(deviceNamespace, RecordType.STEPS, "1700000000")
+        val sameEventForSecondDevice = clientRecordId(
+            "b2442c9c-9a65-4e8d-a638-71a5060fe2f5",
+            RecordType.STEPS,
+            "1700000000"
+        )
+
+        assertNotEquals(firstDeviceId, sameEventForSecondDevice)
+        assertEquals(64, firstDeviceId.length)
+        assertEquals(firstDeviceId, clientRecordId(deviceNamespace, RecordType.STEPS, "1700000000"))
+    }
+
+    @Test
+    fun clientRecordMetadata_usesNamespaceAndStableEventKey() {
+        val device = Device(type = Device.TYPE_WATCH, manufacturer = "Acme", model = "Band")
+        val base = metadataWithClientRecordNamespace(Metadata.autoRecorded(device), deviceNamespace)
+
+        val firstWrite = clientRecordMetadata(base, RecordType.WEIGHT, 1_700_000_000L, 10L)
+        val correction = clientRecordMetadata(base, RecordType.WEIGHT, 1_700_000_000L, 11L)
+
+        assertEquals(firstWrite.clientRecordId, correction.clientRecordId)
+        assertEquals(clientRecordId(deviceNamespace, RecordType.WEIGHT, "1700000000"), firstWrite.clientRecordId)
+        assertEquals(11L, correction.clientRecordVersion)
+    }
+
+    @Test
+    fun workoutMetricChunkClientRecordIds_areStableAndUniquePerWindow() {
+        val summaryId = 1234L
+        val windowStart = 1_700_000_040L
+        val id = WorkoutSyncerUtils.workoutMetricChunkClientRecordId(
+            deviceNamespace,
+            WorkoutSyncerUtils.RECORD_TYPE_HEART_RATE,
+            summaryId,
+            windowStart
+        )
+
+        assertEquals(id, WorkoutSyncerUtils.workoutMetricChunkClientRecordId(
+            deviceNamespace,
+            WorkoutSyncerUtils.RECORD_TYPE_HEART_RATE,
+            summaryId,
+            windowStart
+        ))
+        assertNotEquals(id, WorkoutSyncerUtils.workoutMetricChunkClientRecordId(
+            deviceNamespace,
+            WorkoutSyncerUtils.RECORD_TYPE_HEART_RATE,
+            summaryId,
+            windowStart + WorkoutSyncerUtils.METRIC_CHUNK_INTERVAL_SECONDS
+        ))
+        assertNotEquals(id, WorkoutSyncerUtils.workoutMetricChunkClientRecordId(
+            deviceNamespace,
+            WorkoutSyncerUtils.RECORD_TYPE_SPEED,
+            summaryId,
+            windowStart
+        ))
+        assertNotEquals(
+            WorkoutSyncerUtils.workoutClientRecordId(
+                deviceNamespace,
+                WorkoutSyncerUtils.RECORD_TYPE_HEART_RATE,
+                summaryId
+            ),
+            id
+        )
+    }
+
+    @Test
     fun workoutRecordMetadata_carriesStableClientIdAndSuppliedVersion() {
-        val base = Metadata.autoRecorded(Device(Device.TYPE_WATCH, "Acme", "Band"))
+        val base = metadataWithClientRecordNamespace(
+            Metadata.autoRecorded(Device(Device.TYPE_WATCH, "Acme", "Band")),
+            deviceNamespace
+        )
         val version = 1_700_000_500_000L
 
         val metadata = WorkoutSyncerUtils.workoutRecordMetadata(
@@ -40,8 +205,43 @@ class WorkoutSyncerUtilsTest {
             version
         )
 
-        assertEquals("gb-workout-distance-1234", metadata.clientRecordId)
+        assertEquals(
+            WorkoutSyncerUtils.workoutClientRecordId(
+                deviceNamespace,
+                WorkoutSyncerUtils.RECORD_TYPE_DISTANCE,
+                1234L
+            ),
+            metadata.clientRecordId
+        )
         assertEquals(version, metadata.clientRecordVersion)
+    }
+
+    @Test
+    fun workoutRecordMetadata_keepsActiveAndUsesAutomaticForOtherMethods() {
+        val device = Device(Device.TYPE_WATCH, "Acme", "Band")
+        val active = WorkoutSyncerUtils.workoutRecordMetadata(
+            Metadata.activelyRecorded(device),
+            WorkoutSyncerUtils.RECORD_TYPE_SESSION,
+            1234L,
+            1L
+        )
+        val nonActiveMetadata = listOf(
+            Metadata.autoRecorded(device),
+            Metadata.manualEntry(device),
+            Metadata.unknownRecordingMethod("base", 1L, device)
+        ).map { base ->
+            WorkoutSyncerUtils.workoutRecordMetadata(
+                base,
+                WorkoutSyncerUtils.RECORD_TYPE_SESSION,
+                1234L,
+                1L
+            )
+        }
+
+        assertEquals(Metadata.RECORDING_METHOD_ACTIVELY_RECORDED, active.recordingMethod)
+        assertTrue(nonActiveMetadata.all {
+            it.recordingMethod == Metadata.RECORDING_METHOD_AUTOMATICALLY_RECORDED
+        })
     }
 
     @Test
@@ -229,6 +429,226 @@ class WorkoutSyncerUtilsTest {
         assertEquals(
             ExerciseSessionRecord.EXERCISE_TYPE_DANCING,
             WorkoutSyncerUtils.mapActivityKindToExerciseType(ActivityKind.ZUMBA)
+        )
+    }
+
+    @Test
+    fun testGarminSports_all() {
+        val expectedByType = mapOf(
+            ExerciseSessionRecord.EXERCISE_TYPE_BADMINTON to listOf(
+                GarminSport.BADMINTON
+            ),
+            ExerciseSessionRecord.EXERCISE_TYPE_BASEBALL to listOf(
+                GarminSport.BASEBALL
+            ),
+            ExerciseSessionRecord.EXERCISE_TYPE_BASKETBALL to listOf(
+                GarminSport.BASKETBALL
+            ),
+            ExerciseSessionRecord.EXERCISE_TYPE_BIKING to listOf(
+                GarminSport.CYCLING, GarminSport.STREET_CYCLING, GarminSport.ROAD_BIKE,
+                GarminSport.MTB, GarminSport.CYCLING_DOWNHILL, GarminSport.CYCLOCROSS,
+                GarminSport.E_BIKE, GarminSport.BMX, GarminSport.GRAVEL_BIKE, GarminSport.E_MTB,
+                GarminSport.BIKE_COMMUTE, GarminSport.BIKE_TOUR, GarminSport.E_BIKING
+            ),
+            ExerciseSessionRecord.EXERCISE_TYPE_BIKING_STATIONARY to listOf(
+                GarminSport.CYCLING_SPIN, GarminSport.HANDCYCLING, GarminSport.VIRTUAL_CYCLING,
+                GarminSport.BIKE_INDOOR, GarminSport.HANDCYCLING_INDOOR
+            ),
+            ExerciseSessionRecord.EXERCISE_TYPE_BOXING to listOf(
+                GarminSport.BOXING
+            ),
+            ExerciseSessionRecord.EXERCISE_TYPE_CRICKET to listOf(
+                GarminSport.CRICKET
+            ),
+            ExerciseSessionRecord.EXERCISE_TYPE_DANCING to listOf(
+                GarminSport.DANCE
+            ),
+            ExerciseSessionRecord.EXERCISE_TYPE_ELLIPTICAL to listOf(
+                GarminSport.ELLIPTICAL_TRAINER, GarminSport.ELLIPTICAL
+            ),
+            ExerciseSessionRecord.EXERCISE_TYPE_FOOTBALL_AMERICAN to listOf(
+                GarminSport.AMERICAN_FOOTBALL
+            ),
+            ExerciseSessionRecord.EXERCISE_TYPE_FRISBEE_DISC to listOf(
+                GarminSport.DISC_GOLF, GarminSport.ULTIMATE_DISC
+            ),
+            ExerciseSessionRecord.EXERCISE_TYPE_GOLF to listOf(
+                GarminSport.GOLF
+            ),
+            ExerciseSessionRecord.EXERCISE_TYPE_GUIDED_BREATHING to listOf(
+                GarminSport.BREATHING, GarminSport.BREATHWORK, GarminSport.MEDITATION
+            ),
+            ExerciseSessionRecord.EXERCISE_TYPE_GYMNASTICS to listOf(
+                GarminSport.JUMP_ROPE
+            ),
+            ExerciseSessionRecord.EXERCISE_TYPE_HIGH_INTENSITY_INTERVAL_TRAINING to listOf(
+                GarminSport.HIIT
+            ),
+            ExerciseSessionRecord.EXERCISE_TYPE_HIKING to listOf(
+                GarminSport.EXPEDITION, GarminSport.HIKING, GarminSport.TRAIL_HIKE,
+                GarminSport.GEOCACHING
+            ),
+            ExerciseSessionRecord.EXERCISE_TYPE_ICE_HOCKEY to listOf(
+                GarminSport.HOCKEY, GarminSport.ICE_HOCKEY, GarminSport.FIELD_HOCKEY,
+                GarminSport.LACROSSE
+            ),
+            ExerciseSessionRecord.EXERCISE_TYPE_ICE_SKATING to listOf(
+                GarminSport.ICE_SKATING
+            ),
+            ExerciseSessionRecord.EXERCISE_TYPE_MARTIAL_ARTS to listOf(
+                GarminSport.MIXED_MARTIAL_ARTS, GarminSport.MMA_HIIT
+            ),
+            ExerciseSessionRecord.EXERCISE_TYPE_OTHER_WORKOUT to listOf(
+                GarminSport.GENERIC, GarminSport.EXERCISE, GarminSport.NAVIGATE,
+                GarminSport.TRACK_ME, GarminSport.MAP, GarminSport.ADVENTURE_RACE,
+                GarminSport.ANCHOR, GarminSport.INDOOR_TRACK, GarminSport.OBSTACLE_RACING,
+                GarminSport.TRANSITION, GarminSport.FITNESS_EQUIPMENT, GarminSport.TRAINING,
+                GarminSport.CARDIO, GarminSport.FLYING, GarminSport.MOTORCYCLING, GarminSport.ATV,
+                GarminSport.MOTOCROSS, GarminSport.BOATING, GarminSport.DRIVING,
+                GarminSport.HORSEBACK_RIDING, GarminSport.HUNTING, GarminSport.FISHING,
+                GarminSport.SNOWMOBILING, GarminSport.TACTICAL, GarminSport.STOPWATCH,
+                GarminSport.SHOOTING, GarminSport.AUTO_RACING, GarminSport.WINTER_SPORT,
+                GarminSport.GRINDING, GarminSport.HEALTH_MONITORING, GarminSport.MARINE,
+                GarminSport.VIDEO_GAMING, GarminSport.GAMING, GarminSport.RACKET,
+                GarminSport.PARA_SPORT, GarminSport.TEAM_SPORT, GarminSport.WATER_TUBING,
+                GarminSport.WATER_SPORT, GarminSport.ARCHERY, GarminSport.MOTOR_SPORTS,
+                GarminSport.OVERLAND, GarminSport.TROLLING_MOTOR
+            ),
+            ExerciseSessionRecord.EXERCISE_TYPE_PADDLING to listOf(
+                GarminSport.STAND_UP_PADDLEBOARDING
+            ),
+            ExerciseSessionRecord.EXERCISE_TYPE_PARAGLIDING to listOf(
+                GarminSport.HANG_GLIDING, GarminSport.SKY_DIVING, GarminSport.JUMPMASTER
+            ),
+            ExerciseSessionRecord.EXERCISE_TYPE_PILATES to listOf(
+                GarminSport.PILATES
+            ),
+            ExerciseSessionRecord.EXERCISE_TYPE_RACQUETBALL to listOf(
+                GarminSport.RACQUETBALL
+            ),
+            ExerciseSessionRecord.EXERCISE_TYPE_ROCK_CLIMBING to listOf(
+                GarminSport.MOUNTAINEERING, GarminSport.BACKCOUNTRY_MOUNTAINEERING,
+                GarminSport.ROCK_CLIMBING, GarminSport.CLIMB_INDOOR, GarminSport.BOULDERING
+            ),
+            ExerciseSessionRecord.EXERCISE_TYPE_ROWING to listOf(
+                GarminSport.ROWING, GarminSport.PADDLING, GarminSport.KAYAKING,
+                GarminSport.RAFTING, GarminSport.CANOEING
+            ),
+            ExerciseSessionRecord.EXERCISE_TYPE_ROWING_MACHINE to listOf(
+                GarminSport.INDOOR_ROWING, GarminSport.ROW_INDOOR
+            ),
+            ExerciseSessionRecord.EXERCISE_TYPE_RUGBY to listOf(
+                GarminSport.RUGBY
+            ),
+            ExerciseSessionRecord.EXERCISE_TYPE_RUNNING to listOf(
+                GarminSport.RUNNING, GarminSport.STREET_RUN, GarminSport.TRAIL_RUN,
+                GarminSport.TRACK_RUN, GarminSport.ORIENTEERING, GarminSport.VIRTUAL_RUN,
+                GarminSport.ULTRA_RUN, GarminSport.MULTISPORT
+            ),
+            ExerciseSessionRecord.EXERCISE_TYPE_RUNNING_TREADMILL to listOf(
+                GarminSport.TREADMILL
+            ),
+            ExerciseSessionRecord.EXERCISE_TYPE_SAILING to listOf(
+                GarminSport.SAILING, GarminSport.SAIL_RACE, GarminSport.SAIL_EXPEDITION
+            ),
+            ExerciseSessionRecord.EXERCISE_TYPE_SCUBA_DIVING to listOf(
+                GarminSport.DIVING, GarminSport.MULTI_GAS_DIVING, GarminSport.SINGLE_GAS_DIVING,
+                GarminSport.GAUGE_DIVING, GarminSport.APNEA_HUNTING, GarminSport.APNEA_DIVING,
+                GarminSport.CCR_DIVING, GarminSport.SNORKELING, GarminSport.POOL_APNEA
+            ),
+            ExerciseSessionRecord.EXERCISE_TYPE_SKATING to listOf(
+                GarminSport.INLINE_SKATING
+            ),
+            ExerciseSessionRecord.EXERCISE_TYPE_SKIING to listOf(
+                GarminSport.INDOOR_SKIING, GarminSport.CROSS_COUNTRY_SKIING,
+                GarminSport.XC_SKATE_SKI, GarminSport.ALPINE_SKIING,
+                GarminSport.TELEMARK_SKIING, GarminSport.BACKCOUNTRY_SKI
+            ),
+            ExerciseSessionRecord.EXERCISE_TYPE_SNOWBOARDING to listOf(
+                GarminSport.SNOWBOARDING, GarminSport.BACKCOUNTRY_SNOWBOARD
+            ),
+            ExerciseSessionRecord.EXERCISE_TYPE_SNOWSHOEING to listOf(
+                GarminSport.SNOWSHOEING
+            ),
+            ExerciseSessionRecord.EXERCISE_TYPE_SOCCER to listOf(
+                GarminSport.SOCCER
+            ),
+            ExerciseSessionRecord.EXERCISE_TYPE_SOFTBALL to listOf(
+                GarminSport.SOFTBALL_FAST_PITCH, GarminSport.SOFTBALL_SLOW_PITCH
+            ),
+            ExerciseSessionRecord.EXERCISE_TYPE_SQUASH to listOf(
+                GarminSport.SQUASH
+            ),
+            ExerciseSessionRecord.EXERCISE_TYPE_STAIR_CLIMBING to listOf(
+                GarminSport.FLOOR_CLIMBING
+            ),
+            ExerciseSessionRecord.EXERCISE_TYPE_STAIR_CLIMBING_MACHINE to listOf(
+                GarminSport.STAIR_STEPPER
+            ),
+            ExerciseSessionRecord.EXERCISE_TYPE_STRENGTH_TRAINING to listOf(
+                GarminSport.CALISTHENICS, GarminSport.STRENGTH
+            ),
+            ExerciseSessionRecord.EXERCISE_TYPE_STRETCHING to listOf(
+                GarminSport.STRETCHING, GarminSport.MOBILITY
+            ),
+            ExerciseSessionRecord.EXERCISE_TYPE_SURFING to listOf(
+                GarminSport.SURFING, GarminSport.WAKEBOARDING, GarminSport.WATER_SKIING,
+                GarminSport.WINDSURFING, GarminSport.KITESURFING, GarminSport.WAKESURFING
+            ),
+            ExerciseSessionRecord.EXERCISE_TYPE_SWIMMING_OPEN_WATER to listOf(
+                GarminSport.OPENWATER, GarminSport.OPEN_WATER
+            ),
+            ExerciseSessionRecord.EXERCISE_TYPE_SWIMMING_POOL to listOf(
+                GarminSport.SWIMMING, GarminSport.POOL_SWIM
+            ),
+            ExerciseSessionRecord.EXERCISE_TYPE_TABLE_TENNIS to listOf(
+                GarminSport.TABLE_TENNIS
+            ),
+            ExerciseSessionRecord.EXERCISE_TYPE_TENNIS to listOf(
+                GarminSport.TENNIS, GarminSport.PLATFORM_TENNIS, GarminSport.PICKLEBALL,
+                GarminSport.PADEL
+            ),
+            ExerciseSessionRecord.EXERCISE_TYPE_VOLLEYBALL to listOf(
+                GarminSport.VOLLEYBALL
+            ),
+            ExerciseSessionRecord.EXERCISE_TYPE_WALKING to listOf(
+                GarminSport.WALKING, GarminSport.STREET_WALKING, GarminSport.WALK_INDOOR
+            ),
+            ExerciseSessionRecord.EXERCISE_TYPE_WHEELCHAIR to listOf(
+                GarminSport.WHEELCHAIR_PUSH_WALK, GarminSport.INDOOR_PUSH_WALK_SPEED,
+                GarminSport.WHEELCHAIR_PUSH_RUN, GarminSport.INDOOR_PUSH_RUN_SPEED
+            ),
+            ExerciseSessionRecord.EXERCISE_TYPE_YOGA to listOf(
+                GarminSport.YOGA_EQUIPMENT, GarminSport.YOGA
+            )
+        )
+        val expected = expectedByType.entries.flatMap { (exerciseType, sports) ->
+            sports.map { sport -> sport to exerciseType }
+        }.toMap()
+
+        assertEquals(
+            "Every GarminSport entry must have an explicit expected Health Connect type",
+            GarminSport.entries.toSet(),
+            expected.keys
+        )
+
+        for ((sport, expectedType) in expected) {
+            assertEquals(
+                sport.name,
+                expectedType,
+                WorkoutSyncerUtils.mapActivityKindToExerciseType(sport.activityKind)
+            )
+        }
+
+        assertNotEquals(
+            "Cardio must not be reported as dancing",
+            WorkoutSyncerUtils.mapActivityKindToExerciseType(GarminSport.DANCE.activityKind),
+            WorkoutSyncerUtils.mapActivityKindToExerciseType(GarminSport.CARDIO.activityKind)
+        )
+        assertNotEquals(
+            "Floor climbing must not be reported as rock climbing",
+            WorkoutSyncerUtils.mapActivityKindToExerciseType(GarminSport.ROCK_CLIMBING.activityKind),
+            WorkoutSyncerUtils.mapActivityKindToExerciseType(GarminSport.FLOOR_CLIMBING.activityKind)
         )
     }
 
@@ -540,6 +960,28 @@ class WorkoutSyncerUtilsTest {
         assertEquals(Instant.ofEpochSecond(1060), segments[0].endTime)
         assertEquals(Instant.ofEpochSecond(1120), segments[1].startTime)
         assertEquals(Instant.ofEpochSecond(1150), segments[1].endTime)
+    }
+
+    @Test
+    fun `given infinite duration and a same-time rest set when building segments then uses the next active set`() {
+        val sets = listOf(
+            set(1000L, Double.POSITIVE_INFINITY, 10, ExerciseCategory.CATEGORY_SQUAT),
+            set(1000L, 60.0, null, null, setType = 0),
+            set(1100L, 30.0, 8, ExerciseCategory.CATEGORY_BENCH_PRESS)
+        )
+
+        val segments = WorkoutSyncerUtils.buildExerciseSegments(
+            sets,
+            Instant.ofEpochSecond(900),
+            Instant.ofEpochSecond(3000),
+            ExerciseSessionRecord.EXERCISE_TYPE_STRENGTH_TRAINING
+        )
+
+        assertEquals(2, segments.size)
+        assertEquals(Instant.ofEpochSecond(1000), segments[0].startTime)
+        assertEquals(Instant.ofEpochSecond(1100), segments[0].endTime)
+        assertEquals(Instant.ofEpochSecond(1100), segments[1].startTime)
+        assertEquals(Instant.ofEpochSecond(1130), segments[1].endTime)
     }
 
     @Test

@@ -1,4 +1,4 @@
-/*  Copyright (C) 2026 José Rebelo
+/*  Copyright (C) 2026 José Rebelo, Thomas Kuehne
 
     This file is part of Gadgetbridge.
 
@@ -16,30 +16,15 @@
     along with this program.  If not, see <https://www.gnu.org/licenses/>. */
 package nodomain.freeyourgadget.gadgetbridge.util.healthconnect.syncers
 
-import androidx.health.connect.client.HealthConnectClient
-import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.Record
 import androidx.health.connect.client.records.metadata.Metadata
-import nodomain.freeyourgadget.gadgetbridge.GBApplication
-import nodomain.freeyourgadget.gadgetbridge.devices.TimeSampleProvider
-import nodomain.freeyourgadget.gadgetbridge.entities.DaoSession
-import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
+import nodomain.freeyourgadget.gadgetbridge.model.MetricSample
 import nodomain.freeyourgadget.gadgetbridge.model.TimeSample
-import nodomain.freeyourgadget.gadgetbridge.util.healthconnect.HealthConnectUtils
-import nodomain.freeyourgadget.gadgetbridge.util.healthconnect.SyncException
+import nodomain.freeyourgadget.gadgetbridge.util.healthconnect.HealthConnectSampleReader
+import nodomain.freeyourgadget.gadgetbridge.util.healthconnect.RecordType
 import org.slf4j.Logger
-import java.time.Instant
-import java.time.ZoneId
 import java.time.ZoneOffset
 import kotlin.reflect.KClass
-
-internal fun <T : TimeSample> samplesWithinWriteRange(
-    samples: List<T>,
-    sliceStartBoundary: Instant,
-    sliceEndBoundary: Instant
-): List<T> = samples.filter {
-    isWithinSliceWriteRange(Instant.ofEpochMilli(it.timestamp), sliceStartBoundary, sliceEndBoundary)
-}
 
 /**
  * A base class for synchronizing generic Gadgetbridge TimeSample samples to Health Connect.
@@ -51,108 +36,61 @@ internal fun <T : TimeSample> samplesWithinWriteRange(
 internal abstract class AbstractTimeSampleSyncer<TSample : TimeSample, TRecord : Record> : HealthConnectSyncer {
     protected abstract val logger: Logger
     protected abstract val recordClass: KClass<TRecord>
+    protected abstract val sampleClass: KClass<TSample>
 
-    protected abstract fun getSampleProvider(
-        gbDevice: GBDevice,
-        daoSession: DaoSession
-    ): TimeSampleProvider<out TSample>?
+    protected open val genericMetric: MetricSample.Metric? = null
 
     internal abstract fun convertSample(
         sample: TSample,
         offset: ZoneOffset,
         metadata: Metadata,
-        deviceName: String
+        deviceName: String,
+        recordVersion: Long
     ): TRecord?
 
+    protected open fun clientRecordVersionFor(
+        sample: TSample,
+        syncVersion: Long
+    ): Long = syncVersion
+
     override suspend fun sync(
-        healthConnectClient: HealthConnectClient,
-        gbDevice: GBDevice,
-        metadata: Metadata,
-        offset: ZoneId,
-        sliceStartBoundary: Instant,
-        sliceEndBoundary: Instant,
-        grantedPermissions: Set<String>
+        slice: SyncSliceContext,
+        sampleReader: HealthConnectSampleReader
     ): SyncerStatistics {
-        val deviceName = gbDevice.aliasOrName
-        val recordTypeName = recordClass.simpleName ?: "Unknown"
-
-        // Check permissions
-        if (HealthPermission.getWritePermission(recordClass) !in grantedPermissions) {
-            logger.info("Skipping $recordTypeName sync for device '$deviceName'; $recordTypeName permission not granted.")
-            return SyncerStatistics(recordType = recordTypeName)
-        }
-
-        // Fetch samples
-        val samples: List<TSample> = try {
-            GBApplication.acquireDbReadOnly().use { dbInstance ->
-                val provider = getSampleProvider(gbDevice, dbInstance.daoSession)
-                if (provider == null) {
-                    logger.info("$recordTypeName sample provider not available for device '$deviceName'.")
-                    return SyncerStatistics(recordType = recordTypeName)
+        val recordType = RecordType.forGenericRecordClass(recordClass)
+        return TimeSeriesSyncPipeline.sync(
+            recordType = recordType,
+            gbDevice = slice.gbDevice,
+            healthConnectClient = slice.healthConnectClient,
+            metadata = slice.metadata,
+            zoneId = slice.runContext.zoneId,
+            sliceStartBoundary = slice.sliceStartBoundary,
+            sliceEndBoundary = slice.sliceEndBoundary,
+            grantedPermissions = slice.grantedPermissions,
+            runContext = slice.runContext,
+            logger = logger,
+            fetchSamples = {
+                val metric = genericMetric
+                if (metric == null) {
+                    sampleReader.timeSamples(
+                        slice.gbDevice,
+                        recordType,
+                        sampleClass,
+                        slice.sliceStartBoundary.toEpochMilli(),
+                        slice.sliceEndBoundary.toEpochMilli()
+                    )
+                } else {
+                    sampleReader.genericMetricSamples(
+                        slice.gbDevice,
+                        metric,
+                        sampleClass,
+                        slice.sliceStartBoundary.toEpochMilli(),
+                        slice.sliceEndBoundary.toEpochMilli()
+                    )
                 }
-                provider.getAllSamples(sliceStartBoundary.toEpochMilli(), sliceEndBoundary.toEpochMilli())
-            }
-        } catch (e: Exception) {
-            throw SyncException(
-                "Error fetching $recordTypeName samples for device '$deviceName' for slice $sliceStartBoundary to $sliceEndBoundary.",
-                e
-            )
-        }
-
-        if (samples.isEmpty()) {
-            logger.info("No $recordTypeName samples found by provider for device '$deviceName' in slice $sliceStartBoundary to $sliceEndBoundary.")
-            return SyncerStatistics(recordType = recordTypeName)
-        }
-
-        logger.info("Processing ${samples.size} $recordTypeName samples for device '$deviceName'.")
-
-        // Convert samples to records
-        var skippedCount = 0
-        var latestSyncedTimestamp: Instant? = null
-
-        val relevantSamples = samplesWithinWriteRange(samples, sliceStartBoundary, sliceEndBoundary)
-        if (relevantSamples.size != samples.size) {
-            logger.trace(
-                "Skipped {} sample(s) outside the write range ({} - {}].",
-                samples.size - relevantSamples.size,
-                sliceStartBoundary,
-                sliceEndBoundary
-            )
-        }
-
-        val recordsToInsert = relevantSamples.mapNotNull { sample ->
-            val sampleOffset = offset.rules.getOffset(Instant.ofEpochMilli(sample.timestamp))
-            convertSample(
-                sample,
-                sampleOffset,
-                metadata,
-                deviceName
-            )?.also {
-                val ts = Instant.ofEpochMilli(sample.timestamp)
-                if (latestSyncedTimestamp == null || ts.isAfter(latestSyncedTimestamp)) {
-                    latestSyncedTimestamp = ts
-                }
-            } ?: run {
-                skippedCount++
-                null
-            }
-        }
-
-        if (recordsToInsert.isEmpty()) {
-            logger.info("No valid $recordTypeName records to insert for device '$deviceName' in slice $sliceStartBoundary to $sliceEndBoundary after processing samples.")
-            return SyncerStatistics(recordsSkipped = skippedCount, recordType = recordTypeName)
-        }
-
-        // Insert records
-        logger.info("Attempting to insert ${recordsToInsert.size} $recordTypeName(s) for device '$deviceName' for slice $sliceStartBoundary to $sliceEndBoundary.")
-        HealthConnectUtils.insertRecords(recordsToInsert, healthConnectClient)
-
-        logger.info("Successfully inserted ${recordsToInsert.size} $recordTypeName(s) for device '$deviceName' for slice $sliceStartBoundary to $sliceEndBoundary.")
-        return SyncerStatistics(
-            recordsSynced = recordsToInsert.size,
-            recordsSkipped = skippedCount,
-            recordType = recordTypeName,
-            latestRecordTimestamp = latestSyncedTimestamp
+            },
+            clientRecordVersionFor = ::clientRecordVersionFor,
+            convert = ::convertSample
         )
     }
 }

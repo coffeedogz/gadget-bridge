@@ -50,7 +50,10 @@ import nodomain.freeyourgadget.gadgetbridge.database.DBHelper
 import nodomain.freeyourgadget.gadgetbridge.database.PeriodicDbExporter
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceManager
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import nodomain.freeyourgadget.gadgetbridge.di.ApplicationScope
 import nodomain.freeyourgadget.gadgetbridge.di.DefaultPrefs
 import nodomain.freeyourgadget.gadgetbridge.di.RootEntryPoints
@@ -140,6 +143,10 @@ open class GBApplication : Application() {
     private var bluetoothStateChangeReceiver: BluetoothStateChangeReceiver? = null
 
     var openTracksObserver: OpenTracksContentObserver? = null
+
+    internal val healthConnectApplicationState by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        nodomain.freeyourgadget.gadgetbridge.util.healthconnect.AndroidHealthConnectApplicationState()
+    }
 
     init {
         // don't do anything here, add it to onCreate instead
@@ -252,8 +259,17 @@ open class GBApplication : Application() {
 
         CompanionDeviceUtil.StartObservingAll(baseContext)
 
+        HealthConnectPermissionManager.resumePendingClearAllSyncStates(this)
         if (gbPrefs.getBoolean(GBPrefs.HEALTH_CONNECT_ENABLED, false)) {
-            HealthConnectPermissionManager.checkAndRectifyPermissions(this)
+            applicationScope.launch(Dispatchers.IO) {
+                try {
+                    HealthConnectPermissionManager.checkAndRectifyPermissions(this@GBApplication)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    LOG.error("Failed to reconcile Health Connect permissions during app startup.", e)
+                }
+            }
         }
 
         // Ensure the InternetHelper is bound, so that it works on first usage

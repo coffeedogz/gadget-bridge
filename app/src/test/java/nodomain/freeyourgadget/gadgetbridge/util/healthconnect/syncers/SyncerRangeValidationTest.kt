@@ -1,5 +1,6 @@
 package nodomain.freeyourgadget.gadgetbridge.util.healthconnect.syncers
 
+import androidx.health.connect.client.records.Record
 import androidx.health.connect.client.records.metadata.Device
 import androidx.health.connect.client.records.metadata.Metadata
 import nodomain.freeyourgadget.gadgetbridge.entities.GlucoseSample
@@ -8,10 +9,14 @@ import nodomain.freeyourgadget.gadgetbridge.model.HeartRateSample
 import nodomain.freeyourgadget.gadgetbridge.model.HrvValueSample
 import nodomain.freeyourgadget.gadgetbridge.model.RespiratoryRateSample
 import nodomain.freeyourgadget.gadgetbridge.model.Spo2Sample
+import nodomain.freeyourgadget.gadgetbridge.model.TimeSample
 import nodomain.freeyourgadget.gadgetbridge.model.Vo2MaxSample
 import nodomain.freeyourgadget.gadgetbridge.model.WeightSample
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.ZoneOffset
 
@@ -22,6 +27,56 @@ class SyncerRangeValidationTest {
     private val metadata: Metadata = Metadata.unknownRecordingMethod(
         Device(type = Device.TYPE_WATCH, manufacturer = "test", model = "test")
     )
+
+    private fun <TSample : TimeSample, TRecord : Record> AbstractTimeSampleSyncer<TSample, TRecord>.convertSample(
+        sample: TSample,
+        offset: ZoneOffset,
+        metadata: Metadata,
+        deviceName: String
+    ): TRecord? = convertSample(sample, offset, metadata, deviceName, 1_700_000_000_000L)
+
+    private fun assertStableClientRecordId(first: Record?, second: Record?) {
+        val firstMetadata = requireNotNull(first).metadata
+        val secondMetadata = requireNotNull(second).metadata
+        assertNotNull(firstMetadata.clientRecordId)
+        assertEquals(firstMetadata.clientRecordId, secondMetadata.clientRecordId)
+    }
+
+    @Test
+    fun convertersUseStableClientRecordIds() {
+        val timestamp = 1_700_000_000_000L
+
+        assertStableClientRecordId(
+            HrvSyncer.convertSample(hrvSample(40, timestamp), offset, metadata, device),
+            HrvSyncer.convertSample(hrvSample(45, timestamp), offset, metadata, device)
+        )
+        assertStableClientRecordId(
+            RespiratoryRateSyncer.convertSample(respSample(15f, timestamp), offset, metadata, device),
+            RespiratoryRateSyncer.convertSample(respSample(16f, timestamp), offset, metadata, device)
+        )
+        val spo2Record = Spo2Syncer.convertSample(spo2Sample(96, timestamp), offset, metadata, device)
+        assertStableClientRecordId(
+            spo2Record,
+            Spo2Syncer.convertSample(spo2Sample(97, timestamp), offset, metadata, device)
+        )
+        assertEquals(Metadata.RECORDING_METHOD_UNKNOWN, requireNotNull(spo2Record).metadata.recordingMethod)
+        assertStableClientRecordId(
+            RestingHeartRateSyncer.convertSample(hrSample(60, timestamp), offset, metadata, device),
+            RestingHeartRateSyncer.convertSample(hrSample(61, timestamp), offset, metadata, device)
+        )
+        assertStableClientRecordId(
+            BloodGlucoseSyncer.convertSample(glucoseSample(100.0, timestamp), offset, metadata, device),
+            BloodGlucoseSyncer.convertSample(glucoseSample(101.0, timestamp), offset, metadata, device)
+        )
+        assertStableClientRecordId(
+            Vo2MaxSyncer.convertSample(vo2Sample(40f, timestamp), offset, metadata, device),
+            Vo2MaxSyncer.convertSample(vo2Sample(41f, timestamp), offset, metadata, device)
+        )
+        assertStableClientRecordId(
+            WeightSyncer.convertSample(weightSample(70f, timestamp), offset, metadata, device),
+            WeightSyncer.convertSample(weightSample(71f, timestamp), offset, metadata, device)
+        )
+    }
 
     // --- HRV ---
 
@@ -67,8 +122,8 @@ class SyncerRangeValidationTest {
         }
 
     @Test
-    fun vo2_lowerBoundary_accepted() {
-        assertNotNull(Vo2MaxSyncer.convertSample(vo2Sample(0.0f), offset, metadata, device))
+    fun `given zero VO2 max when converting then skips not measured sentinel`() {
+        assertNull(Vo2MaxSyncer.convertSample(vo2Sample(0.0f), offset, metadata, device))
     }
 
     @Test
@@ -131,8 +186,8 @@ class SyncerRangeValidationTest {
         }
 
     @Test
-    fun resp_lowerBoundary_accepted() {
-        assertNotNull(RespiratoryRateSyncer.convertSample(respSample(0.0f), offset, metadata, device))
+    fun `given zero respiratory rate when converting then skips not measured sentinel`() {
+        assertNull(RespiratoryRateSyncer.convertSample(respSample(0.0f), offset, metadata, device))
     }
 
     @Test
@@ -277,6 +332,29 @@ class SyncerRangeValidationTest {
     fun bloodPressure_systolicOutOfRange_dropped() {
         assertNull(BloodPressureSyncer.convertSample(bloodPressureSample(201, 80), offset, metadata, device))
         assertNull(BloodPressureSyncer.convertSample(bloodPressureSample(19, 10), offset, metadata, device))
+    }
+
+    @Test
+    fun bloodPressureRangesDependOnSdkExtension() {
+        val legacyRange = BloodPressureSyncer.systolicRangeForSdkExtension(16)
+        assertEquals(20..200, legacyRange)
+        assertTrue(200 in legacyRange)
+        assertFalse(201 in legacyRange)
+
+        val legacyDiastolicRange = BloodPressureSyncer.diastolicRangeForSdkExtension(16)
+        assertEquals(10..180, legacyDiastolicRange)
+        assertTrue(180 in legacyDiastolicRange)
+        assertFalse(181 in legacyDiastolicRange)
+
+        val extendedRange = BloodPressureSyncer.systolicRangeForSdkExtension(17)
+        assertEquals(20..300, extendedRange)
+        assertTrue(300 in extendedRange)
+        assertFalse(301 in extendedRange)
+
+        val extendedDiastolicRange = BloodPressureSyncer.diastolicRangeForSdkExtension(17)
+        assertEquals(10..300, extendedDiastolicRange)
+        assertTrue(300 in extendedDiastolicRange)
+        assertFalse(301 in extendedDiastolicRange)
     }
 
     @Test

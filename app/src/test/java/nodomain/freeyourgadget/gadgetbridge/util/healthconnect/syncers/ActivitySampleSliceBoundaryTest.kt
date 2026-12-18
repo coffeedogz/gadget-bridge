@@ -4,6 +4,7 @@ import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.metadata.Device
 import androidx.health.connect.client.records.metadata.Metadata
 import nodomain.freeyourgadget.gadgetbridge.model.ActivitySample
+import nodomain.freeyourgadget.gadgetbridge.util.healthconnect.RecordType
 import org.junit.Assert.*
 import org.junit.Test
 import java.time.Instant
@@ -17,19 +18,11 @@ class ActivitySampleSliceBoundaryTest {
     private val sliceStart: Instant = Instant.ofEpochSecond(1_700_000_000L)
     private val sliceEnd: Instant = sliceStart.plusSeconds(14 * 60)
 
-    // Concrete syncer with the default 1h lookback (mirrors Steps/Calories/Distance).
+    // Concrete syncer so the activity interval boundary can be exercised.
     private object IdempotentSyncer : AbstractActivitySampleSyncer<StepsRecord>() {
         override val logger: Logger = LoggerFactory.getLogger("test")
         override val recordClass: KClass<StepsRecord> = StepsRecord::class
-        override fun convertMinute(endTs: Instant, minuteSamples: List<ActivitySample>, offset: ZoneOffset, metadata: Metadata, deviceName: String, version: Long): StepsRecord? = null
-    }
-
-    // Syncer that opts out of the lookback (mirrors a non-idempotent record type).
-    private object StrictSyncer : AbstractActivitySampleSyncer<StepsRecord>() {
-        override val logger: Logger = LoggerFactory.getLogger("test")
-        override val recordClass: KClass<StepsRecord> = StepsRecord::class
-        override val lateSampleLookback = java.time.Duration.ZERO
-        override fun convertMinute(endTs: Instant, minuteSamples: List<ActivitySample>, offset: ZoneOffset, metadata: Metadata, deviceName: String, version: Long): StepsRecord? = null
+        override fun convertMinute(endTs: Instant, minuteSamples: List<ActivitySample>, startOffset: ZoneOffset, endOffset: ZoneOffset, metadata: Metadata, deviceName: String, version: Long): StepsRecord? = null
     }
 
     private fun within(syncer: AbstractActivitySampleSyncer<*>, endTs: Instant): Boolean =
@@ -41,22 +34,19 @@ class ActivitySampleSliceBoundaryTest {
     }
 
     @Test
-    fun lateSampleWithinLookback_recoveredByIdempotentSyncer() {
-        // 30 min before the slice start: clipped without lookback, recovered with it.
+    fun lateSampleBeforeSliceStart_clippedUntilCallerExtendsSlice() {
         val lateTs = sliceStart.minusSeconds(30 * 60)
-        assertTrue(within(IdempotentSyncer, lateTs))
+        assertFalse(within(IdempotentSyncer, lateTs))
     }
 
     @Test
-    fun lateSampleWithinLookback_clippedByStrictSyncer() {
-        val lateTs = sliceStart.minusSeconds(30 * 60)
-        assertFalse(within(StrictSyncer, lateTs))
+    fun minuteEndingAtSliceStart_isExcluded() {
+        assertFalse(within(IdempotentSyncer, sliceStart))
     }
 
     @Test
-    fun sampleOlderThanLookback_clipped() {
-        // 90 min before start is beyond the 1h window.
-        val tooOld = sliceStart.minusSeconds(90 * 60)
+    fun minuteEndingBeforeSliceStart_isClipped() {
+        val tooOld = sliceStart.minusSeconds(60)
         assertFalse(within(IdempotentSyncer, tooOld))
     }
 
@@ -74,6 +64,12 @@ class ActivitySampleSliceBoundaryTest {
         assertTrue(within(IdempotentSyncer, straddle))
     }
 
+    @Test
+    fun minuteStartingAtSliceEnd_isExcluded() {
+        // [sliceEnd, sliceEnd + 60s) belongs wholly to the next slice.
+        assertFalse(within(IdempotentSyncer, sliceEnd.plusSeconds(60)))
+    }
+
     // The clientRecordVersion must carry the supplied version verbatim (the sync run's wall-clock),
     // never the metric value: HC keeps the highest version on a clientRecordId collision, so a value
     // revised downward would be silently ignored if the value doubled as the version.
@@ -81,8 +77,32 @@ class ActivitySampleSliceBoundaryTest {
     fun clientRecordVersion_carriesSuppliedVersion_notMetricValue() {
         val base = Metadata.autoRecorded(Device(Device.TYPE_WATCH, "Acme", "Band"))
         val version = 1_700_000_500_000L
-        val meta = clientRecordMetadata(base, "steps", endEpoch, version)
+        val meta = clientRecordMetadata(base, RecordType.STEPS, endEpoch, version)
         assertEquals(version, meta.clientRecordVersion)
+    }
+
+    @Test
+    fun clientRecordMetadata_preservesRecordingMethod() {
+        val device = Device(Device.TYPE_WATCH, "Acme", "Band")
+        val expectedMethods = listOf(
+            Metadata.RECORDING_METHOD_AUTOMATICALLY_RECORDED,
+            Metadata.RECORDING_METHOD_ACTIVELY_RECORDED,
+            Metadata.RECORDING_METHOD_MANUAL_ENTRY,
+            Metadata.RECORDING_METHOD_UNKNOWN
+        )
+        val baseMetadata = listOf(
+            Metadata.autoRecorded(device),
+            Metadata.activelyRecorded(device),
+            Metadata.manualEntry(device),
+            Metadata.unknownRecordingMethod("base", 1L, device)
+        )
+
+        baseMetadata.zip(expectedMethods).forEach { (base, expectedMethod) ->
+            val metadata = clientRecordMetadata(base, RecordType.STEPS, endEpoch, 2L)
+
+            assertEquals(expectedMethod, metadata.recordingMethod)
+            assertEquals(2L, metadata.clientRecordVersion)
+        }
     }
 
     // The dedup key (clientRecordId) is fixed by type + device + timestamp and must not vary with the
@@ -90,8 +110,8 @@ class ActivitySampleSliceBoundaryTest {
     @Test
     fun clientRecordId_independentOfVersion() {
         val base = Metadata.autoRecorded(Device(Device.TYPE_WATCH, "Acme", "Band"))
-        val low = clientRecordMetadata(base, "steps", endEpoch, 1L)
-        val high = clientRecordMetadata(base, "steps", endEpoch, 999L)
+        val low = clientRecordMetadata(base, RecordType.STEPS, endEpoch, 1L)
+        val high = clientRecordMetadata(base, RecordType.STEPS, endEpoch, 999L)
         assertEquals(low.clientRecordId, high.clientRecordId)
     }
 

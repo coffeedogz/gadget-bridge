@@ -1,4 +1,4 @@
-/*  Copyright (C) 2025 Gideon Zenz
+/*  Copyright (C) 2025 Gideon Zenz, Thomas Kuehne
 
     This file is part of Gadgetbridge.
 
@@ -17,71 +17,127 @@
 package nodomain.freeyourgadget.gadgetbridge.util.healthconnect.syncers
 
 import androidx.health.connect.client.HealthConnectClient
-import androidx.health.connect.client.permission.HealthPermission
+import androidx.health.connect.client.HealthConnectFeatures
 import androidx.health.connect.client.records.BodyTemperatureRecord
 import androidx.health.connect.client.records.Record
 import androidx.health.connect.client.records.SkinTemperatureRecord
 import androidx.health.connect.client.records.metadata.Metadata
 import androidx.health.connect.client.units.Temperature
 import androidx.health.connect.client.units.TemperatureDelta
-import nodomain.freeyourgadget.gadgetbridge.GBApplication
+import kotlinx.coroutines.CancellationException
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import nodomain.freeyourgadget.gadgetbridge.model.TemperatureSample
-import nodomain.freeyourgadget.gadgetbridge.util.healthconnect.HealthConnectUtils
-import nodomain.freeyourgadget.gadgetbridge.util.healthconnect.SyncException
+import nodomain.freeyourgadget.gadgetbridge.util.healthconnect.*
 import org.slf4j.LoggerFactory
 import java.time.Instant
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 
-private val LOG = LoggerFactory.getLogger("TemperatureSyncer")
+private val LOG = LoggerFactory.getLogger(TemperatureSyncer::class.java)
 
 private const val MIN_PLAUSIBLE_BODY_TEMP_C = 25.0
 private const val MAX_PLAUSIBLE_BODY_TEMP_C = 45.0
 private const val MIN_PLAUSIBLE_SKIN_TEMP_C = 15.0
 private const val MAX_PLAUSIBLE_SKIN_TEMP_C = 45.0
-private const val DEFAULT_SKIN_BASELINE_C = 33.0
 
-internal object TemperatureSyncer : HealthConnectSyncer {
-    override suspend fun sync(
+internal object TemperatureSyncer {
+    internal fun bodyTemperatureRecordMetadata(base: Metadata, timestamp: Long, version: Long): Metadata =
+        clientRecordMetadata(
+            metadataWithRecordingMethod(base, Metadata.RECORDING_METHOD_ACTIVELY_RECORDED),
+            RecordType.BODY_TEMPERATURE,
+            timestamp,
+            version
+        )
+
+    internal fun skinTemperatureRecordMetadata(base: Metadata, utcDateStartTimestamp: Long, version: Long): Metadata =
+        clientRecordMetadata(base, RecordType.SKIN_TEMPERATURE, utcDateStartTimestamp, version)
+
+    internal suspend fun sync(
+        slice: SyncSliceContext,
+        sampleReader: HealthConnectSampleReader
+    ): SyncerStatistics = syncWithRunContext(
+        slice.healthConnectClient,
+        slice.gbDevice,
+        slice.metadata,
+        slice.runContext.zoneId,
+        slice.sliceStartBoundary,
+        slice.sliceEndBoundary,
+        slice.grantedPermissions,
+        slice.runContext,
+        sampleReader
+    )
+
+    private suspend fun syncWithRunContext(
         healthConnectClient: HealthConnectClient,
         gbDevice: GBDevice,
         metadata: Metadata,
         offset: ZoneId,
         sliceStartBoundary: Instant,
         sliceEndBoundary: Instant,
-        grantedPermissions: Set<String>
+        grantedPermissions: Set<String>,
+        runContext: SyncRunContext,
+        sampleReader: HealthConnectSampleReader
     ): SyncerStatistics {
         val deviceName = gbDevice.aliasOrName
         val deviceAddress = gbDevice.address
 
-        // Clean up cache for devices that no longer exist
-        cleanupStaleBaselines()
-
-        val canWriteBodyTemp = HealthPermission.getWritePermission(BodyTemperatureRecord::class) in grantedPermissions
-        val canWriteSkinTemp = HealthPermission.getWritePermission(SkinTemperatureRecord::class) in grantedPermissions
+        val canWriteBodyTemp = RecordType.BODY_TEMPERATURE.writePermissions.any { it in grantedPermissions }
+        val canWriteSkinTempPermission =
+            RecordType.SKIN_TEMPERATURE.writePermissions.any { it in grantedPermissions }
+        val isSkinTemperatureFeatureAvailable =
+            healthConnectClient.features.getFeatureStatus(
+                HealthConnectFeatures.FEATURE_SKIN_TEMPERATURE
+            ) == HealthConnectFeatures.FEATURE_STATUS_AVAILABLE
+        val canWriteSkinTemp = canWriteSkinTempPermission && isSkinTemperatureFeatureAvailable
 
         if (!canWriteBodyTemp && !canWriteSkinTemp) {
-            LOG.info("Skipping Temperature sync for device '$deviceName'; relevant permissions (Body, Skin) not granted.")
-            return SyncerStatistics(recordsSynced = 0, recordsSkipped = 0, recordType = "Temperature")
+            LOG.info(
+                "Skipping Temperature sync for device '$deviceName': body permission={}, skin permission={}, skin feature available={}.",
+                canWriteBodyTemp,
+                canWriteSkinTempPermission,
+                isSkinTemperatureFeatureAvailable
+            )
+            return SyncerStatistics(
+                recordKind = if (canWriteSkinTempPermission) {
+                    RecordType.SKIN_TEMPERATURE
+                } else {
+                    RecordType.BODY_TEMPERATURE
+                },
+                skippedReason = if (!canWriteBodyTemp && !canWriteSkinTempPermission) {
+                    "Missing write permission for body or skin temperature"
+                } else {
+                    null
+                }
+            )
         }
 
         val samples: List<TemperatureSample> = try {
-            GBApplication.acquireDbReadOnly().use { db ->
-                val provider = gbDevice.deviceCoordinator.getTemperatureSampleProvider(gbDevice, db.daoSession)
-                if (provider == null) {
-                    LOG.warn("TemperatureSampleProvider not found for device '$deviceName'. Skipping Temperature sync for slice $sliceStartBoundary to $sliceEndBoundary.")
-                    return@use emptyList()
-                }
-                provider.getAllSamples(sliceStartBoundary.toEpochMilli(), sliceEndBoundary.toEpochMilli())
-            }
+            sampleReader.temperatureSamples(
+                gbDevice,
+                sliceStartBoundary.toEpochMilli(),
+                sliceEndBoundary.toEpochMilli()
+            )
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            throw SyncException("Error fetching temperature samples for device '$deviceName' for slice $sliceStartBoundary to $sliceEndBoundary.", e)
+            throw SyncException(
+                kind = SyncFailureKind.DATA_UNAVAILABLE,
+                message = "Error fetching temperature samples for device '$deviceName' for slice $sliceStartBoundary to $sliceEndBoundary.",
+                cause = e
+            )
         }
 
         if (samples.isEmpty()) {
             LOG.info("No temperature samples found for device '$deviceName' in slice $sliceStartBoundary to $sliceEndBoundary.")
-            return SyncerStatistics(recordsSynced = 0, recordsSkipped = 0, recordType = "Temperature")
+            return SyncerStatistics(
+                recordsSynced = 0,
+                recordsSkipped = 0,
+                recordKind = if (canWriteBodyTemp) {
+                    RecordType.BODY_TEMPERATURE
+                } else {
+                    RecordType.SKIN_TEMPERATURE
+                }
+            )
         }
 
         val bodySamples = samples.filter { it.temperatureType == TemperatureSample.TYPE_BODY }
@@ -89,27 +145,15 @@ internal object TemperatureSyncer : HealthConnectSyncer {
         LOG.info("Found ${samples.size} temperature samples for '$deviceName': ${bodySamples.size} body, ${skinSamples.size} skin, in slice $sliceStartBoundary to $sliceEndBoundary.")
 
         val recordsToInsert = mutableListOf<Record>()
+        var totalRecordsSkipped = 0
+        val baselineFailures = mutableListOf<Throwable>()
+        val recordVersion = runContext.nextRecordVersion()
 
         if (canWriteBodyTemp && bodySamples.isNotEmpty()) {
             LOG.info("Processing ${bodySamples.size} body temperature samples for '$deviceName'.")
             for (sample in bodySamples) {
-                val sampleTemp = sample.temperature.toDouble()
-                if (sampleTemp !in MIN_PLAUSIBLE_BODY_TEMP_C..MAX_PLAUSIBLE_BODY_TEMP_C || !sampleTemp.isFinite()) {
-                    LOG.skipOutOfRange(deviceName, "BodyTemperature", "${sample.temperature}°C", "$MIN_PLAUSIBLE_BODY_TEMP_C..$MAX_PLAUSIBLE_BODY_TEMP_C °C")
-                    continue
-                }
                 val timestamp = Instant.ofEpochMilli(sample.timestamp)
-                if (isWithinSliceWriteRange(timestamp, sliceStartBoundary, sliceEndBoundary)) {
-                    recordsToInsert.add(
-                        BodyTemperatureRecord(
-                            time = timestamp,
-                            zoneOffset = offset.rules.getOffset(timestamp),
-                            temperature = Temperature.celsius(sampleTemp),
-                            measurementLocation = sample.temperatureLocation,
-                            metadata = Metadata.activelyRecorded(metadata.device!!)
-                        )
-                    )
-                } else {
+                if (!isWithinSliceWriteRange(timestamp, sliceStartBoundary, sliceEndBoundary)) {
                     LOG.trace(
                         "Skipping Body Temperature sample for device '{}' at {} (value: {}°C) as it's outside the write range ({} - {}].",
                         deviceName,
@@ -118,89 +162,207 @@ internal object TemperatureSyncer : HealthConnectSyncer {
                         sliceStartBoundary,
                         sliceEndBoundary
                     )
+                    continue
                 }
+
+                val sampleTemp = sample.temperature.toDouble()
+                if (sampleTemp !in MIN_PLAUSIBLE_BODY_TEMP_C..MAX_PLAUSIBLE_BODY_TEMP_C || !sampleTemp.isFinite()) {
+                    LOG.skipOutOfRange(
+                        deviceName,
+                        "BodyTemperature",
+                        "${sample.temperature}°C",
+                        "$MIN_PLAUSIBLE_BODY_TEMP_C..$MAX_PLAUSIBLE_BODY_TEMP_C °C"
+                    )
+                    totalRecordsSkipped++
+                    continue
+                }
+                val measurementLocation = sample.temperatureLocation.takeIf {
+                    it in TemperatureSample.LOCATION_UNKNOWN..TemperatureSample.LOCATION_WRIST
+                } ?: TemperatureSample.LOCATION_UNKNOWN
+                recordsToInsert.add(
+                    BodyTemperatureRecord(
+                        time = timestamp,
+                        zoneOffset = offset.rules.getOffset(timestamp),
+                        temperature = Temperature.celsius(sampleTemp),
+                        measurementLocation = measurementLocation,
+                        metadata = bodyTemperatureRecordMetadata(metadata, sample.timestamp, recordVersion)
+                    )
+                )
             }
         } else if (bodySamples.isNotEmpty()) {
             LOG.info("Skipping BodyTemperatureRecord sync for ${bodySamples.size} samples for '$deviceName'; specific permission not granted.")
         }
 
         var totalRecordsSynced = 0
-        val totalRecordsSkipped = 0
 
         if (canWriteSkinTemp && skinSamples.isNotEmpty()) {
             LOG.info("Processing ${skinSamples.size} skin temperature samples for '$deviceName'.")
-            
-            val baselineHelper = baselineHelperCachePerDevice.getOrPut(deviceAddress) {
-                LOG.info("Creating new SkinBaselineHelper for device '$deviceName' ($deviceAddress).")
-                SkinBaselineHelper(deviceAddress)
-            }
-            val baselineForCurrentRecord = baselineHelper.getBaselineForDay(sliceStartBoundary, gbDevice)
 
-            val validSkinSamplesInSlice = skinSamples.filter {
+            val skinSamplesInSlice = skinSamples.filter {
                 val ts = Instant.ofEpochMilli(it.timestamp)
+                isWithinSliceWriteRange(ts, sliceStartBoundary, sliceEndBoundary)
+            }
+            val validSkinSamplesInSlice = skinSamplesInSlice.filter {
                 val tempC = it.temperature.toDouble()
-                (tempC in MIN_PLAUSIBLE_SKIN_TEMP_C..MAX_PLAUSIBLE_SKIN_TEMP_C) &&
-                        isWithinSliceWriteRange(ts, sliceStartBoundary, sliceEndBoundary)
+                tempC.isFinite() && tempC in MIN_PLAUSIBLE_SKIN_TEMP_C..MAX_PLAUSIBLE_SKIN_TEMP_C
             }.sortedBy { it.timestamp }
+            totalRecordsSkipped += skinSamplesInSlice.size - validSkinSamplesInSlice.size
 
             if (validSkinSamplesInSlice.isNotEmpty()) {
-                val recordStartTime = Instant.ofEpochMilli(validSkinSamplesInSlice.first().timestamp)
-                val recordEndTime = Instant.ofEpochMilli(validSkinSamplesInSlice.last().timestamp).plusSeconds(1)
+                val baselineCalculator = SkinBaselineCalculator(deviceAddress)
+                val samplesByUtcDate = validSkinSamplesInSlice.groupBy {
+                    Instant.ofEpochMilli(it.timestamp).truncatedTo(ChronoUnit.DAYS)
+                }.toSortedMap()
 
-                val deltas = skinDeltas(validSkinSamplesInSlice, baselineForCurrentRecord, deviceName)
-
-                if (deltas.isNotEmpty()) {
-                    recordsToInsert.add(
-                        SkinTemperatureRecord(
-                            startTime = recordStartTime,
-                            startZoneOffset = offset.rules.getOffset(recordStartTime),
-                            endTime = recordEndTime,
-                            endZoneOffset = offset.rules.getOffset(recordEndTime),
-                            deltas = deltas,
-                            baseline = Temperature.celsius(baselineForCurrentRecord),
-                            metadata = metadata
+                for ((utcDateStart, _) in samplesByUtcDate) {
+                    val nextUtcDateStart = utcDateStart.plus(1, ChronoUnit.DAYS)
+                    val fullDateSkinSamples = try {
+                        sampleReader.temperatureSamples(
+                            gbDevice,
+                            utcDateStart.toEpochMilli(),
+                            nextUtcDateStart.toEpochMilli()
+                        ).filter { sample ->
+                            val timestamp = Instant.ofEpochMilli(sample.timestamp)
+                            sample.temperatureType == TemperatureSample.TYPE_SKIN &&
+                                !timestamp.isBefore(utcDateStart) && timestamp.isBefore(nextUtcDateStart) &&
+                                sample.temperature.toDouble().let { temperature ->
+                                    temperature.isFinite() &&
+                                        temperature in MIN_PLAUSIBLE_SKIN_TEMP_C..MAX_PLAUSIBLE_SKIN_TEMP_C
+                                }
+                        }.sortedBy { it.timestamp }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        LOG.warn(
+                            "Failed to load full-day skin temperature samples for device '{}' on {}; skipping skin record for this date.",
+                            deviceName,
+                            utcDateStart,
+                            e
                         )
+                        baselineFailures += e
+                        continue
+                    }
+                    if (fullDateSkinSamples.isEmpty()) continue
+
+                    val baseline = try {
+                        baselineCalculator.baselineForDay(
+                            utcDateStart,
+                            gbDevice,
+                            sampleReader
+                        )
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        LOG.warn(
+                            "Failed to calculate skin temperature baseline for device '{}' on {}; skipping skin records for this date.",
+                            deviceName,
+                            utcDateStart,
+                            e
+                        )
+                        baselineFailures += e
+                        continue
+                    }
+                    val recordStartTime = Instant.ofEpochMilli(fullDateSkinSamples.first().timestamp)
+                    val lastSampleTime = Instant.ofEpochMilli(fullDateSkinSamples.last().timestamp)
+                    val recordEndTime = minOf(
+                        lastSampleTime.plusSeconds(1),
+                        nextUtcDateStart
                     )
+                    val deltas = skinDeltas(fullDateSkinSamples, baseline, deviceName)
+                    totalRecordsSkipped += fullDateSkinSamples.size - deltas.size
+
+                    if (deltas.isNotEmpty()) {
+                        recordsToInsert.add(
+                            SkinTemperatureRecord(
+                                startTime = recordStartTime,
+                                startZoneOffset = offset.rules.getOffset(recordStartTime),
+                                endTime = recordEndTime,
+                                endZoneOffset = offset.rules.getOffset(recordEndTime),
+                                deltas = deltas,
+                                baseline = Temperature.celsius(baseline),
+                                metadata = skinTemperatureRecordMetadata(
+                                    metadata,
+                                    utcDateStart.toEpochMilli(),
+                                    recordVersion
+                                )
+                            )
+                        )
+                    }
                 }
             } else {
                 LOG.info("No valid skin temperature samples (plausible and within slice) found for '$deviceName' in slice $sliceStartBoundary - $sliceEndBoundary.")
             }
         } else if (skinSamples.isNotEmpty()) {
-            LOG.info("Skipping SkinTemperatureRecord sync for ${skinSamples.size} samples for '$deviceName'; specific permission not granted.")
+            LOG.info(
+                "Skipping SkinTemperatureRecord sync for ${skinSamples.size} samples for '$deviceName'; permission granted={}, feature available={}.",
+                canWriteSkinTempPermission,
+                isSkinTemperatureFeatureAvailable
+            )
         }
 
         if (recordsToInsert.isEmpty()) {
             LOG.info("No temperature records (Body/Skin) to insert for '$deviceName' in slice $sliceStartBoundary to $sliceEndBoundary after filtering and permission checks.")
-            return SyncerStatistics(recordsSynced = 0, recordsSkipped = 0, recordType = "Temperature")
+            return SyncerStatistics(
+                recordsSynced = 0,
+                recordsSkipped = totalRecordsSkipped,
+                recordKind = if (canWriteBodyTemp && bodySamples.isNotEmpty()) {
+                    RecordType.BODY_TEMPERATURE
+                } else {
+                    RecordType.SKIN_TEMPERATURE
+                },
+                failures = baselineFailures
+            )
         }
 
         LOG.info("Attempting to insert ${recordsToInsert.size} TemperatureRecord(s) (Body/Skin) for '$deviceName' for slice $sliceStartBoundary to $sliceEndBoundary.")
-        HealthConnectUtils.insertRecords(recordsToInsert, healthConnectClient)
+        val invalidRecords = runContext.recordWriter.insertRecords(recordsToInsert, healthConnectClient)
 
-        totalRecordsSynced += recordsToInsert.size
+        totalRecordsSynced += recordsToInsert.size - invalidRecords
 
         LOG.info("Successfully inserted TemperatureRecord(s) (Body/Skin) for '$deviceName' for slice $sliceStartBoundary to $sliceEndBoundary.")
         LOG.info("Temperature sync completed for device '$deviceName' for slice $sliceStartBoundary to $sliceEndBoundary. Total synced: $totalRecordsSynced")
-        return buildStatistics(recordsToInsert, totalRecordsSkipped)
+        return buildStatistics(
+            recordsToInsert,
+            totalRecordsSkipped + invalidRecords,
+            baselineFailures,
+            latestAllowedCheckpoint = sliceEndBoundary,
+            invalidRecords = invalidRecords
+        )
     }
 
-    // Builds the slice result, including latestRecordTimestamp. The orchestrator only advances the
+    // Builds the slice result, including the checkpoint. The orchestrator only advances the
     // persisted sync cursor from that field; omitting it freezes the cursor and re-inserts the whole
     // span every run. Body records are point-in-time, skin records are intervals, so the cursor takes
     // the furthest forward edge of either kind.
-    internal fun buildStatistics(insertedRecords: List<Record>, recordsSkipped: Int): SyncerStatistics {
-        val latest = insertedRecords.mapNotNull {
+    internal fun buildStatistics(
+        insertedRecords: List<Record>,
+        recordsSkipped: Int,
+        failures: List<Throwable> = emptyList(),
+        latestAllowedCheckpoint: Instant? = null,
+        invalidRecords: Int = 0
+    ): SyncerStatistics {
+        val latestRecordTime = insertedRecords.mapNotNull {
             when (it) {
                 is BodyTemperatureRecord -> it.time
                 is SkinTemperatureRecord -> it.deltas.lastOrNull()?.time
                 else -> null
             }
         }.maxOrNull()
+        val latest = latestRecordTime?.let { recordTime ->
+            latestAllowedCheckpoint?.let { minOf(recordTime, it) } ?: recordTime
+        }
         return SyncerStatistics(
-            recordsSynced = insertedRecords.size,
+            recordsSynced = insertedRecords.size - invalidRecords,
             recordsSkipped = recordsSkipped,
-            recordType = "Temperature",
-            latestRecordTimestamp = latest
+            recordKind = if (insertedRecords.isNotEmpty() &&
+                insertedRecords.all { it is SkinTemperatureRecord }
+            ) {
+                RecordType.SKIN_TEMPERATURE
+            } else {
+                RecordType.BODY_TEMPERATURE
+            },
+            checkpoint = latest,
+            failures = failures
         )
     }
 
@@ -230,122 +392,5 @@ internal object TemperatureSyncer : HealthConnectSyncer {
         return deltas
     }
 
-    // Helper class to manage dynamic baseline calculation per device
-    private class SkinBaselineHelper(private val deviceAddress: String) {
-        // Stores averages for up to the last 3 relevant days. Key is the start of the day (Instant).
-        private val dailyAverages = LinkedHashMap<Instant, Double>() // Oldest to newest
-        var currentCalculatedBaseline: Double = DEFAULT_SKIN_BASELINE_C
-            private set
 
-        fun getBaselineForDay(dayToProcess: Instant, gbDevice: GBDevice): Double {
-            val targetDayStart = dayToProcess.truncatedTo(ChronoUnit.DAYS)
-
-            // 1. Ensure the average for targetDayStart is in our map if it hasn't been processed yet
-            if (!dailyAverages.containsKey(targetDayStart)) {
-                try {
-                    val dayEnd = targetDayStart.plus(1, ChronoUnit.DAYS)
-                    LOG.debug(
-                        "SkinBaselineHelper for '{}': Fetching samples for day {} to {}.",
-                        deviceAddress,
-                        targetDayStart,
-                        dayEnd
-                    )
-
-                    val samplesForDay: List<TemperatureSample> = GBApplication.acquireDbReadOnly().use { db ->
-                        val tempProvider = gbDevice.deviceCoordinator.getTemperatureSampleProvider(gbDevice, db.daoSession)
-                        if (tempProvider == null) {
-                            LOG.warn("SkinBaselineHelper for '$deviceAddress': TemperatureSampleProvider not found. Cannot calculate daily average for $targetDayStart.")
-                            return@use emptyList()
-                        }
-                        // Assuming getAllSamples returns List<TemperatureSample?> or List<TemperatureSample>
-                        tempProvider.getAllSamples(targetDayStart.toEpochMilli(), dayEnd.toEpochMilli())
-                    }
-
-                    val skinSamplesForDay = samplesForDay.filter {
-                        val tempC = it.temperature.toDouble()
-                        it.temperatureType == TemperatureSample.TYPE_SKIN && tempC >= MIN_PLAUSIBLE_SKIN_TEMP_C && tempC <= MAX_PLAUSIBLE_SKIN_TEMP_C
-                    }
-
-                    if (skinSamplesForDay.isNotEmpty()) {
-                        val avgForDay = skinSamplesForDay.map { it.temperature.toDouble() }.average()
-                        dailyAverages[targetDayStart] = avgForDay // Add or update
-                        LOG.debug(
-                            "SkinBaselineHelper for '{}': Calculated avg for {}: {}°C from {} samples.",
-                            deviceAddress,
-                            targetDayStart,
-                            avgForDay,
-                            skinSamplesForDay.size
-                        )
-                    } else {
-                        LOG.debug(
-                            "SkinBaselineHelper for '{}': No valid skin samples for {}.",
-                            deviceAddress,
-                            targetDayStart
-                        )
-                    }
-                } catch (e: Exception) {
-                    LOG.error("SkinBaselineHelper for '$deviceAddress': Error fetching/processing samples for day $targetDayStart.", e)
-                }
-            }
-
-            // 2. Prune dailyAverages to keep only up to the last 3 days ending on or before targetDayStart
-            val threeDayWindowStart = targetDayStart.minus(2, ChronoUnit.DAYS)
-            val iterator = dailyAverages.entries.iterator()
-            while(iterator.hasNext()){
-                val entry = iterator.next()
-                if(entry.key.isBefore(threeDayWindowStart) || entry.key.isAfter(targetDayStart)){
-                    iterator.remove()
-                }
-            }
-            val sortedKeys = dailyAverages.keys.sortedDescending().take(3)
-            val tempMap = LinkedHashMap<Instant, Double>()
-            for(key in sortedKeys.sorted()){
-                dailyAverages[key]?.let { tempMap[key] = it }
-            }
-            dailyAverages.clear()
-            dailyAverages.putAll(tempMap)
-
-            // 3. Calculate the new baseline using up to 3 components
-            val actualValues = dailyAverages.values.toList()
-
-            currentCalculatedBaseline = if (actualValues.isEmpty()) {
-                DEFAULT_SKIN_BASELINE_C
-            } else {
-                val sumActuals = actualValues.sum()
-                val countActuals = actualValues.size
-                (sumActuals + DEFAULT_SKIN_BASELINE_C * (3 - countActuals)) / 3.0
-            }
-            LOG.debug(
-                "SkinBaselineHelper for '{}': New baseline for {}: {}°C (based on {} daily avgs: {})",
-                deviceAddress,
-                targetDayStart,
-                currentCalculatedBaseline,
-                actualValues.size,
-                actualValues
-            )
-            return currentCalculatedBaseline
-        }
-    }
-
-    // Cache baseline helpers per device address
-    private val baselineHelperCachePerDevice = mutableMapOf<String, SkinBaselineHelper>()
-
-    /**
-     * Cleans up baseline cache entries for devices that no longer exist.
-     * This prevents memory leaks from accumulating helpers for removed devices.
-     */
-    private fun cleanupStaleBaselines() {
-        val currentDeviceAddresses = GBApplication.app().deviceManager.devices
-            .map { it.address }
-            .toSet()
-
-        val iterator = baselineHelperCachePerDevice.keys.iterator()
-        while (iterator.hasNext()) {
-            val cachedAddress = iterator.next()
-            if (cachedAddress !in currentDeviceAddresses) {
-                iterator.remove()
-                LOG.debug("Cleaned up baseline cache for removed device: {}", cachedAddress)
-            }
-        }
-    }
 }

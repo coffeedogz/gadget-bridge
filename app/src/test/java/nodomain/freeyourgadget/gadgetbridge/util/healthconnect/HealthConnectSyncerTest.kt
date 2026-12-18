@@ -1,5 +1,7 @@
 package nodomain.freeyourgadget.gadgetbridge.util.healthconnect.syncers
 
+import nodomain.freeyourgadget.gadgetbridge.util.healthconnect.ReportCategory
+import nodomain.freeyourgadget.gadgetbridge.util.healthconnect.RecordType
 import org.junit.Assert.*
 import org.junit.Test
 import java.time.Instant
@@ -12,25 +14,25 @@ class HealthConnectSyncerTest {
 
         assertEquals(0, stats.recordsSynced)
         assertEquals(0, stats.recordsSkipped)
-        assertEquals("", stats.recordType)
+        assertNull(stats.recordKind)
     }
 
     @Test
     fun testSyncerStatistics_withRecordsSynced() {
-        val stats = SyncerStatistics(recordsSynced = 5, recordType = "Steps")
+        val stats = SyncerStatistics(recordsSynced = 5, recordKind = RecordType.STEPS)
 
         assertEquals(5, stats.recordsSynced)
         assertEquals(0, stats.recordsSkipped)
-        assertEquals("Steps", stats.recordType)
+        assertEquals(RecordType.STEPS, stats.recordKind)
     }
 
     @Test
     fun testSyncerStatistics_withRecordsSkipped() {
-        val stats = SyncerStatistics(recordsSkipped = 3, recordType = "HeartRate")
+        val stats = SyncerStatistics(recordsSkipped = 3, recordKind = RecordType.HEART_RATE)
 
         assertEquals(0, stats.recordsSynced)
         assertEquals(3, stats.recordsSkipped)
-        assertEquals("HeartRate", stats.recordType)
+        assertEquals(RecordType.HEART_RATE, stats.recordKind)
     }
 
     @Test
@@ -38,28 +40,28 @@ class HealthConnectSyncerTest {
         val stats = SyncerStatistics(
             recordsSynced = 10,
             recordsSkipped = 5,
-            recordType = "Sleep"
+            recordKind = RecordType.SLEEP
         )
 
         assertEquals(10, stats.recordsSynced)
         assertEquals(5, stats.recordsSkipped)
-        assertEquals("Sleep", stats.recordType)
+        assertEquals(RecordType.SLEEP, stats.recordKind)
     }
 
     @Test
     fun testSyncerStatistics_withOnlyRecordType() {
-        val stats = SyncerStatistics(recordType = "Weight")
+        val stats = SyncerStatistics(recordKind = RecordType.WEIGHT)
 
         assertEquals(0, stats.recordsSynced)
         assertEquals(0, stats.recordsSkipped)
-        assertEquals("Weight", stats.recordType)
+        assertEquals(RecordType.WEIGHT, stats.recordKind)
     }
 
     @Test
     fun testSyncerStatistics_dataClassEquality() {
-        val stats1 = SyncerStatistics(recordsSynced = 5, recordsSkipped = 2, recordType = "HRV")
-        val stats2 = SyncerStatistics(recordsSynced = 5, recordsSkipped = 2, recordType = "HRV")
-        val stats3 = SyncerStatistics(recordsSynced = 3, recordsSkipped = 2, recordType = "HRV")
+        val stats1 = SyncerStatistics(recordsSynced = 5, recordsSkipped = 2, recordKind = RecordType.HEART_RATE_VARIABILITY)
+        val stats2 = SyncerStatistics(recordsSynced = 5, recordsSkipped = 2, recordKind = RecordType.HEART_RATE_VARIABILITY)
+        val stats3 = SyncerStatistics(recordsSynced = 3, recordsSkipped = 2, recordKind = RecordType.HEART_RATE_VARIABILITY)
 
         assertEquals(stats1, stats2)
         assertNotEquals(stats1, stats3)
@@ -67,12 +69,12 @@ class HealthConnectSyncerTest {
 
     @Test
     fun testSyncerStatistics_copy() {
-        val original = SyncerStatistics(recordsSynced = 10, recordsSkipped = 5, recordType = "SpO2")
+        val original = SyncerStatistics(recordsSynced = 10, recordsSkipped = 5, recordKind = RecordType.OXYGEN_SATURATION)
         val copy = original.copy(recordsSynced = 15)
 
         assertEquals(15, copy.recordsSynced)
         assertEquals(5, copy.recordsSkipped)
-        assertEquals("SpO2", copy.recordType)
+        assertEquals(RecordType.OXYGEN_SATURATION, copy.recordKind)
 
         // Original should be unchanged
         assertEquals(10, original.recordsSynced)
@@ -80,17 +82,17 @@ class HealthConnectSyncerTest {
 
     @Test
     fun testSyncerStatistics_toString() {
-        val stats = SyncerStatistics(recordsSynced = 7, recordsSkipped = 3, recordType = "Temperature")
+        val stats = SyncerStatistics(recordsSynced = 7, recordsSkipped = 3, recordKind = RecordType.BODY_TEMPERATURE)
         val stringRepresentation = stats.toString()
 
         assertTrue(stringRepresentation.contains("recordsSynced=7"))
         assertTrue(stringRepresentation.contains("recordsSkipped=3"))
-        assertTrue(stringRepresentation.contains("recordType=Temperature"))
+        assertTrue(stringRepresentation.contains("recordKind=BODY_TEMPERATURE"))
     }
 
     @Test
     fun testSyncerStatistics_totalRecords() {
-        val stats = SyncerStatistics(recordsSynced = 100, recordsSkipped = 25, recordType = "Workout")
+        val stats = SyncerStatistics(recordsSynced = 100, recordsSkipped = 25, reportCategory = ReportCategory.WORKOUT)
         val total = stats.recordsSynced + stats.recordsSkipped
 
         assertEquals(125, total)
@@ -98,9 +100,9 @@ class HealthConnectSyncerTest {
 
     @Test
     fun testSyncerStatistics_hasWork() {
-        val noWork = SyncerStatistics(recordType = "Test")
-        val hasWork = SyncerStatistics(recordsSynced = 1, recordType = "Test")
-        val hasSkipped = SyncerStatistics(recordsSkipped = 1, recordType = "Test")
+        val noWork = SyncerStatistics(recordKind = RecordType.STEPS)
+        val hasWork = SyncerStatistics(recordsSynced = 1, recordKind = RecordType.STEPS)
+        val hasSkipped = SyncerStatistics(recordsSkipped = 1, recordKind = RecordType.STEPS)
 
         assertEquals(0, noWork.recordsSynced + noWork.recordsSkipped)
         assertTrue((hasWork.recordsSynced + hasWork.recordsSkipped) > 0)
@@ -139,6 +141,18 @@ class HealthConnectSyncerTest {
 
         assertFalse(isWithinSliceWriteRange(start.minusSeconds(1), start, end))
         assertFalse(isWithinSliceWriteRange(end.plusSeconds(1), start, end))
+    }
+
+    @Test
+    fun measuredGenericMetricVersionsOutrankEstimatesAndIncreaseAcrossRuns() {
+        val first = genericMetricRecordVersion(100L)
+        val second = genericMetricRecordVersion(200L)
+
+        assertEquals((1L shl 62) + 100L, first)
+        assertEquals((1L shl 62) + 200L, second)
+        assertTrue(first > 200L)
+        assertTrue(second > first)
+        assertEquals(Long.MAX_VALUE, genericMetricRecordVersion(Long.MAX_VALUE))
     }
 }
 

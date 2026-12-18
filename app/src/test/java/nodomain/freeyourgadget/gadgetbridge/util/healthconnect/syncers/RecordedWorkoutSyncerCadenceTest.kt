@@ -20,7 +20,7 @@ class RecordedWorkoutSyncerCadenceTest {
     }
 
     private fun rates(points: List<ActivityPoint>, unit: ActivityKind.CycleUnit): List<Double> =
-        RecordedWorkoutSyncer.cadenceSamples(points, unit, start, end).map { it.second }
+        WorkoutTrackRecordBuilder.cadenceSamples(points, unit, start, end).map { it.second }
 
     @Test
     fun steps_areKept() {
@@ -56,7 +56,7 @@ class RecordedWorkoutSyncerCadenceTest {
 
     @Test
     fun samplesKeepPointTime() {
-        val samples = RecordedWorkoutSyncer.cadenceSamples(listOf(pt(42, 80)), ActivityKind.CycleUnit.STEPS, start, end)
+        val samples = WorkoutTrackRecordBuilder.cadenceSamples(listOf(pt(42, 80)), ActivityKind.CycleUnit.STEPS, start, end)
         assertEquals(start.plusSeconds(42), samples.single().first)
     }
 }

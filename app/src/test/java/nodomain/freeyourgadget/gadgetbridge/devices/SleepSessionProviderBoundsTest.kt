@@ -22,7 +22,12 @@ class SleepSessionProviderBoundsTest {
             bounds
         )
         assertEquals(
-            listOf(0 to windowSeconds, windowSeconds to windowSeconds * 2, windowSeconds * 2 to windowSeconds * 3),
+            listOf(
+                0 to windowSeconds,
+                windowSeconds to windowSeconds * 2,
+                windowSeconds * 2 to windowSeconds * 3,
+                windowSeconds * 2 - MAX_SESSION_SECONDS to windowSeconds * 2
+            ),
             provider.requestedWindows
         )
     }
@@ -32,11 +37,36 @@ class SleepSessionProviderBoundsTest {
         val provider = RecordingSleepSessionProvider(emptyList())
 
         assertNull(provider.getSleepSessionTimestampBounds(0, 60))
-        assertEquals(listOf(0 to 60, 0 to 60), provider.requestedWindows)
+        assertEquals(listOf(0 to 60), provider.requestedWindows)
 
         assertNull(provider.getSleepSessionTimestampBounds(10, 10))
         assertNull(provider.getSleepSessionTimestampBounds(11, 10))
-        assertEquals(listOf(0 to 60, 0 to 60), provider.requestedWindows)
+        assertEquals(listOf(0 to 60), provider.requestedWindows)
+    }
+
+    @Test
+    fun checksTheMaximumSessionOverlapBeforeAcceptingTheFirstBackwardWindow() {
+        val day = 24 * 60 * 60
+        val window = 30 * day
+        val earliest = session(10L * day, 10L * day + 60)
+        val shortNap = session(60L * day + 1_800, 60L * day + 3_600)
+        val crossingSession = session(60L * day - 3_600, 60L * day + 7_200)
+        val provider = RecordingSleepSessionProvider(listOf(earliest, shortNap, crossingSession))
+
+        val bounds = provider.getSleepSessionTimestampBounds(0, 90 * day)
+
+        assertEquals(
+            SleepSessionTimestampBounds(earliest.startTime, crossingSession.endTime),
+            bounds
+        )
+        assertEquals(
+            listOf(
+                0 to window,
+                60 * day to 90 * day,
+                60 * day - MAX_SESSION_SECONDS to 60 * day
+            ),
+            provider.requestedWindows
+        )
     }
 
     private fun session(startSeconds: Long, endSeconds: Long) =
@@ -51,5 +81,9 @@ class SleepSessionProviderBoundsTest {
             requestedWindows += tsFrom to tsTo
             return sessions.filter { (it.startTime / 1000L) in tsFrom..<tsTo }
         }
+    }
+
+    private companion object {
+        const val MAX_SESSION_SECONDS = 24 * 60 * 60
     }
 }

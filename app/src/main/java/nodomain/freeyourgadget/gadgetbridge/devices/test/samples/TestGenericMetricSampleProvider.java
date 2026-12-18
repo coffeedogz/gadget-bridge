@@ -141,7 +141,7 @@ public class TestGenericMetricSampleProvider extends GenericMetricSampleProvider
                 final long dayIndex = (ts - TestDeviceRand.BASE_TIMESTAMP) / DAY_MILLIS;
                 return TRAINING_STATUSES[(int) Math.floorMod(dayIndex / 4, TRAINING_STATUSES.length)];
             }
-            case CUMULATIVE_TOTAL_ASCENT, DAILY_TOTAL_DESCENT -> {
+            case CUMULATIVE_TOTAL_ASCENT, CUMULATIVE_TOTAL_DESCENT -> {
                 return TestDeviceRand.randInt(ts, 0, 400);
             }
             default -> {

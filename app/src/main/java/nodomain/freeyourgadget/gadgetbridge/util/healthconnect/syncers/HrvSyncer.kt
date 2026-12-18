@@ -1,4 +1,4 @@
-/*  Copyright (C) 2025 Gideon Zenz
+/*  Copyright (C) 2025-2026 Gideon Zenz, Thomas Kuehne
 
     This file is part of Gadgetbridge.
 
@@ -18,10 +18,8 @@ package nodomain.freeyourgadget.gadgetbridge.util.healthconnect.syncers
 
 import androidx.health.connect.client.records.HeartRateVariabilityRmssdRecord
 import androidx.health.connect.client.records.metadata.Metadata
-import nodomain.freeyourgadget.gadgetbridge.devices.TimeSampleProvider
-import nodomain.freeyourgadget.gadgetbridge.entities.DaoSession
-import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import nodomain.freeyourgadget.gadgetbridge.model.HrvValueSample
+import nodomain.freeyourgadget.gadgetbridge.util.healthconnect.RecordType
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import java.time.Instant
@@ -31,23 +29,19 @@ import kotlin.reflect.KClass
 internal object HrvSyncer : AbstractTimeSampleSyncer<HrvValueSample, HeartRateVariabilityRmssdRecord>() {
     override val logger: Logger = LoggerFactory.getLogger(HrvSyncer::class.java)
     override val recordClass: KClass<HeartRateVariabilityRmssdRecord> = HeartRateVariabilityRmssdRecord::class
+    override val sampleClass: KClass<HrvValueSample> = HrvValueSample::class
 
-    override fun getSampleProvider(
-        gbDevice: GBDevice,
-        daoSession: DaoSession
-    ): TimeSampleProvider<out HrvValueSample>? {
-        return gbDevice.deviceCoordinator.getHrvValueSampleProvider(gbDevice, daoSession)
-    }
 
     override fun convertSample(
         sample: HrvValueSample,
         offset: ZoneOffset,
         metadata: Metadata,
-        deviceName: String
+        deviceName: String,
+        recordVersion: Long
     ): HeartRateVariabilityRmssdRecord? {
         val value = sample.value.toDouble()
         if (value !in 1.0..200.0 || !value.isFinite()) {
-            logger.skipOutOfRange(deviceName, "HRV", value, "1..200 ms")
+            logger.skipOutOfRange(deviceName, RecordType.HEART_RATE_VARIABILITY.displayName, value, "1..200 ms")
             return null
         }
 
@@ -55,7 +49,7 @@ internal object HrvSyncer : AbstractTimeSampleSyncer<HrvValueSample, HeartRateVa
             time = Instant.ofEpochMilli(sample.timestamp),
             zoneOffset = offset,
             heartRateVariabilityMillis = value,
-            metadata = metadata
+            metadata = clientRecordMetadata(metadata, RecordType.HEART_RATE_VARIABILITY, sample.timestamp, recordVersion)
         )
     }
 }

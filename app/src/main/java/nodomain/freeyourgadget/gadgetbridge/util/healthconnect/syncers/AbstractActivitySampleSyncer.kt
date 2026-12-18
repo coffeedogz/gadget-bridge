@@ -1,4 +1,4 @@
-/*  Copyright (C) 2025 Gideon Zenz
+/*  Copyright (C) 2025-2026 Gideon Zenz, Thomas Kuehne
 
     This file is part of Gadgetbridge.
 
@@ -17,14 +17,13 @@
 package nodomain.freeyourgadget.gadgetbridge.util.healthconnect.syncers
 
 import androidx.health.connect.client.HealthConnectClient
-import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.Record
 import androidx.health.connect.client.records.metadata.Metadata
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import nodomain.freeyourgadget.gadgetbridge.model.ActivitySample
-import nodomain.freeyourgadget.gadgetbridge.util.healthconnect.HealthConnectUtils
+import nodomain.freeyourgadget.gadgetbridge.util.healthconnect.RecordType
+import nodomain.freeyourgadget.gadgetbridge.util.healthconnect.SyncRunContext
 import org.slf4j.Logger
-import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -32,20 +31,25 @@ import java.time.temporal.ChronoUnit
 import kotlin.reflect.KClass
 
 /** End of the per-minute record a sample at [timestamp] (epoch seconds) belongs to; see [AbstractActivitySampleSyncer.bucketByMinute]. */
-internal fun minuteBucketEnd(timestamp: Long): Long = ((timestamp + 59) / 60) * 60
+internal fun minuteBucketEnd(timestamp: Long): Long {
+    val minute = Math.floorDiv(timestamp, 60L)
+    val roundedUp = if (Math.floorMod(timestamp, 60L) == 0L) minute else minute + 1L
+    return roundedUp * 60L
+}
+
+/** End of the single-minute bucket containing [timestamp]. */
+internal fun minuteBucketEnd(timestamp: Instant): Instant {
+    val floorSecond = Math.floorDiv(timestamp.epochSecond, 60L) * 60L
+    return if (timestamp.epochSecond == floorSecond && timestamp.nano == 0) {
+        Instant.ofEpochSecond(floorSecond)
+    } else {
+        Instant.ofEpochSecond(floorSecond + 60L)
+    }
+}
 
 internal abstract class AbstractActivitySampleSyncer<TRecord : Record> : ActivitySampleSyncer {
     protected abstract val logger: Logger
     protected abstract val recordClass: KClass<TRecord>
-
-    // Re-emit samples this far before the slice start. The ACTIVITY cursor is shared across
-    // steps/calories/distance and advances to the furthest delivered; when step or distance detail
-    // trails the calorie summary, those minutes would be clipped and lost. The per-minute
-    // clientRecordId makes the re-emitted overlap an upsert. Heart rate is a series keyed on its
-    // start time, does not extend this base, and keeps strict boundaries. Must stay below the
-    // query look-back (1 day): a larger value would let a bucket straddle the fetch floor and
-    // upsert a partial sum over a previously complete minute.
-    protected open val lateSampleLookback: Duration = Duration.ofHours(1)
 
     internal fun isWithinSlice(
         endTs: Instant,
@@ -53,8 +57,9 @@ internal abstract class AbstractActivitySampleSyncer<TRecord : Record> : Activit
         sliceStartBoundary: Instant,
         sliceEndBoundary: Instant
     ): Boolean {
-        val effectiveStart = sliceStartBoundary.minus(lateSampleLookback)
-        return !endTs.isBefore(effectiveStart) && !startTs.isAfter(sliceEndBoundary)
+        // Slices are half-open at the start and inclusive at the end. Include only buckets
+        // whose interval actually overlaps (sliceStartBoundary, sliceEndBoundary].
+        return endTs.isAfter(sliceStartBoundary) && startTs.isBefore(sliceEndBoundary)
     }
 
     // Group samples by the minute they fall in: the bucket end is the minute boundary at or
@@ -62,7 +67,7 @@ internal abstract class AbstractActivitySampleSyncer<TRecord : Record> : Activit
     // A sample exactly on a boundary (12:00:00) closes the preceding [11:59, 12:00) record.
     // Per-minute devices stamp the end of the minute, so they map unchanged (ceil(M) == M); a
     // sub-minute device's samples within one minute collapse to a single non-overlapping record.
-    internal fun bucketByMinute(samples: List<ActivitySample>): List<Pair<Instant, List<ActivitySample>>> {
+    internal open fun bucketByMinute(samples: List<ActivitySample>): List<Pair<Instant, List<ActivitySample>>> {
         val buckets = LinkedHashMap<Long, MutableList<ActivitySample>>()
         for (sample in samples) {
             val minuteEnd = minuteBucketEnd(sample.timestamp.toLong())
@@ -99,7 +104,10 @@ internal abstract class AbstractActivitySampleSyncer<TRecord : Record> : Activit
         // drop the samples in between on the next run.
         var latestSampleTs: Instant? = null
         var skipped = 0
-        for ((endTs, minuteSamples) in bucketByMinute(relevantSamples)) {
+        val samplesWithinUpperBound = relevantSamples.filter { sample ->
+            !Instant.ofEpochSecond(sample.timestamp.toLong()).isAfter(sliceEndBoundary)
+        }
+        for ((endTs, minuteSamples) in bucketByMinute(samplesWithinUpperBound)) {
             val startTs = endTs.minus(1, ChronoUnit.MINUTES)
             if (!isWithinSlice(endTs, startTs, sliceStartBoundary, sliceEndBoundary)) {
                 logger.trace(
@@ -114,7 +122,11 @@ internal abstract class AbstractActivitySampleSyncer<TRecord : Record> : Activit
                 )
                 continue
             }
-            val record = convertMinute(endTs, minuteSamples, zoneId.rules.getOffset(endTs), metadata, deviceName, version)
+            // A minute bucket can straddle a DST transition, so resolve both endpoints independently.
+            val startOffset = zoneId.rules.getOffset(startTs)
+            val endOffset = zoneId.rules.getOffset(endTs)
+            val record =
+                convertMinute(endTs, minuteSamples, startOffset, endOffset, metadata, deviceName, version)
             if (record == null) {
                 skipped++
                 continue
@@ -134,13 +146,27 @@ internal abstract class AbstractActivitySampleSyncer<TRecord : Record> : Activit
     internal abstract fun convertMinute(
         endTs: Instant,
         minuteSamples: List<ActivitySample>,
-        offset: ZoneOffset,
+        startOffset: ZoneOffset,
+        endOffset: ZoneOffset,
         metadata: Metadata,
         deviceName: String,
         version: Long
     ): TRecord?
 
-    override suspend fun sync(
+    override suspend fun sync(slice: SyncSliceContext, deviceSamples: List<ActivitySample>): SyncerStatistics =
+        syncWithRunContext(
+            slice.healthConnectClient,
+            slice.gbDevice,
+            slice.metadata,
+            slice.runContext.zoneId,
+            slice.sliceStartBoundary,
+            slice.sliceEndBoundary,
+            slice.grantedPermissions,
+            deviceSamples,
+            slice.runContext
+        )
+
+    private suspend fun syncWithRunContext(
         healthConnectClient: HealthConnectClient,
         gbDevice: GBDevice,
         metadata: Metadata,
@@ -148,32 +174,41 @@ internal abstract class AbstractActivitySampleSyncer<TRecord : Record> : Activit
         sliceStartBoundary: Instant,
         sliceEndBoundary: Instant,
         grantedPermissions: Set<String>,
-        deviceSamples: List<ActivitySample>
+        deviceSamples: List<ActivitySample>,
+        runContext: SyncRunContext
     ): SyncerStatistics {
         val deviceName = gbDevice.aliasOrName
-        val recordTypeName = recordClass.simpleName ?: "Unknown"
+        val recordType = RecordType.forGenericRecordClass(recordClass)
+        val recordTypeName = recordType.displayName
 
         // 1. Permission Check
-        if (HealthPermission.getWritePermission(recordClass) !in grantedPermissions) {
+        if (recordType.writePermissions.none { it in grantedPermissions }) {
             logger.info("Skipping $recordTypeName sync for device '$deviceName'; $recordTypeName permission not granted.")
-            return SyncerStatistics(recordType = recordTypeName)
+            return SyncerStatistics(
+                recordKind = recordType,
+                skippedReason = "Missing write permission for $recordTypeName"
+            )
         }
 
         // 2. Relevant Input Data Check
-        val relevantSamples = deviceSamples.sortedBy { it.timestamp }
+        val relevantSamples = deviceSamples
+            .filter { sample ->
+                !Instant.ofEpochSecond(sample.timestamp.toLong()).isAfter(sliceEndBoundary)
+            }
+            .sortedBy { it.timestamp }
         if (relevantSamples.isEmpty()) {
-            logger.info("No relevant step samples (>0) for device '$deviceName' in the provided deviceSamples for slice $sliceStartBoundary to $sliceEndBoundary.")
-            return SyncerStatistics(recordType = recordTypeName)
+            logger.info("No relevant $recordTypeName samples for device '$deviceName' in the provided deviceSamples for slice $sliceStartBoundary to $sliceEndBoundary.")
+            return SyncerStatistics(recordKind = recordType)
         }
 
-        logger.info("Processing ${relevantSamples.size} samples for steps for device '$deviceName' for slice $sliceStartBoundary to $sliceEndBoundary.")
+        logger.info("Processing ${relevantSamples.size} $recordTypeName samples for device '$deviceName' for slice $sliceStartBoundary to $sliceEndBoundary.")
 
         // clientRecordVersion: every record in this slice shares the run's wall-clock so a later
         // sync always outranks the value it previously wrote for a minute. HC keeps the highest
         // version on a clientRecordId collision, so the freshest (most complete) re-read wins even
         // when a value is revised downward. Must not be the metric value itself: a downward
         // correction would then carry a lower version and be silently ignored.
-        val recordVersion = System.currentTimeMillis()
+        val recordVersion = runContext.nextRecordVersion()
 
         val built = buildRecords(
             relevantSamples, offset, metadata, deviceName, recordVersion, sliceStartBoundary, sliceEndBoundary
@@ -185,21 +220,19 @@ internal abstract class AbstractActivitySampleSyncer<TRecord : Record> : Activit
         // 3. No Valid Records to Insert
         if (recordsToInsert.isEmpty()) {
             logger.info("No valid $recordTypeName created for device '$deviceName' for slice $sliceStartBoundary to $sliceEndBoundary after processing ${relevantSamples.size} samples.")
-            return SyncerStatistics(recordsSkipped = skippedCount, recordType = recordTypeName)
+            return SyncerStatistics(recordsSkipped = skippedCount, recordKind = recordType)
         }
 
-        // 4. Insertion (with chunking)
+        // 4. Insertion
         logger.info("Attempting to insert ${recordsToInsert.size} $recordTypeName(s) for device '$deviceName' for slice $sliceStartBoundary to $sliceEndBoundary.")
-        for (chunk in recordsToInsert.chunked(HealthConnectUtils.CHUNK_SIZE)) {
-            HealthConnectUtils.insertRecords(chunk, healthConnectClient)
-        }
+        val invalidRecords = runContext.recordWriter.insertRecords(recordsToInsert, healthConnectClient)
 
-        logger.info("Successfully inserted ${recordsToInsert.size} $recordTypeName(s) for device '$deviceName' for slice $sliceStartBoundary to $sliceEndBoundary.")
+        logger.info("Successfully inserted ${recordsToInsert.size - invalidRecords} $recordTypeName(s) for device '$deviceName' for slice $sliceStartBoundary to $sliceEndBoundary; skipped $invalidRecords invalid.")
         return SyncerStatistics(
-            recordsSynced = recordsToInsert.size,
-            recordsSkipped = skippedCount,
-            recordType = recordTypeName,
-            latestRecordTimestamp = latestSyncedTimestamp
+            recordsSynced = recordsToInsert.size - invalidRecords,
+            recordsSkipped = skippedCount + invalidRecords,
+            recordKind = recordType,
+            checkpoint = latestSyncedTimestamp
         )
     }
 }

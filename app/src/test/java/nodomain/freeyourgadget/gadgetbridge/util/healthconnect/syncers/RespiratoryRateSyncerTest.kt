@@ -44,7 +44,7 @@ class RespiratoryRateSyncerTest {
         )
 
     private fun convert(sample: RespiratoryRateSample, meta: Metadata): RespiratoryRateRecord? =
-        RespiratoryRateSyncer.convertSample(sample, ZoneOffset.UTC, meta, "test-device")
+        RespiratoryRateSyncer.convertSample(sample, ZoneOffset.UTC, meta, "test-device", 1_700_000_000_000L)
 
     @Test
     fun convertSample_validRate_producesRecord() {
@@ -59,15 +59,13 @@ class RespiratoryRateSyncerTest {
     }
 
     @Test
-    fun convertSample_zeroRate_isAccepted() {
+    fun `given zero respiratory rate when converting then treats it as not measured`() {
         val ts = 1_700_000_000_000L
         val rate = 0.0f
 
         val record = convert(sample(ts, rate), metadata())
 
-        assertNotNull(record)
-        assertEquals(ts, record!!.time.toEpochMilli())
-        assertEquals(rate.toDouble(), record.rate, 0.0)
+        assertNull(record)
     }
 
     @Test

@@ -68,7 +68,8 @@ import nodomain.freeyourgadget.gadgetbridge.util.DateTimeUtils
 import nodomain.freeyourgadget.gadgetbridge.util.FileUtils
 import nodomain.freeyourgadget.gadgetbridge.util.GB
 import nodomain.freeyourgadget.gadgetbridge.util.elevation.ElevationTiles
-import nodomain.freeyourgadget.gadgetbridge.util.healthconnect.HealthConnectWorkoutDeletion
+import nodomain.freeyourgadget.gadgetbridge.util.healthconnect.scheduleAndroidHealthConnectWorkoutDeletion
+import nodomain.freeyourgadget.gadgetbridge.util.healthconnect.snapshotWorkoutForHealthConnectDeletion
 import org.slf4j.LoggerFactory
 import java.io.File
 import java.io.FileOutputStream
@@ -443,24 +444,29 @@ class WorkoutDetailsFragment : Fragment(), MenuProvider {
                         .setMessage(getString(R.string.sports_activity_confirm_single_delete_description))
                         .setIcon(R.drawable.ic_delete_forever)
                         .setPositiveButton(R.string.yes) { _, _ ->
-                            val healthConnectSnapshot = HealthConnectWorkoutDeletion.snapshot(it.summary)
-                            try {
-                                it.summary.delete()
-                                healthConnectSnapshot?.let { snapshot ->
-                                    HealthConnectWorkoutDeletion.deleteWorkoutsFromHealthConnect(
-                                        requireContext(),
-                                        listOf(snapshot)
-                                    )
+                            val applicationContext = requireContext().applicationContext
+                            val summary = it.summary
+                            lifecycleScope.launch {
+                                val healthConnectSnapshot =
+                                    snapshotWorkoutForHealthConnectDeletion(applicationContext, summary)
+                                try {
+                                    summary.delete()
+                                    healthConnectSnapshot?.let { snapshot ->
+                                        scheduleAndroidHealthConnectWorkoutDeletion(
+                                            applicationContext,
+                                            listOf(snapshot)
+                                        )
+                                    }
+                                } catch (_: Exception) {
+                                    // pass delete error
                                 }
-                            } catch (_: Exception) {
-                                // pass delete error
+                                // Signal WorkoutListFragment that it needs to refresh
+                                val intent = Intent(GBApplication.ACTION_NEW_DATA)
+                                intent.putExtra(GBDevice.EXTRA_DEVICE, gbDevice)
+                                LocalBroadcastManager.getInstance(applicationContext)
+                                    .sendBroadcast(intent)
+                                activity?.finish()
                             }
-                            // Signal WorkoutListFragment that it needs to refresh
-                            val intent = Intent(GBApplication.ACTION_NEW_DATA)
-                            intent.putExtra(GBDevice.EXTRA_DEVICE, gbDevice)
-                            LocalBroadcastManager.getInstance(GBApplication.getContext())
-                                .sendBroadcast(intent)
-                            requireActivity().finish()
                         }
                         .setNegativeButton(R.string.no, null)
                         .show()

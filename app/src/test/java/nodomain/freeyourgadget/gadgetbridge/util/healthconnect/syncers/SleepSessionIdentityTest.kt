@@ -1,6 +1,5 @@
 package nodomain.freeyourgadget.gadgetbridge.util.healthconnect.syncers
 
-import androidx.health.connect.client.records.metadata.Device
 import nodomain.freeyourgadget.gadgetbridge.model.ActivityKind
 import nodomain.freeyourgadget.gadgetbridge.model.SleepSession
 import nodomain.freeyourgadget.gadgetbridge.model.SleepStage
@@ -19,8 +18,8 @@ import java.time.Instant
 // needed.
 class SleepSessionIdentityTest {
 
-    private val device = Device(type = Device.TYPE_WATCH, manufacturer = "test", model = "test")
-    private val mintId: (Instant) -> String = { start -> sleepSessionClientRecordId(device, start) }
+    private val deviceNamespace = "5b8f29f6-4d82-4c87-87c7-241ca645f42a"
+    private val mintId: (Instant) -> String = { start -> sleepSessionClientRecordId(deviceNamespace, start) }
 
     private fun det(start: String, end: String) = DetectedSleepSession(Instant.parse(start), Instant.parse(end))
 
@@ -85,6 +84,71 @@ class SleepSessionIdentityTest {
 
         assertEquals("gap-separated sessions must not merge", 2, second.rows.size)
         assertEquals(2, second.rows.map { it.clientRecordId }.toSet().size)
+    }
+
+    @Test
+    fun mergingTwoExistingRowsReusesOneIdentityAndDeletesTheOther() {
+        val firstId = mintId(Instant.parse("2026-06-14T22:00:00Z"))
+        val secondId = mintId(Instant.parse("2026-06-15T03:00:00Z"))
+        val result = plan(
+            listOf(
+                SleepSessionRow(
+                    firstId,
+                    Instant.parse("2026-06-14T22:00:00Z"),
+                    Instant.parse("2026-06-15T03:00:00Z")
+                ),
+                SleepSessionRow(
+                    secondId,
+                    Instant.parse("2026-06-15T03:00:00Z"),
+                    Instant.parse("2026-06-15T07:00:00Z")
+                )
+            ),
+            det("2026-06-14T22:00:00Z", "2026-06-15T07:00:00Z")
+        )
+
+        assertEquals(1, result.rows.size)
+        assertEquals(firstId, result.rows.single().clientRecordId)
+        assertEquals(Instant.parse("2026-06-15T07:00:00Z"), result.rows.single().endTime)
+        assertEquals(1, result.planned.size)
+        assertEquals(listOf(secondId), result.deletedClientRecordIds)
+    }
+
+    @Test
+    fun splittingOneExistingRowNarrowsItsIdentityAndMintsOnlyOneAdditionalId() {
+        val existingId = mintId(Instant.parse("2026-06-14T22:00:00Z"))
+        val result = plan(
+            listOf(
+                SleepSessionRow(
+                    existingId,
+                    Instant.parse("2026-06-14T22:00:00Z"),
+                    Instant.parse("2026-06-15T07:00:00Z")
+                )
+            ),
+            det("2026-06-14T22:00:00Z", "2026-06-15T01:00:00Z"),
+            det("2026-06-15T01:00:00Z", "2026-06-15T07:00:00Z")
+        )
+
+        assertEquals(2, result.rows.size)
+        assertEquals(2, result.rows.map { it.clientRecordId }.toSet().size)
+        assertEquals(existingId, result.rows.first().clientRecordId)
+        assertEquals(Instant.parse("2026-06-15T01:00:00Z"), result.rows.first().endTime)
+        assertEquals(Instant.parse("2026-06-15T01:00:00Z"), result.rows.last().startTime)
+        assertEquals(Instant.parse("2026-06-15T07:00:00Z"), result.rows.last().endTime)
+        assertEquals(2, result.planned.size)
+        assertTrue(result.deletedClientRecordIds.isEmpty())
+    }
+
+    @Test
+    fun duplicateDetectedStartsProduceOneIdentityAndOnePlan() {
+        val result = plan(
+            emptyList(),
+            det("2026-06-14T23:00:00Z", "2026-06-15T07:00:00Z"),
+            det("2026-06-14T23:00:00Z", "2026-06-15T07:00:00Z")
+        )
+
+        assertEquals(1, result.rows.size)
+        assertEquals(1, result.planned.size)
+        assertEquals(result.rows.single().clientRecordId, result.planned.single().clientRecordId)
     }
 
     @Test
@@ -153,6 +217,16 @@ class SleepSessionIdentityTest {
     }
 
     @Test
+    fun legacySessionId_isReplacedByNamespacedId() {
+        val start = Instant.parse("2026-06-14T23:00:00Z")
+        val end = Instant.parse("2026-06-15T07:00:00Z")
+        val result = plan(listOf(SleepSessionRow("legacy-id", start, end)), det(start.toString(), end.toString()))
+
+        assertEquals(mintId(start), result.rows.single().clientRecordId)
+        assertEquals(mintId(start), result.planned.single().clientRecordId)
+    }
+
+    @Test
     fun prune_dropsRowsBeforeHorizon() {
         val old = SleepSessionRow("old", Instant.parse("2026-06-10T00:00:00Z"), Instant.parse("2026-06-10T06:00:00Z"))
         val recent = SleepSessionRow("recent", Instant.parse("2026-06-14T23:00:00Z"), Instant.parse("2026-06-15T06:00:00Z"))
@@ -187,7 +261,7 @@ class SleepSessionIdentityTest {
             SleepStage(ActivityKind.DEEP_SLEEP, 1_700_003_600_000L, 1_700_007_200_000L)
         ))
         val stored = SleepSessionRow(
-            "frozen-id",
+            mintId(Instant.ofEpochMilli(session.startTime)),
             persistLoad(Instant.ofEpochMilli(session.startTime)),
             persistLoad(Instant.ofEpochMilli(session.endTime))
         )
@@ -215,4 +289,5 @@ class SleepSessionIdentityTest {
 
         assertEquals("sub-second end truncates on reload and defeats the skip-unchanged guard", 1, result.planned.size)
     }
+
 }

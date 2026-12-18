@@ -1,4 +1,4 @@
-/*  Copyright (C) 2026 José Rebelo
+/*  Copyright (C) 2026 José Rebelo, Thomas Kuehne
 
     This file is part of Gadgetbridge.
 
@@ -18,10 +18,8 @@ package nodomain.freeyourgadget.gadgetbridge.util.healthconnect.syncers
 
 import androidx.health.connect.client.records.RestingHeartRateRecord
 import androidx.health.connect.client.records.metadata.Metadata
-import nodomain.freeyourgadget.gadgetbridge.devices.TimeSampleProvider
-import nodomain.freeyourgadget.gadgetbridge.entities.DaoSession
-import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import nodomain.freeyourgadget.gadgetbridge.model.HeartRateSample
+import nodomain.freeyourgadget.gadgetbridge.util.healthconnect.RecordType
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import java.time.Instant
@@ -31,24 +29,21 @@ import kotlin.reflect.KClass
 internal object RestingHeartRateSyncer : AbstractTimeSampleSyncer<HeartRateSample, RestingHeartRateRecord>() {
     override val logger: Logger = LoggerFactory.getLogger(RestingHeartRateSyncer::class.java)
     override val recordClass: KClass<RestingHeartRateRecord> = RestingHeartRateRecord::class
+    override val sampleClass: KClass<HeartRateSample> = HeartRateSample::class
 
-    override fun getSampleProvider(
-        gbDevice: GBDevice,
-        daoSession: DaoSession
-    ): TimeSampleProvider<out HeartRateSample>? {
-        return gbDevice.deviceCoordinator.getHeartRateRestingSampleProvider(gbDevice, daoSession)
-    }
 
     override fun convertSample(
-        sample: HeartRateSample,
-        offset: ZoneOffset,
-        metadata: Metadata,
-        deviceName: String
+        sample: HeartRateSample, offset: ZoneOffset, metadata: Metadata, deviceName: String, recordVersion: Long
     ): RestingHeartRateRecord? {
         // HC enforces 1..300 bpm (the platform RestingHeartRateRecord rejects 0, unlike the
         // androidx client); also exclude 255, the bad-measurement sentinel GB uses for HR values.
         if (sample.heartRate !in 1..300 || sample.heartRate == 255) {
-            logger.skipOutOfRange(deviceName, "RestingHeartRate", sample.heartRate, "1..300 bpm (255 excluded)")
+            logger.skipOutOfRange(
+                deviceName,
+                RecordType.RESTING_HEART_RATE.displayName,
+                sample.heartRate,
+                "1..300 bpm (255 excluded)"
+            )
             return null
         }
 
@@ -56,7 +51,7 @@ internal object RestingHeartRateSyncer : AbstractTimeSampleSyncer<HeartRateSampl
             time = Instant.ofEpochMilli(sample.timestamp),
             zoneOffset = offset,
             beatsPerMinute = sample.heartRate.toLong(),
-            metadata = metadata
+            metadata = clientRecordMetadata(metadata, RecordType.RESTING_HEART_RATE, sample.timestamp, recordVersion)
         )
     }
 }

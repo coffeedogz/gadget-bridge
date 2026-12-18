@@ -11,6 +11,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.mockito.Mockito.`when`
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.never
+import org.mockito.Mockito.verify
 
 class FitActivityTrackProviderLapTest {
 
@@ -36,6 +38,22 @@ class FitActivityTrackProviderLapTest {
         assertEquals(ActivityTrack.SegmentIntensity.REST, segmentInfo.intensity)
         assertEquals(Integer.valueOf(200), segmentInfo.distanceMeters)
         assertTrue(segmentInfo.isLap)
+    }
+
+    @Test
+    fun `record without computed timestamp is skipped instead of crashing track loading`() {
+        val record = mock(FitRecord::class.java)
+        `when`(record.getComputedTimestamp()).thenReturn(null)
+        val summary = BaseActivitySummary().apply {
+            activityKind = ActivityKind.RUNNING.code
+        }
+
+        val track = requireNotNull(
+            FitActivityTrackProvider().getActivityTrack(summary, FitFile(listOf(record)))
+        )
+
+        assertTrue(track.segments.all { it.isEmpty() })
+        verify(record, never()).toActivityPoint()
     }
 
     private fun lap(startTime: Long, intensity: Int, distanceMeters: Double): FitLap =

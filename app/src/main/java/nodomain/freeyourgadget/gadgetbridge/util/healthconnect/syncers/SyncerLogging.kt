@@ -16,17 +16,17 @@
     along with this program.  If not, see <https://www.gnu.org/licenses/>. */
 package nodomain.freeyourgadget.gadgetbridge.util.healthconnect.syncers
 
-import nodomain.freeyourgadget.gadgetbridge.util.healthconnect.HealthConnectUtils
+import nodomain.freeyourgadget.gadgetbridge.util.healthconnect.HC_SYNC_TAG
 import org.slf4j.Logger
 
 internal fun Logger.skipOutOfRange(
-    deviceName: String,
-    fieldLabel: String,
-    value: Any?,
-    rangeDescription: String
+    deviceName: String, fieldLabel: String, value: Any?, rangeDescription: String
 ) {
     info(
-        "${HealthConnectUtils.HC_SYNC_TAG} Skipping {} for device '{}': value {} out of range ({}).",
-        fieldLabel, deviceName, value, rangeDescription
+        "$HC_SYNC_TAG Skipping {} for device '{}': value {} out of range ({}).",
+        fieldLabel,
+        deviceName,
+        value,
+        rangeDescription
     )
 }

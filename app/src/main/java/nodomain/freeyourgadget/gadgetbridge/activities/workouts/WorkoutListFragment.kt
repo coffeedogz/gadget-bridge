@@ -51,8 +51,10 @@ import nodomain.freeyourgadget.gadgetbridge.util.DateTimeUtils
 import nodomain.freeyourgadget.gadgetbridge.util.DeviceHelper
 import nodomain.freeyourgadget.gadgetbridge.util.GB
 import nodomain.freeyourgadget.gadgetbridge.util.WorkoutFilterUtils
-import nodomain.freeyourgadget.gadgetbridge.util.healthconnect.HealthConnectWorkoutDeletion
 import nodomain.freeyourgadget.gadgetbridge.util.healthconnect.HealthConnectWorkoutSync
+import nodomain.freeyourgadget.gadgetbridge.util.healthconnect.WorkoutSummarySnapshot
+import nodomain.freeyourgadget.gadgetbridge.util.healthconnect.scheduleAndroidHealthConnectWorkoutDeletion
+import nodomain.freeyourgadget.gadgetbridge.util.healthconnect.snapshotWorkoutForHealthConnectDeletion
 import nodomain.freeyourgadget.gadgetbridge.util.kotlin.applyAccentColors
 import nodomain.freeyourgadget.gadgetbridge.util.kotlin.getSerializableCompat
 import org.slf4j.LoggerFactory
@@ -513,18 +515,25 @@ class WorkoutListFragment : Fragment() {
     }
 
     private fun deleteItems(items: List<BaseActivitySummary>) {
-        val healthConnectSnapshots = mutableListOf<HealthConnectWorkoutDeletion.WorkoutSummarySnapshot>()
-        items.forEach { item ->
-            val healthConnectSnapshot = HealthConnectWorkoutDeletion.snapshot(item)
-            try {
-                item.delete()
-                healthConnectSnapshot?.let { healthConnectSnapshots.add(it) }
-            } catch (_: Exception) {
-                // pass delete error
+        val applicationContext = requireContext().applicationContext
+        lifecycleScope.launch {
+            val prepared = withContext(Dispatchers.IO) {
+                items.map { item ->
+                    item to snapshotWorkoutForHealthConnectDeletion(applicationContext, item)
+                }
             }
+            val healthConnectSnapshots = mutableListOf<WorkoutSummarySnapshot>()
+            for ((item, snapshot) in prepared) {
+                try {
+                    item.delete()
+                    snapshot?.let { healthConnectSnapshots.add(it) }
+                } catch (_: Exception) {
+                    // pass delete error
+                }
+            }
+            scheduleAndroidHealthConnectWorkoutDeletion(applicationContext, healthConnectSnapshots)
+            refresh()
         }
-        HealthConnectWorkoutDeletion.deleteWorkoutsFromHealthConnect(requireContext(), healthConnectSnapshots)
-        refresh()
     }
 
     private fun fetchTrackData() {

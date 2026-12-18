@@ -23,15 +23,19 @@ class BasalMetabolicRateSyncerTest {
         Metadata.autoRecorded(Device(manufacturer = "Test", model = "TestModel", type = Device.TYPE_WATCH))
 
     private fun convert(sample: MetricSample): BasalMetabolicRateRecord? =
-        BasalMetabolicRateSyncer.convertSample(sample, ZoneOffset.UTC, metadata(), "test-device")
+        BasalMetabolicRateSyncer.convertSample(sample, ZoneOffset.UTC, metadata(), "test-device", 1_700_000_000_000L)
 
     @Test
     fun restingMetabolicRateBecomesRecord() {
         val record = convert(sample(MetricSample.Metric.GENERIC_RESTING_METABOLIC_RATE, 1850.0))
+        val updatedRecord = convert(sample(MetricSample.Metric.GENERIC_RESTING_METABOLIC_RATE, 1900.0))
 
         assertNotNull(record)
         assertEquals(1_700_000_000_000L, record!!.time.toEpochMilli())
         assertEquals(1850.0, record.basalMetabolicRate.inKilocaloriesPerDay, 0.01)
+        assertNotNull(record.metadata.clientRecordId)
+        assertEquals(genericMetricRecordVersion(1_700_000_000_000L), record.metadata.clientRecordVersion)
+        assertEquals(record.metadata.clientRecordId, updatedRecord!!.metadata.clientRecordId)
     }
 
     @Test

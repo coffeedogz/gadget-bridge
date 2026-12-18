@@ -15,7 +15,6 @@ import nodomain.freeyourgadget.gadgetbridge.entities.Device
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries
 import nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryJsonSummary
-import nodomain.freeyourgadget.gadgetbridge.util.healthconnect.HealthConnectWorkoutSync
 import org.slf4j.LoggerFactory
 import java.util.Date
 
@@ -81,9 +80,8 @@ class WorkoutListViewModel : ViewModel() {
                 _uploadStatuses.value = withContext(Dispatchers.IO) {
                     resolveUploadStatuses(summaries)
                 }
-                _healthConnectFailures.value = withContext(Dispatchers.IO) {
-                    HealthConnectWorkoutSync.failedIn(summaries)
-                }
+                _healthConnectFailures.value = GBApplication.app().healthConnectApplicationState.workoutFailureRepository
+                    .failedIds(summaries.mapNotNullTo(HashSet()) { it.id })
 
                 val allSummaries: MutableList<BaseActivitySummary> = mutableListOf()
 

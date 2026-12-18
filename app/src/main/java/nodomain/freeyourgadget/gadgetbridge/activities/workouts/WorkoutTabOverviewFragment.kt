@@ -34,7 +34,6 @@ import nodomain.freeyourgadget.gadgetbridge.model.workout.WorkoutViewModel
 import nodomain.freeyourgadget.gadgetbridge.util.DateTimeUtils
 import nodomain.freeyourgadget.gadgetbridge.util.FileUtils
 import nodomain.freeyourgadget.gadgetbridge.util.GridTableBuilder
-import nodomain.freeyourgadget.gadgetbridge.util.healthconnect.HealthConnectWorkoutSync
 import org.apache.commons.lang3.StringUtils
 import org.apache.commons.lang3.tuple.Pair
 import java.io.File
@@ -281,7 +280,7 @@ class WorkoutTabOverviewFragment : Fragment(), WorkoutTabScreenshotProvider {
         val summaryId = summary.id ?: return
         val context = requireContext()
         lifecycleScope.launch {
-            val failure = withContext(Dispatchers.IO) { HealthConnectWorkoutSync.failureOf(summaryId) }
+            val failure = GBApplication.app().healthConnectApplicationState.workoutFailureRepository.failureOf(summaryId)
             if (failure == null || !isAdded) return@launch
             val message = getString(
                 R.string.health_connect_workout_sync_failed_reason,
