@@ -17,11 +17,12 @@
 package nodomain.freeyourgadget.gadgetbridge.externalservices.endurain
 
 import android.content.Context
+import nodomain.freeyourgadget.gadgetbridge.R
 import nodomain.freeyourgadget.gadgetbridge.externalservices.OAuthTokenStore
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 
-class EndurainTokenManager(context: Context) : OAuthTokenStore(context, "endurain_tokens") {
+class EndurainTokenManager(context: Context) : OAuthTokenStore(context, "endurain_tokens", R.string.service_name_endurain) {
     companion object {
         private val LOG: Logger = LoggerFactory.getLogger(EndurainTokenManager::class.java)
 

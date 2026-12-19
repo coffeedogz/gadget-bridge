@@ -17,6 +17,7 @@
 package nodomain.freeyourgadget.gadgetbridge.externalservices
 
 import android.content.Context
+import androidx.annotation.StringRes
 
 /**
  * Credentials of a service the user authenticates to with OAuth: a short-lived access token and
@@ -25,7 +26,8 @@ import android.content.Context
  * The user stays logged in for as long as the refresh token lasts, which is why that is what
  * [isLoggedIn] asks about.
  */
-open class OAuthTokenStore(context: Context, fileName: String) : ExternalServiceTokenStore(context, fileName) {
+open class OAuthTokenStore(context: Context, fileName: String, @StringRes serviceNameRes: Int) :
+    ExternalServiceTokenStore(context, fileName, serviceNameRes) {
     /**
      * Stores a token pair. A service answers with either a lifetime in seconds or the moment the
      * token expires, so a value too small to be a date is read as the former. Answers whether the

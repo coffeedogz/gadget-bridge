@@ -17,9 +17,10 @@
 package nodomain.freeyourgadget.gadgetbridge.externalservices.wanderer
 
 import android.content.Context
+import nodomain.freeyourgadget.gadgetbridge.R
 import nodomain.freeyourgadget.gadgetbridge.externalservices.ApiTokenStore
 
-class WandererTokenManager(context: Context) : ApiTokenStore(context, "wanderer_tokens") {
+class WandererTokenManager(context: Context) : ApiTokenStore(context, "wanderer_tokens", R.string.service_name_wanderer) {
     /**
      * Stores the account's Wanderer handle, the `preferred_username` half of `@user@domain`. Trail
      * pages are namespaced by their owner's handle, so a link to one cannot be built without it.

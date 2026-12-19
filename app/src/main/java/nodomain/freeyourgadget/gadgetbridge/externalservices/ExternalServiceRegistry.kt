@@ -19,6 +19,7 @@ package nodomain.freeyourgadget.gadgetbridge.externalservices
 import android.content.Context
 import nodomain.freeyourgadget.gadgetbridge.externalservices.endurain.EndurainService
 import nodomain.freeyourgadget.gadgetbridge.externalservices.wanderer.WandererService
+import org.slf4j.LoggerFactory
 
 /**
  * Every external service the app knows about. Supporting another one means adding it here and
@@ -30,11 +31,25 @@ object ExternalServiceRegistry {
         WandererService,
     )
 
+    private val LOG = LoggerFactory.getLogger(ExternalServiceRegistry::class.java)
+
     fun byId(id: String): ExternalService? = services.firstOrNull { it.id == id }
 
     /** Lets every service arrange its own background upkeep. Called once at startup. */
     @JvmStatic
     fun scheduleBackgroundWork(context: Context) {
         services.forEach { it.scheduleBackgroundWork(context) }
+        // Opening the credentials drops any an earlier version stored in a form this one cannot
+        // read, and tells the user (see ExternalServiceTokenStore), now rather than at the first
+        // upload that fails. Off the main thread, since it touches the Keystore.
+        Thread {
+            services.forEach { service ->
+                try {
+                    service.isLoggedIn(context)
+                } catch (e: Exception) {
+                    LOG.warn("Unable to read the credentials of {}", service.id, e)
+                }
+            }
+        }.start()
     }
 }

@@ -7099,4 +7099,6 @@ The result is the average of all the measurements.</string>
     <string name="magic_touch_head_init_title">Massage head init</string>
     <string name="magic_touch_unplug_charger">Unplug the charger to control the massager</string>
     <string name="magic_touch_turn_on_first">Turn the massager on first</string>
+    <string name="external_service_signed_out_title">Signed out of %1$s</string>
+    <string name="external_service_signed_out_text">Gadgetbridge now stores your credentials differently and could not keep the ones saved before. Sign in again to keep uploading workouts.</string>
 </resources>
