@@ -6579,6 +6579,10 @@ The result is the average of all the measurements.</string>
     </plurals>
     <string name="service_name_dreeve" translatable="false">Dreeve</string>
     <string name="dreeve_error_uploads_disabled">This Dreeve server imports activities from Strava and does not accept uploaded files</string>
+    <string name="service_name_fittrackee" translatable="false">FitTrackee</string>
+    <string name="fittrackee_setup_hint">Create an application in your FitTrackee profile, under Apps, with the redirect URL app://fittrackee/oauth/callback and the scopes workouts:read, workouts:write, profile:read and media:write.</string>
+    <string name="fittrackee_scope_missing">the application Gadgetbridge logs in with lacks the %1$s scope. Create an application with it and log in again.</string>
+    <string name="fittrackee_media_not_allowed">FitTrackee did not take the header photo: the application Gadgetbridge logs in with lacks the media:write scope. Create an application with it and log in again.</string>
 
     <!-- Auto-upload to online fitness trackers -->
     <string name="auto_upload_failed_notification_title">Workout upload failed</string>
@@ -7120,6 +7124,8 @@ The result is the average of all the measurements.</string>
     <string name="service_setup_title">%1$s setup</string>
     <string name="service_setup_server_hostname">Server hostname</string>
     <string name="service_setup_api_token">API token</string>
+    <string name="service_setup_client_id">Client ID</string>
+    <string name="service_setup_client_secret">Client secret</string>
     <string name="pref_service_sync_updates_title">Send later changes to %1$s</string>
     <string name="pref_service_sync_updates_summary">A workout you rename, or attach a route or a photo to, is sent on to %1$s</string>
     <string name="pref_service_sync_updates_destructive_summary">Changing the track of an uploaded workout means deleting the activity on %1$s and uploading it again, so it gets a new address.</string>

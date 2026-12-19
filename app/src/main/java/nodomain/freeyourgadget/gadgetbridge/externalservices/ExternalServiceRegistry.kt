@@ -19,6 +19,7 @@ package nodomain.freeyourgadget.gadgetbridge.externalservices
 import android.content.Context
 import nodomain.freeyourgadget.gadgetbridge.externalservices.dreeve.DreeveService
 import nodomain.freeyourgadget.gadgetbridge.externalservices.endurain.EndurainService
+import nodomain.freeyourgadget.gadgetbridge.externalservices.fittrackee.FitTrackeeService
 import nodomain.freeyourgadget.gadgetbridge.externalservices.wanderer.WandererService
 import org.slf4j.LoggerFactory
 
@@ -31,6 +32,7 @@ object ExternalServiceRegistry {
         EndurainService,
         WandererService,
         DreeveService,
+        FitTrackeeService,
     )
 
     private val LOG = LoggerFactory.getLogger(ExternalServiceRegistry::class.java)

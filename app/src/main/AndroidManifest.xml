@@ -1347,9 +1347,14 @@
                 <category android:name="android.intent.category.BROWSABLE" />
 
                 <!-- Where a service's login sends the browser back; the host names the service.
-                     Must accept ExternalServiceOAuthCallbackActivity.redirectUri. -->
+                     Must accept ExternalServiceOAuthCallbackActivity.redirectUri. Some services only
+                     accept a redirect under a short scheme, so "app" is claimed alongside our own. -->
                 <data
                     android:scheme="${oauthRedirectScheme}"
+                    android:pathPrefix="/oauth/callback"
+                    tools:ignore="AppLinkUrlError" />
+                <data
+                    android:scheme="app"
                     android:pathPrefix="/oauth/callback"
                     tools:ignore="AppLinkUrlError" />
             </intent-filter>
