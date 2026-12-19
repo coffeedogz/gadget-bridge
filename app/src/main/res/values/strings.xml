@@ -7099,4 +7099,6 @@ The result is the average of all the measurements.</string>
     <string name="service_upload_failed_generic">Error while uploading to %1$s</string>
     <string name="service_upload_failed">%1$s upload error: %2$s</string>
     <string name="service_remote_edited">The workout changed, but the activity on %1$s was edited there and was left untouched</string>
+    <string name="external_service_signed_out_title">Signed out of %1$s</string>
+    <string name="external_service_signed_out_text">Gadgetbridge now stores your credentials differently and could not keep the ones saved before. Sign in again to keep uploading workouts.</string>
 </resources>

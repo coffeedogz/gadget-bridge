@@ -16,13 +16,20 @@
     along with this program.  If not, see <https://www.gnu.org/licenses/>. */
 package nodomain.freeyourgadget.gadgetbridge.externalservices
 
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.content.SharedPreferences
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import androidx.annotation.StringRes
 import androidx.annotation.VisibleForTesting
+import androidx.core.app.NotificationCompat
 import androidx.core.content.edit
+import nodomain.freeyourgadget.gadgetbridge.R
+import nodomain.freeyourgadget.gadgetbridge.activities.externalservices.OnlineFitnessTrackersPreferencesActivity
+import nodomain.freeyourgadget.gadgetbridge.util.GB
 import org.slf4j.LoggerFactory
 import java.security.GeneralSecurityException
 import java.security.KeyStore
@@ -45,7 +52,11 @@ import javax.crypto.spec.GCMParameterSpec
  * key it was written under is gone, so nothing in it can be recovered, and the user is asked to log
  * in again instead of meeting a service that is permanently broken.
  */
-abstract class ExternalServiceTokenStore(context: Context, private val fileName: String) {
+abstract class ExternalServiceTokenStore(
+    context: Context,
+    private val fileName: String,
+    @param:StringRes private val serviceNameRes: Int
+) {
     private val appContext: Context = context.applicationContext
 
     private val key: SecretKey by lazy { secretKey() }
@@ -90,7 +101,7 @@ abstract class ExternalServiceTokenStore(context: Context, private val fileName:
 
     /**
      * Empties the file EncryptedSharedPreferences used under [fileName]. Its contents cannot be read
-     * without that library, so the user logs in again.
+     * without that library, so the user logs in again, and is told so by [notifySignedOut].
      */
     private fun dropLegacyFile() {
         val legacy = appContext.getSharedPreferences(fileName, Context.MODE_PRIVATE)
@@ -105,6 +116,32 @@ abstract class ExternalServiceTokenStore(context: Context, private val fileName:
             if (!e.isCryptoFailure()) throw e
             LOG.warn("Unable to delete the EncryptedSharedPreferences master key", e)
         }
+        notifySignedOut()
+    }
+
+    /**
+     * Tells the user they were signed out of the service, since nothing else would until an upload
+     * fails. Tapping it opens the online fitness tracker settings, where they sign in again.
+     */
+    @VisibleForTesting
+    protected open fun notifySignedOut() {
+        val serviceName = appContext.getString(serviceNameRes)
+        val text = appContext.getString(R.string.external_service_signed_out_text)
+        val settings = PendingIntent.getActivity(
+            appContext,
+            0,
+            Intent(appContext, OnlineFitnessTrackersPreferencesActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        val notification = NotificationCompat.Builder(appContext, GB.NOTIFICATION_CHANNEL_ID)
+            .setContentTitle(appContext.getString(R.string.external_service_signed_out_title, serviceName))
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentIntent(settings)
+            .setAutoCancel(true)
+            .build()
+        GB.notify(fileName, NOTIFICATION_ID_SIGNED_OUT, notification, appContext)
     }
 
     /**
@@ -195,6 +232,9 @@ abstract class ExternalServiceTokenStore(context: Context, private val fileName:
         private const val KEY_ALIAS_PREFIX = "external_service_"
         private const val FILE_SUFFIX = "_keystore"
         private const val LEGACY_MASTER_KEY_ALIAS = "_androidx_security_master_key_"
+
+        /** Shared by every service: each one's notice is told apart by its file name as the tag. */
+        private const val NOTIFICATION_ID_SIGNED_OUT = 4720
     }
 }
 
@@ -202,7 +242,8 @@ abstract class ExternalServiceTokenStore(context: Context, private val fileName:
  * Credentials of a service the user authenticates to with a single token they paste in, which
  * neither expires on its own nor can be refreshed.
  */
-open class ApiTokenStore(context: Context, fileName: String) : ExternalServiceTokenStore(context, fileName) {
+open class ApiTokenStore(context: Context, fileName: String, @StringRes serviceNameRes: Int) :
+    ExternalServiceTokenStore(context, fileName, serviceNameRes) {
     /** Stores [apiToken], answering whether it was stored. */
     fun saveToken(apiToken: String): Boolean = preferences.edit { putString(KEY_API_TOKEN, apiToken) }
 
