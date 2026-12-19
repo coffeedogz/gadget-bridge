@@ -6577,6 +6577,8 @@ The result is the average of all the measurements.</string>
         <item quantity="one">Please select at least %1$d option</item>
         <item quantity="other">Please select at least %1$d options</item>
     </plurals>
+    <string name="service_name_dreeve" translatable="false">Dreeve</string>
+    <string name="dreeve_error_uploads_disabled">This Dreeve server imports activities from Strava and does not accept uploaded files</string>
 
     <!-- Auto-upload to online fitness trackers -->
     <string name="auto_upload_failed_notification_title">Workout upload failed</string>
@@ -7112,6 +7114,7 @@ The result is the average of all the measurements.</string>
     <string name="service_remote_edited">The workout changed, but the activity on %1$s was edited there and was left untouched</string>
     <string name="external_service_signed_out_title">Signed out of %1$s</string>
     <string name="external_service_signed_out_text">Gadgetbridge now stores your credentials differently and could not keep the ones saved before. Sign in again to keep uploading workouts.</string>
+    <string name="service_import_failed">%1$s accepted the file but could not import it</string>
     <string name="service_remote_deleted">The activity was deleted on %1$s. Upload the workout again to restore it</string>
     <string name="service_setup_api_token_prefix_error">API token should start with %1$s</string>
     <string name="service_setup_title">%1$s setup</string>
