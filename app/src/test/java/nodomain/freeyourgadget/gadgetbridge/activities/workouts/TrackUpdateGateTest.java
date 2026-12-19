@@ -31,6 +31,7 @@ import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.entities.BaseActivitySummary;
 import nodomain.freeyourgadget.gadgetbridge.entities.WorkoutUpload;
 import nodomain.freeyourgadget.gadgetbridge.externalservices.endurain.EndurainService;
+import nodomain.freeyourgadget.gadgetbridge.externalservices.ridehub.RideHubService;
 import nodomain.freeyourgadget.gadgetbridge.externalservices.wanderer.WandererService;
 import nodomain.freeyourgadget.gadgetbridge.model.ActivityKind;
 import nodomain.freeyourgadget.gadgetbridge.test.TestBase;
@@ -116,5 +117,16 @@ public class TrackUpdateGateTest extends TestBase {
         clearSyncUpdates(EndurainService.INSTANCE.getSyncUpdatesPrefKey());
         assertTrue(WorkoutUploader.mayPushTrackUpdate(
                 EndurainService.INSTANCE, summary(true), rowThatHadATrack(false)));
+    }
+
+    @Test
+    public void testAServiceThatCannotChangeAnActivityNeverPushes() throws Exception {
+        setSyncUpdates(RideHubService.INSTANCE.getSyncUpdatesPrefKey(), true);
+        try {
+            assertFalse(WorkoutUploader.mayPushTrackUpdate(
+                    RideHubService.INSTANCE, summary(true), rowThatHadATrack(false)));
+        } finally {
+            clearSyncUpdates(RideHubService.INSTANCE.getSyncUpdatesPrefKey());
+        }
     }
 }

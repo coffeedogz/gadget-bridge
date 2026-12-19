@@ -20,6 +20,7 @@ import android.content.Context
 import nodomain.freeyourgadget.gadgetbridge.externalservices.dreeve.DreeveService
 import nodomain.freeyourgadget.gadgetbridge.externalservices.endurain.EndurainService
 import nodomain.freeyourgadget.gadgetbridge.externalservices.fittrackee.FitTrackeeService
+import nodomain.freeyourgadget.gadgetbridge.externalservices.ridehub.RideHubService
 import nodomain.freeyourgadget.gadgetbridge.externalservices.wanderer.WandererService
 import org.slf4j.LoggerFactory
 
@@ -31,6 +32,7 @@ object ExternalServiceRegistry {
     val services: List<ExternalService> = listOf(
         EndurainService,
         WandererService,
+        RideHubService,
         DreeveService,
         FitTrackeeService,
     )
