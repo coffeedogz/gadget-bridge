@@ -1,4 +1,4 @@
-/*  Copyright (C) 2026 José Rebelo, Dany Mestas
+/*  Copyright (C) 2026 Dany Mestas, José Rebelo
 
     This file is part of Gadgetbridge.
 
@@ -19,6 +19,7 @@ package nodomain.freeyourgadget.gadgetbridge.externalservices.wanderer
 import android.content.Context
 import androidx.fragment.app.Fragment
 import nodomain.freeyourgadget.gadgetbridge.R
+import nodomain.freeyourgadget.gadgetbridge.activities.workouts.MetadataUpdateResult
 import nodomain.freeyourgadget.gadgetbridge.activities.workouts.RemoteLookup
 import nodomain.freeyourgadget.gadgetbridge.activities.workouts.RemoteOp
 import nodomain.freeyourgadget.gadgetbridge.activities.workouts.TrackUpdateResult
@@ -48,10 +49,9 @@ object WandererService : WorkoutUploadTarget {
         formats = listOf(WorkoutPayloadFormat.GPX),
         // trail/form/{id} writes the new track onto the existing trail, so its id and whatever the
         // user did to it survive.
-        activity = setOf(RemoteOp.CREATE, RemoteOp.UPDATE),
-        // trail/form/{id} also takes the fields beside the file, so a name can be written on its
-        // own without sending the track again. The type stays the category Wanderer inferred from
-        // the uploaded file.
+        activity = setOf(RemoteOp.CREATE, RemoteOp.UPDATE, RemoteOp.READ),
+        // trail/form/{id} also takes the fields beside the file, so a name can be written on
+        // its own without sending the track again.
         metadata = setOf(RemoteOp.UPDATE),
         media = emptySet()
     )
@@ -68,6 +68,7 @@ object WandererService : WorkoutUploadTarget {
         WandererTokenManager(context).clearTokens()
         return true
     }
+
 
     /**
      * A trail page is namespaced by the handle of the account that owns it, and a handle that does
@@ -103,10 +104,21 @@ object WandererService : WorkoutUploadTarget {
         context: Context,
         remoteActivityId: String,
         summary: BaseActivitySummary
-    ): Boolean {
-        val server = serverUrl() ?: return false
-        return WandererApiClient(server, WandererTokenManager(context))
-            .updateTrailFields(remoteActivityId, mapOf("name" to WorkoutUploader.nameFor(context, summary)))
+    ): MetadataUpdateResult {
+        val server = serverUrl() ?: return MetadataUpdateResult.Failed()
+        val result = ExternalServiceCalls.await<WandererWriteResult>(WorkoutUploader.DEFAULT_UPLOAD_TIMEOUT_SECONDS) { done ->
+            WandererApiClient(server, WandererTokenManager(context))
+                .updateTrailFields(
+                    remoteActivityId,
+                    mapOf("name" to WorkoutUploader.nameFor(context, summary))
+                ) { done(it) }
+        }
+        return when (result) {
+            is WandererWriteResult.Done -> MetadataUpdateResult.Updated
+            is WandererWriteResult.Gone -> MetadataUpdateResult.Gone
+            is WandererWriteResult.Failed -> MetadataUpdateResult.Failed(result.reason)
+            null -> MetadataUpdateResult.Failed()
+        }
     }
 
     override fun updateTrack(
@@ -116,17 +128,17 @@ object WandererService : WorkoutUploadTarget {
         summary: BaseActivitySummary,
         row: WorkoutUpload
     ): TrackUpdateResult {
-        val server = serverUrl() ?: return TrackUpdateResult.Failed
-        val updated = ExternalServiceCalls.await<Boolean>(WorkoutUploader.DEFAULT_UPLOAD_TIMEOUT_SECONDS) { done ->
+        val server = serverUrl() ?: return TrackUpdateResult.Failed()
+        val result = ExternalServiceCalls.await<WandererWriteResult>(WorkoutUploader.DEFAULT_UPLOAD_TIMEOUT_SECONDS) { done ->
             WandererApiClient(server, WandererTokenManager(context))
-                .updateActivityFile(remoteActivityId, payload, statsOf(summary)) { ok, reason ->
-                    if (!ok) {
-                        LOG.warn("Wanderer track update failed for trail {}: {}", remoteActivityId, reason)
-                    }
-                    done(ok)
-                }
+                .updateActivityFile(remoteActivityId, payload, statsOf(summary)) { done(it) }
         }
-        return if (updated == true) TrackUpdateResult.Updated else TrackUpdateResult.Failed
+        return when (result) {
+            is WandererWriteResult.Done -> TrackUpdateResult.Updated
+            is WandererWriteResult.Gone -> TrackUpdateResult.Gone
+            is WandererWriteResult.Failed -> TrackUpdateResult.Failed(result.reason)
+            null -> TrackUpdateResult.Failed()
+        }
     }
 
     override fun lookupRemote(context: Context, remoteActivityId: String): RemoteLookup {
@@ -139,12 +151,11 @@ object WandererService : WorkoutUploadTarget {
     }
 
     /**
-     * Trail statistics to send alongside a replacement track, since Wanderer stores the new file
-     * without re-deriving them. Values come from the workout summary, which is the authority on
-     * them anyway. Entries whose value the summary does not carry are left out, so the trail
-     * keeps what it had.
+     * Trail statistics to send alongside a replacement track; see
+     * [WandererApiClient.updateActivityFile]. Entries whose value the summary does not carry are
+     * left out, for the server to keep or derive.
      */
-    private fun statsOf(summary: BaseActivitySummary): Map<String, String> {
+    internal fun statsOf(summary: BaseActivitySummary): Map<String, String> {
         val data = summary.summaryData?.let {
             try {
                 ActivitySummaryData.fromJson(it)

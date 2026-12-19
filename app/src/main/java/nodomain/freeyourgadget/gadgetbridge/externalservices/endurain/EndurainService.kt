@@ -1,4 +1,4 @@
-/*  Copyright (C) 2026 José Rebelo, Dany Mestas
+/*  Copyright (C) 2026 Dany Mestas, José Rebelo
 
     This file is part of Gadgetbridge.
 
@@ -24,14 +24,14 @@ import android.os.Looper
 import androidx.core.net.toUri
 import androidx.fragment.app.Fragment
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
-import androidx.preference.PreferenceFragmentCompat
-import androidx.preference.SwitchPreferenceCompat
 import nodomain.freeyourgadget.gadgetbridge.GBApplication
 import nodomain.freeyourgadget.gadgetbridge.R
-import nodomain.freeyourgadget.gadgetbridge.activities.workouts.RemoteLookup
+import nodomain.freeyourgadget.gadgetbridge.activities.workouts.MetadataUpdateResult
 import nodomain.freeyourgadget.gadgetbridge.activities.workouts.RemoteOp
+import nodomain.freeyourgadget.gadgetbridge.activities.workouts.RecreateOrder
+import nodomain.freeyourgadget.gadgetbridge.activities.workouts.RemoteLookup
 import nodomain.freeyourgadget.gadgetbridge.activities.workouts.RemoteRelocation
-import nodomain.freeyourgadget.gadgetbridge.activities.workouts.TrackUpdateResult
+import nodomain.freeyourgadget.gadgetbridge.activities.workouts.RemoteSnapshot
 import nodomain.freeyourgadget.gadgetbridge.activities.workouts.UploadCapabilities
 import nodomain.freeyourgadget.gadgetbridge.activities.workouts.WorkoutPayloadFormat
 import nodomain.freeyourgadget.gadgetbridge.activities.workouts.WorkoutUploadStore
@@ -44,7 +44,6 @@ import nodomain.freeyourgadget.gadgetbridge.externalservices.ExternalServiceCall
 import nodomain.freeyourgadget.gadgetbridge.externalservices.ExternalServiceTokenRefreshWorker
 import nodomain.freeyourgadget.gadgetbridge.model.ActivityKind
 import nodomain.freeyourgadget.gadgetbridge.util.DateTimeUtils
-import nodomain.freeyourgadget.gadgetbridge.util.GBPrefs
 import org.slf4j.LoggerFactory
 import java.io.File
 
@@ -59,8 +58,8 @@ object EndurainService : WorkoutUploadTarget {
         // A FIT can be synthesized from the summary alone, so a trackless workout still uploads.
         formats = listOf(WorkoutPayloadFormat.FIT),
         // No endpoint replaces an activity's track, so changing one means delete plus re-upload,
-        // which gives the activity a new id. See updateTrack.
-        activity = setOf(RemoteOp.CREATE, RemoteOp.REPLACE, RemoteOp.DELETE),
+        // which gives the activity a new id. See snapshotRemote.
+        activity = setOf(RemoteOp.CREATE, RemoteOp.REPLACE, RemoteOp.DELETE, RemoteOp.READ),
         metadata = setOf(RemoteOp.UPDATE),
         // Media is listed, deleted and uploaded, so a photo changes by way of a new media entry.
         media = setOf(RemoteOp.CREATE, RemoteOp.REPLACE, RemoteOp.DELETE)
@@ -146,6 +145,10 @@ object EndurainService : WorkoutUploadTarget {
         ExternalServiceTokenRefreshWorker.schedule(context, this)
     }
 
+    // snapshotRemote compares the remote activity against what was uploaded and gives up when
+    // it no longer matches.
+    override val keepsRemoteEdits = true
+
     override fun credentialsExpired(context: Context): Boolean =
         EndurainTokenManager(context).isAccessTokenExpired()
 
@@ -173,26 +176,6 @@ object EndurainService : WorkoutUploadTarget {
             LOG.error("SSO callback carried no session id, error: {}", error)
         }
         LocalBroadcastManager.getInstance(context).sendBroadcast(result)
-    }
-
-    /**
-     * Re-creating an activity to push a changed track destroys one the user may have been looking
-     * at, so it is offered as a choice rather than done silently.
-     */
-    override fun onSettingsScreenCreated(fragment: PreferenceFragmentCompat) {
-        val screen = fragment.preferenceScreen
-        val replaceOnTrackChange = SwitchPreferenceCompat(screen.context).apply {
-            key = GBPrefs.ENDURAIN_REPLACE_ON_TRACK_CHANGE
-            setDefaultValue(false)
-            layoutResource = R.layout.preference_checkbox
-            setIcon(R.drawable.ic_warning)
-            setTitle(R.string.pref_endurain_replace_on_track_change_title)
-            setSummary(R.string.pref_endurain_replace_on_track_change_summary)
-        }
-        screen.addPreference(replaceOnTrackChange)
-        // Set once it is in the hierarchy: a dependency named on a preference that is not yet
-        // attached is resolved against an empty one, and throws.
-        replaceOnTrackChange.dependency = autoUploadPrefKey
     }
 
     override fun activityUrl(context: Context, remoteActivityId: String): String? {
@@ -241,7 +224,11 @@ object EndurainService : WorkoutUploadTarget {
                     }
                     try {
                         apiClient.uploadActivityPhoto(newId, File(photoPath)) { mediaId ->
-                            done(WorkoutUploader.UploadResult(true, newId, null, mediaId, metadataApplied))
+                            done(
+                                WorkoutUploader.UploadResult(
+                                    true, newId, null, mediaId, metadataApplied = metadataApplied
+                                )
+                            )
                         }
                     } catch (e: Exception) {
                         LOG.warn("Endurain uploadActivityPhoto failed for id {}", newId, e)
@@ -256,15 +243,15 @@ object EndurainService : WorkoutUploadTarget {
         context: Context,
         remoteActivityId: String,
         summary: BaseActivitySummary
-    ): Boolean {
-        val activityId = remoteActivityId.takeIf { it.isNotBlank() } ?: return false
-        val server = serverUrl() ?: return false
+    ): MetadataUpdateResult {
+        val activityId = remoteActivityId.takeIf { it.isNotBlank() } ?: return MetadataUpdateResult.Failed()
+        val server = serverUrl() ?: return MetadataUpdateResult.Failed()
         val tokenManager = EndurainTokenManager(context)
         val apiClient = EndurainApiClient(server, tokenManager)
         val kind = ActivityKind.fromCode(summary.activityKind)
         val name = WorkoutUploader.nameFor(context, summary)
 
-        return ExternalServiceCalls.await<Boolean>(WorkoutUploader.DEFAULT_UPLOAD_TIMEOUT_SECONDS) { done ->
+        val edited = ExternalServiceCalls.await<Boolean>(WorkoutUploader.DEFAULT_UPLOAD_TIMEOUT_SECONDS) { done ->
             tokenManager.performTokenRefresh(server) {
                 Thread {
                     done(
@@ -277,152 +264,115 @@ object EndurainService : WorkoutUploadTarget {
                     )
                 }.start()
             }
-        } == true
+        }
+        return if (edited == true) MetadataUpdateResult.Updated else MetadataUpdateResult.Failed()
     }
 
     /**
-     * Endurain can edit an activity's metadata but never its track, so the only way to push a
-     * changed track is to delete the activity and upload it again under a new id.
-     *
-     * That is done unconditionally only when it is purely additive: the activity was uploaded
-     * without a track and now has one, which is the case of a workout synced from a watch that
-     * records none, with a GPX attached afterwards. Any other change re-creates an activity the
-     * user may have been looking at for a while, so it needs their explicit consent.
-     */
-    override fun updateTrack(
-        context: Context,
-        remoteActivityId: String,
-        payload: File,
-        summary: BaseActivitySummary,
-        row: WorkoutUpload
-    ): TrackUpdateResult {
-        val trackAdded = row.hadTrack != true && WorkoutUploader.summaryHasTrack(summary)
-        val allowed = trackAdded || GBApplication.getPrefs()
-            .getBoolean(GBPrefs.ENDURAIN_REPLACE_ON_TRACK_CHANGE, false)
-        if (!allowed) {
-            return TrackUpdateResult.Refused(
-                context.getString(
-                    R.string.workout_upload_status_track_change_declined,
-                    context.getString(nameRes)
-                )
-            )
-        }
-
-        val (result, refusal) = recreateActivity(context, summary, remoteActivityId, payload)
-        if (result?.remoteActivityId != null) {
-            return TrackUpdateResult.Recreated(
-                result.remoteActivityId, result.photoMediaId, result.metadataApplied
-            )
-        }
-        return when (refusal) {
-            RecreateRefusal.REMOTE_EDITED ->
-                TrackUpdateResult.Refused(
-                    context.getString(R.string.service_remote_edited, context.getString(nameRes))
-                )
-
-            RecreateRefusal.REMOTE_MERGED ->
-                TrackUpdateResult.Refused(context.getString(R.string.auto_upload_endurain_remote_merged))
-
-            else -> TrackUpdateResult.Failed
-        }
-    }
-
-    /** Why a re-create was not carried out, for the message shown to the user. Null means it was. */
-    private enum class RecreateRefusal { REMOTE_EDITED, REMOTE_MERGED, FAILED }
-
-    /**
-     * Re-creates the activity [remoteActivityId] from [payload], because Endurain has no endpoint
-     * that replaces an activity's track: `PUT /api/v1/activities/edit` takes metadata only.
-     * Deleting and re-uploading is therefore the only way to push a track, and the reason this
-     * operation is destructive at all. An endpoint that replaced a track in place would remove the
-     * need for the whole function.
+     * Endurain can edit an activity's metadata but never its track (`PUT /api/v1/activities/edit`
+     * takes metadata only), so a changed track is pushed by re-creating the activity, which
+     * [WorkoutUploader] drives through this, [upload] and [deleteRemote].
      *
      * Refuses when the remote activity carries anything the user wrote there (a description,
-     * private notes or a gear assignment), since re-creating would destroy it, and, from Endurain
-     * 0.22, when it also holds data that did not come from this upload: 0.22 adds an upload of an
-     * effort the user already has (from Garmin Connect, Strava or another file) to that activity,
-     * so deleting it would delete that data too. Whatever the API does let us carry over is read first and restored afterwards, but the activity id changes,
-     * so links to it break and anything Endurain later attaches to an activity id would be lost.
+     * private notes or a gear assignment) or media beyond the header photo, since re-creating
+     * would destroy it, and, from Endurain 0.22, when it also holds data that did not come from
+     * this upload: 0.22 adds an upload of an effort the user already has (from Garmin Connect,
+     * Strava or another file) to that activity, so deleting it would delete that data too. The
+     * rest of what the API exposes is carried over, but the activity id changes, so links to it
+     * break.
      *
      * The re-upload reuses the workout's start time. Endurain wedges a start time that already
      * carries two activities, and every upload at it fails with a 500 from then on, so a workout
-     * uploaded by hand more than once cannot be re-created at all:
+     * uploaded by hand more than once cannot be re-created at all, and the old activity has to go
+     * before the new one is created:
      * <https://codeberg.org/endurain-project/endurain/issues/858>.
-     *
-     * Blocking; call off the main thread.
      */
-    private fun recreateActivity(
+    override fun snapshotRemote(
         context: Context,
-        summary: BaseActivitySummary,
         remoteActivityId: String,
-        payload: File
-    ): Pair<WorkoutUploader.UploadResult?, RecreateRefusal?> {
-        val activityId = remoteActivityId.takeIf { it.isNotBlank() }
-            ?: return null to RecreateRefusal.FAILED
-        val server = serverUrl() ?: return null to RecreateRefusal.FAILED
+        row: WorkoutUpload
+    ): RemoteSnapshot {
+        val activityId = remoteActivityId.takeIf { it.isNotBlank() } ?: return RemoteSnapshot.Failed
+        val server = serverUrl() ?: return RemoteSnapshot.Failed
         val apiClient = EndurainApiClient(server, EndurainTokenManager(context))
-
-        val details = when (val lookup = apiClient.getActivityDetails(activityId)) {
-            is EndurainActivityLookup.Failed -> return null to RecreateRefusal.FAILED
-
-            // Deleted on the server since we uploaded it. Nothing to preserve and nothing to
-            // delete, so this becomes a plain upload that adopts a new id.
-            is EndurainActivityLookup.Gone -> null
-
+        return when (val lookup = apiClient.getActivityDetails(activityId)) {
+            is EndurainActivityLookup.Failed -> RemoteSnapshot.Failed
+            is EndurainActivityLookup.Gone -> RemoteSnapshot.Gone
             is EndurainActivityLookup.Found -> {
                 if (lookup.details.holdsOtherData) {
                     LOG.info("Not re-creating Endurain activity {}, it also holds data from elsewhere", activityId)
-                    return null to RecreateRefusal.REMOTE_MERGED
+                    return RemoteSnapshot.Refused(context.getString(R.string.auto_upload_endurain_remote_merged))
                 }
-                if (lookup.details.hasUserContent) {
-                    LOG.info("Not re-creating Endurain activity {}, it carries user edits", activityId)
-                    return null to RecreateRefusal.REMOTE_EDITED
-                }
-                val media = apiClient.listActivityMedia(activityId)
-                    ?: return null to RecreateRefusal.FAILED
-                if (media.size > 1) {
-                    LOG.info("Not re-creating Endurain activity {}, it carries extra media", activityId)
-                    return null to RecreateRefusal.REMOTE_EDITED
-                }
-                // Deleted against the version just read: one edited since is refused (412), not lost.
-                if (!apiClient.deleteActivity(activityId, lookup.details)) {
-                    return null to RecreateRefusal.FAILED
-                }
-                lookup.details
+                val media = apiClient.listActivityMedia(activityId) ?: return RemoteSnapshot.Failed
+                RemoteSnapshot.Found(
+                    lookup.details,
+                    losesUserContent = lookup.details.hasUserContent || media.size > 1
+                )
             }
         }
+    }
 
+    override val recreateOrder = RecreateOrder.DELETE_THEN_CREATE
+
+    /**
+     * Deletes against the version of the activity read just before, so one edited in between is
+     * refused (412 from 0.21), not lost.
+     */
+    override fun deleteRemote(context: Context, remoteActivityId: String): Boolean {
+        val activityId = remoteActivityId.takeIf { it.isNotBlank() } ?: return false
+        val server = serverUrl() ?: return false
+        val apiClient = EndurainApiClient(server, EndurainTokenManager(context))
+        val details = when (val lookup = apiClient.getActivityDetails(activityId)) {
+            is EndurainActivityLookup.Found -> lookup.details
+            is EndurainActivityLookup.Gone -> return true
+            is EndurainActivityLookup.Failed -> return false
+        }
+        return apiClient.deleteActivity(activityId, details)
+    }
+
+    override fun lookupRemote(context: Context, remoteActivityId: String): RemoteLookup {
+        val activityId = remoteActivityId.takeIf { it.isNotBlank() } ?: return RemoteLookup.FAILED
+        val server = serverUrl() ?: return RemoteLookup.FAILED
+        return when (EndurainApiClient(server, EndurainTokenManager(context)).getActivityDetails(activityId)) {
+            is EndurainActivityLookup.Found -> RemoteLookup.PRESENT
+            is EndurainActivityLookup.Gone -> RemoteLookup.GONE
+            is EndurainActivityLookup.Failed -> RemoteLookup.FAILED
+        }
+    }
+
+    /** Uploads the replacement, then restores on it what [snapshotRemote] read off the original. */
+    override fun upload(
+        context: Context,
+        summary: BaseActivitySummary,
+        payload: File,
+        carry: Any?
+    ): WorkoutUploader.UploadResult {
         val result = upload(context, summary, payload)
-        if (!result.success || result.remoteActivityId == null) {
-            // The activity is already gone at this point, so the workout is left with no online
-            // copy until the next sync retries it.
-            LOG.error("Re-upload of summary {} failed after its activity was deleted", summary.id)
-            return null to RecreateRefusal.FAILED
-        }
-        if (details != null) {
-            val restored = apiClient.restoreActivityDetails(
-                result.remoteActivityId,
-                ActivityKind.fromCode(summary.activityKind),
-                WorkoutUploader.nameFor(context, summary),
-                details
-            )
-            return result.copy(metadataApplied = result.metadataApplied && restored) to null
-        }
-        return result to null
+        val details = carry as? EndurainActivityDetails ?: return result
+        val newId = result.remoteActivityId ?: return result
+        val server = serverUrl() ?: return result
+        val restored = EndurainApiClient(server, EndurainTokenManager(context)).restoreActivityDetails(
+            newId,
+            ActivityKind.fromCode(summary.activityKind),
+            WorkoutUploader.nameFor(context, summary),
+            details
+        )
+        return result.copy(metadataApplied = result.metadataApplied && restored)
     }
 
     /**
-     * Deletes the media entry a previous sync created ([previousMediaId]) and uploads [photoFile],
-     * which is null when the photo was removed locally. Media the user attached on the server is
-     * left alone, since only the entry Gadgetbridge created is deleted.
+     * Deletes the media entry a previous sync created ([previousMediaRef], an Endurain media id)
+     * and uploads [photoFile], which is null when the photo was removed locally. Media the user
+     * attached on the server is left alone, since only the entry Gadgetbridge created is deleted.
      */
     override fun syncPhoto(
         context: Context,
         remoteActivityId: String,
         photoFile: File?,
-        previousMediaId: String?
+        previousMediaRef: String?
     ): WorkoutUploader.PhotoSyncResult {
-        val failed = WorkoutUploader.PhotoSyncResult(false, previousMediaId)
+        val failed = WorkoutUploader.PhotoSyncResult(false, previousMediaRef)
+        val previousMediaId = previousMediaRef
         val activityId = remoteActivityId.takeIf { it.isNotBlank() }
         if (activityId == null) {
             LOG.warn("Cannot sync photo: empty Endurain activity id")
@@ -463,28 +413,6 @@ object EndurainService : WorkoutUploadTarget {
             }
         }
         return result ?: failed
-    }
-
-    /** Refreshes the access token first, since a lookup with an expired one fails. */
-    override fun lookupRemote(context: Context, remoteActivityId: String): RemoteLookup {
-        val activityId = remoteActivityId.takeIf { it.isNotBlank() } ?: return RemoteLookup.FAILED
-        val server = serverUrl() ?: return RemoteLookup.FAILED
-        val tokenManager = EndurainTokenManager(context)
-        val apiClient = EndurainApiClient(server, tokenManager)
-
-        return ExternalServiceCalls.await<RemoteLookup>(WorkoutUploader.DEFAULT_UPLOAD_TIMEOUT_SECONDS) { done ->
-            tokenManager.performTokenRefresh(server) {
-                Thread {
-                    done(
-                        when (apiClient.getActivityDetails(activityId)) {
-                            is EndurainActivityLookup.Found -> RemoteLookup.PRESENT
-                            is EndurainActivityLookup.Gone -> RemoteLookup.GONE
-                            is EndurainActivityLookup.Failed -> RemoteLookup.FAILED
-                        }
-                    )
-                }.start()
-            }
-        } ?: RemoteLookup.FAILED
     }
 
     /**

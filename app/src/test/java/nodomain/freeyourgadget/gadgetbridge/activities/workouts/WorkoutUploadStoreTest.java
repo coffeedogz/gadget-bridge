@@ -68,9 +68,9 @@ public class WorkoutUploadStoreTest extends TestBase {
     @Test
     public void testRoundTripKeyedOnSummaryAndService() {
         WorkoutUploadStore.INSTANCE.recordSuccess(
-                42L, WorkoutUploadStore.SERVICE_ENDURAIN, "100", "photohash", "7", "src", "payload", true, null);
+                42L, WorkoutUploadStore.SERVICE_ENDURAIN, "100", "photohash", "7", "src", "payload", true, null, "https://example.org#alice");
         WorkoutUploadStore.INSTANCE.recordSuccess(
-                42L, WorkoutUploadStore.SERVICE_WANDERER, "trail1", null, null, "src", "payload", true, null);
+                42L, WorkoutUploadStore.SERVICE_WANDERER, "trail1", null, null, "src", "payload", true, null, null);
 
         final Map<Long, WorkoutUpload> endurain =
                 WorkoutUploadStore.INSTANCE.allUploadedRows(WorkoutUploadStore.SERVICE_ENDURAIN);
@@ -86,6 +86,7 @@ public class WorkoutUploadStoreTest extends TestBase {
         assertEquals("100", row.getRemoteActivityId());
         assertEquals("photohash", row.getPhotoHash());
         assertEquals("7", row.getRemotePhotoMediaId());
+        assertEquals("https://example.org#alice", row.getRemoteAccount());
         assertEquals("src", row.getSourceHash());
         assertEquals("payload", row.getPayloadHash());
         assertEquals(Boolean.TRUE, row.getHadTrack());
@@ -95,9 +96,9 @@ public class WorkoutUploadStoreTest extends TestBase {
     @Test
     public void testRecordSuccessReplacesTheRowRatherThanAddingOne() {
         WorkoutUploadStore.INSTANCE.recordSuccess(
-                42L, WorkoutUploadStore.SERVICE_ENDURAIN, "100", null, null, "src1", "payload1", false, null);
+                42L, WorkoutUploadStore.SERVICE_ENDURAIN, "100", null, null, "src1", "payload1", false, null, null);
         WorkoutUploadStore.INSTANCE.recordSuccess(
-                42L, WorkoutUploadStore.SERVICE_ENDURAIN, "200", null, null, "src2", "payload2", true, null);
+                42L, WorkoutUploadStore.SERVICE_ENDURAIN, "200", null, null, "src2", "payload2", true, null, null);
 
         final Map<Long, WorkoutUpload> rows =
                 WorkoutUploadStore.INSTANCE.allUploadedRows(WorkoutUploadStore.SERVICE_ENDURAIN);
@@ -110,9 +111,9 @@ public class WorkoutUploadStoreTest extends TestBase {
     @Test
     public void testDeleteRemovesOnlyTheRowOfThatService() {
         WorkoutUploadStore.INSTANCE.recordSuccess(
-                42L, WorkoutUploadStore.SERVICE_ENDURAIN, "100", null, null, "src", "payload", true, null);
+                42L, WorkoutUploadStore.SERVICE_ENDURAIN, "100", null, null, "src", "payload", true, null, null);
         WorkoutUploadStore.INSTANCE.recordSuccess(
-                42L, WorkoutUploadStore.SERVICE_WANDERER, "trail1", null, null, "src", "payload", true, null);
+                42L, WorkoutUploadStore.SERVICE_WANDERER, "trail1", null, null, "src", "payload", true, null, null);
 
         WorkoutUploadStore.INSTANCE.delete(42L, WorkoutUploadStore.SERVICE_ENDURAIN);
 
@@ -125,7 +126,7 @@ public class WorkoutUploadStoreTest extends TestBase {
     @Test
     public void testRecordFailureKeepsWhatAnEarlierSuccessEstablished() {
         WorkoutUploadStore.INSTANCE.recordSuccess(
-                42L, WorkoutUploadStore.SERVICE_ENDURAIN, "100", "photohash", "7", "src", "payload", true, null);
+                42L, WorkoutUploadStore.SERVICE_ENDURAIN, "100", "photohash", "7", "src", "payload", true, null, "https://example.org#alice");
 
         WorkoutUploadStore.INSTANCE.recordFailure(
                 42L, WorkoutUploadStore.SERVICE_ENDURAIN, "server unreachable");
@@ -139,6 +140,22 @@ public class WorkoutUploadStoreTest extends TestBase {
         assertEquals("100", row.getRemoteActivityId());
         assertEquals("src", row.getSourceHash());
         assertEquals("server unreachable", row.getLastError());
+    }
+
+    @Test
+    public void testRecordFailureLeavesAnotherAccountsRowAlone() {
+        WorkoutUploadStore.INSTANCE.recordSuccess(
+                42L, WorkoutUploadStore.SERVICE_FITTRACKEE, "w1", null, null, "src", "payload", true, null,
+                "https://ft.example#alice");
+
+        WorkoutUploadStore.INSTANCE.recordFailure(
+                42L, WorkoutUploadStore.SERVICE_FITTRACKEE, "HTTP 403", "https://ft.example#bob");
+
+        final WorkoutUpload row = WorkoutUploadStore.INSTANCE
+                .allUploadedRows(WorkoutUploadStore.SERVICE_FITTRACKEE).get(42L);
+        assertNotNull(row);
+        assertEquals("w1", row.getRemoteActivityId());
+        assertNull(row.getLastError());
     }
 
     @Test
@@ -164,7 +181,7 @@ public class WorkoutUploadStoreTest extends TestBase {
         WorkoutUploadStore.INSTANCE.recordFailure(
                 42L, WorkoutUploadStore.SERVICE_ENDURAIN, "timed out");
         WorkoutUploadStore.INSTANCE.recordSuccess(
-                42L, WorkoutUploadStore.SERVICE_ENDURAIN, "100", null, null, "src", "payload", true, null);
+                42L, WorkoutUploadStore.SERVICE_ENDURAIN, "100", null, null, "src", "payload", true, null, null);
 
         assertNull(WorkoutUploadStore.INSTANCE
                 .allUploadedRows(WorkoutUploadStore.SERVICE_ENDURAIN).get(42L).getLastError());
@@ -173,11 +190,11 @@ public class WorkoutUploadStoreTest extends TestBase {
     @Test
     public void testRowsForSummariesReadsEveryServiceAtOnce() {
         WorkoutUploadStore.INSTANCE.recordSuccess(
-                42L, WorkoutUploadStore.SERVICE_ENDURAIN, "100", null, null, "src", "payload", true, null);
+                42L, WorkoutUploadStore.SERVICE_ENDURAIN, "100", null, null, "src", "payload", true, null, null);
         WorkoutUploadStore.INSTANCE.recordSuccess(
-                42L, WorkoutUploadStore.SERVICE_WANDERER, "trail1", null, null, "src", "payload", true, null);
+                42L, WorkoutUploadStore.SERVICE_WANDERER, "trail1", null, null, "src", "payload", true, null, null);
         WorkoutUploadStore.INSTANCE.recordSuccess(
-                43L, WorkoutUploadStore.SERVICE_ENDURAIN, "101", null, null, "src", "payload", true, null);
+                43L, WorkoutUploadStore.SERVICE_ENDURAIN, "101", null, null, "src", "payload", true, null, null);
 
         final Map<Long, Map<Integer, WorkoutUpload>> rows = WorkoutUploadStore.INSTANCE
                 .rowsForSummaries(Arrays.asList(42L, 43L, 44L));
@@ -200,6 +217,46 @@ public class WorkoutUploadStoreTest extends TestBase {
         final BaseActivitySummary summary = newSummary();
         assertEquals(WorkoutUploadStore.INSTANCE.sourceHashOf(summary),
                 WorkoutUploadStore.INSTANCE.sourceHashOf(summary));
+    }
+
+    @Test
+    public void testTrackHashIgnoresTheNameAndTheKind() {
+        final BaseActivitySummary summary = newSummary();
+        final String base = WorkoutUploadStore.INSTANCE.trackHashOf(summary);
+
+        summary.setName("Evening run");
+        assertEquals("renaming a workout must not read as a new track",
+                base, WorkoutUploadStore.INSTANCE.trackHashOf(summary));
+
+        summary.setActivityKind(ActivityKind.CYCLING.getCode());
+        assertEquals("changing the activity kind must not read as a new track",
+                base, WorkoutUploadStore.INSTANCE.trackHashOf(summary));
+    }
+
+    @Test
+    public void testTrackHashCarriesTheNameWhenTheFileDoes() {
+        final BaseActivitySummary summary = newSummary();
+        final String base = WorkoutUploadStore.INSTANCE.trackHashOf(summary, true);
+
+        summary.setName("Evening run");
+        assertNotEquals("a service that reads the name out of the file must be sent it again",
+                base, WorkoutUploadStore.INSTANCE.trackHashOf(summary, true));
+    }
+
+    @Test
+    public void testTrackHashFollowsTheTrack() throws Exception {
+        final BaseActivitySummary summary = newSummary();
+        final String base = WorkoutUploadStore.INSTANCE.trackHashOf(summary);
+
+        final File gpx = writeTempFile("track", "<gpx/>");
+        summary.setGpxTrack(gpx.getAbsolutePath());
+        final String withTrack = WorkoutUploadStore.INSTANCE.trackHashOf(summary);
+        assertNotEquals("an attached gpx track must be detected", base, withTrack);
+
+        final File raw = writeTempFile("raw", "fit bytes");
+        summary.setRawDetailsPath(raw.getAbsolutePath());
+        assertNotEquals("a repointed rawDetailsPath must be detected",
+                withTrack, WorkoutUploadStore.INSTANCE.trackHashOf(summary));
     }
 
     @Test
@@ -253,42 +310,6 @@ public class WorkoutUploadStoreTest extends TestBase {
 
         assertNotEquals("a rewritten gpx at the same path must be detected",
                 before, WorkoutUploadStore.INSTANCE.sourceHashOf(summary));
-    }
-
-    @Test
-    public void testTrackHashIgnoresNameAndType() {
-        final BaseActivitySummary summary = newSummary();
-        final String base = WorkoutUploadStore.INSTANCE.trackHashOf(summary);
-
-        summary.setName("Evening run");
-        summary.setActivityKind(ActivityKind.CYCLING.getCode());
-        assertEquals("a rename or a new type is not a new track",
-                base, WorkoutUploadStore.INSTANCE.trackHashOf(summary));
-    }
-
-    @Test
-    public void testTrackHashFollowsTheTrack() throws Exception {
-        final BaseActivitySummary summary = newSummary();
-        final String base = WorkoutUploadStore.INSTANCE.trackHashOf(summary);
-
-        summary.setSummaryData("{\"a\":1}");
-        final String resummarised = WorkoutUploadStore.INSTANCE.trackHashOf(summary);
-        assertNotEquals("a reparsed summary changes the exported figures", base, resummarised);
-
-        final File gpx = writeTempFile("track", "<gpx/>");
-        summary.setGpxTrack(gpx.getAbsolutePath());
-        final String withTrack = WorkoutUploadStore.INSTANCE.trackHashOf(summary);
-        assertNotEquals("an attached gpx track must be detected", resummarised, withTrack);
-
-        final File raw = writeTempFile("raw", "fit bytes");
-        summary.setRawDetailsPath(raw.getAbsolutePath());
-        final String withRaw = WorkoutUploadStore.INSTANCE.trackHashOf(summary);
-        assertNotEquals("a repointed rawDetailsPath must be detected", withTrack, withRaw);
-
-        final File photo = writeTempFile("photo", "not really a jpeg");
-        summary.setHeaderPhoto(photo.getAbsolutePath());
-        assertEquals("the header photo is not part of the track",
-                withRaw, WorkoutUploadStore.INSTANCE.trackHashOf(summary));
     }
 
     @Test

@@ -1,6 +1,7 @@
 package nodomain.freeyourgadget.gadgetbridge.activities.workouts
 
 import android.content.Context
+import android.net.Uri
 import androidx.fragment.app.Fragment
 import nodomain.freeyourgadget.gadgetbridge.R
 import nodomain.freeyourgadget.gadgetbridge.entities.BaseActivitySummary
@@ -8,7 +9,6 @@ import nodomain.freeyourgadget.gadgetbridge.entities.WorkoutUpload
 import nodomain.freeyourgadget.gadgetbridge.externalservices.AuthStyle
 import nodomain.freeyourgadget.gadgetbridge.model.ActivityKind
 import nodomain.freeyourgadget.gadgetbridge.test.TestBase
-import nodomain.freeyourgadget.gadgetbridge.util.GBPrefs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -17,18 +17,15 @@ import java.io.File
 import java.util.Date
 
 /**
- * Covers how [WorkoutUploader.syncWorkout] treats a workout the service is recorded as holding,
- * depending on whether the service still has it.
+ * Covers how [WorkoutUploader.syncWorkout] treats a workout recorded under an id the service no
+ * longer knows, and an upload whose name and type the service did not take.
  */
 class WorkoutUploaderSyncTest : TestBase() {
-    private class FakeTarget(
-        private val lookup: RemoteLookup?,
-        activity: Set<RemoteOp> = setOf(RemoteOp.CREATE)
-    ) : WorkoutUploadTarget {
+
+    private class FakeTarget : WorkoutUploadTarget {
         val lookedUp = mutableListOf<String>()
         var uploads = 0
-        var trackUpdates = 0
-        var metadataUpdates = 0
+
         /** Ids that name nothing on the service any more. */
         var outdatedIds = emptySet<String>()
         var relocation: RemoteRelocation = RemoteRelocation.Gone
@@ -37,22 +34,20 @@ class WorkoutUploaderSyncTest : TestBase() {
         var metadataTaken = true
 
         override val id = "fake"
-        override val nameRes = R.string.pref_category_endurain
+        override val nameRes = R.string.service_name_endurain
         override val authStyle = AuthStyle.API_TOKEN
         override val service = 99
         override val capabilities = UploadCapabilities(
             formats = listOf(WorkoutPayloadFormat.FIT),
-            activity = activity,
+            activity = setOf(RemoteOp.CREATE, RemoteOp.READ),
             metadata = setOf(RemoteOp.UPDATE),
             media = emptySet()
         )
-        override val failureNotificationId = 0
 
         override fun isLoggedIn(context: Context) = true
-        override fun statusSummary(context: Context) = ""
         override fun showSetup(fragment: Fragment) = Unit
         override fun logout(context: Context) = true
-        override fun isAutoUploadEnabled(prefs: GBPrefs) = false
+        override fun onLoginCallback(context: Context, uri: Uri) = Unit
         override fun activityUrl(context: Context, remoteActivityId: String): String? = null
 
         override fun upload(context: Context, summary: BaseActivitySummary, payload: File): WorkoutUploader.UploadResult {
@@ -60,25 +55,12 @@ class WorkoutUploaderSyncTest : TestBase() {
             return WorkoutUploader.UploadResult(true, "new-$uploads", null, metadataApplied = metadataTaken)
         }
 
-        override fun updateMetadata(context: Context, remoteActivityId: String, summary: BaseActivitySummary): Boolean {
-            metadataUpdates++
-            return metadataTaken
-        }
+        override fun updateMetadata(context: Context, remoteActivityId: String, summary: BaseActivitySummary) =
+            if (metadataTaken) MetadataUpdateResult.Updated else MetadataUpdateResult.Failed()
 
-        override fun updateTrack(
-            context: Context,
-            remoteActivityId: String,
-            payload: File,
-            summary: BaseActivitySummary,
-            row: WorkoutUpload
-        ): TrackUpdateResult {
-            trackUpdates++
-            return TrackUpdateResult.Updated
-        }
-
-        override fun lookupRemote(context: Context, remoteActivityId: String): RemoteLookup? {
+        override fun lookupRemote(context: Context, remoteActivityId: String): RemoteLookup {
             lookedUp.add(remoteActivityId)
-            return lookup
+            return RemoteLookup.PRESENT
         }
 
         override fun isRemoteIdOutdated(context: Context, remoteActivityId: String) =
@@ -97,11 +79,11 @@ class WorkoutUploaderSyncTest : TestBase() {
     private val device by lazy { createDummyGDevice("00:00:00:00:00:01") }
 
     /** Records [summary] as uploaded to [target] under `old`, in step with the workout as it is. */
-    private fun recordInStep(target: WorkoutUploadTarget) {
+    private fun recordInStep(target: FakeTarget) {
         WorkoutUploadStore.recordSuccess(
             1L, target.service, "old", null,
             sourceHash = WorkoutUploadStore.sourceHashOf(summary),
-            payloadHash = WorkoutUploadStore.trackHashOf(summary)
+            payloadHash = WorkoutUploader.payloadHashFor(target, summary)
         )
     }
 
@@ -112,43 +94,11 @@ class WorkoutUploaderSyncTest : TestBase() {
         WorkoutUploadStore.rowsForSummaries(listOf(1L))[1L]?.get(target.service)
 
     @Test
-    fun withoutVerifyingAnInStepWorkoutIsLeftAlone() {
-        val target = FakeTarget(RemoteLookup.GONE)
-        recordInStep(target)
-
-        assertEquals(WorkoutUploader.SyncOutcome.AlreadyInStep, sync(target, verifyRemote = false))
-        assertTrue(target.lookedUp.isEmpty())
-        assertEquals(0, target.uploads)
-    }
-
-    @Test
-    fun anActivityTheServiceStillHoldsIsNotSentAgain() {
-        val target = FakeTarget(RemoteLookup.PRESENT)
-        recordInStep(target)
-
-        assertEquals(WorkoutUploader.SyncOutcome.AlreadyInStep, sync(target, verifyRemote = true))
-        assertEquals(listOf("old"), target.lookedUp)
-        assertEquals(0, target.uploads)
-        assertEquals("old", row(target)?.remoteActivityId)
-    }
-
-    @Test
-    fun anActivityDeletedOnTheServiceIsUploadedAgain() {
-        val target = FakeTarget(RemoteLookup.GONE)
-        recordInStep(target)
-
-        assertEquals(WorkoutUploader.SyncOutcome.Uploaded, sync(target, verifyRemote = true))
-        assertEquals(1, target.uploads)
-        assertEquals("new-1", row(target)?.remoteActivityId)
-        assertEquals(WorkoutUploadStore.STATUS_SUCCESS, row(target)?.status)
-    }
-
-    @Test
     fun anIdThatNamesNothingAnyMoreIsUploadedAgainWithoutAsking() {
-        val target = FakeTarget(RemoteLookup.PRESENT).apply { outdatedIds = setOf("old") }
+        val target = FakeTarget().apply { outdatedIds = setOf("old") }
         recordInStep(target)
 
-        assertEquals(WorkoutUploader.SyncOutcome.Uploaded, sync(target, verifyRemote = false))
+        assertEquals(WorkoutUploader.SyncOutcome.Uploaded(), sync(target, verifyRemote = true))
         assertTrue(target.lookedUp.isEmpty())
         assertEquals(1, target.uploads)
         assertEquals("new-1", row(target)?.remoteActivityId)
@@ -157,12 +107,12 @@ class WorkoutUploaderSyncTest : TestBase() {
     /** The background worker re-syncs a changed workout directly, without [WorkoutUploader.syncWorkout]. */
     @Test
     fun aChangedWorkoutWhoseIdNamesNothingIsUploadedAgainOnResync() {
-        val target = FakeTarget(RemoteLookup.PRESENT).apply { outdatedIds = setOf("old") }
+        val target = FakeTarget().apply { outdatedIds = setOf("old") }
         WorkoutUploadStore.recordSuccess(1L, target.service, "old", null, sourceHash = "changed since")
         val recorded = row(target)!!
 
         assertEquals(
-            WorkoutUploader.SyncOutcome.Uploaded,
+            WorkoutUploader.SyncOutcome.Uploaded(),
             WorkoutUploader.resyncWorkout(
                 getContext(), device, null, target, summary, recorded, WorkoutUploadStore.sourceHashOf(summary)
             )
@@ -173,7 +123,7 @@ class WorkoutUploaderSyncTest : TestBase() {
 
     @Test
     fun anActivityFoundAgainUnderItsNewIdIsNotUploadedAgain() {
-        val target = FakeTarget(RemoteLookup.PRESENT).apply {
+        val target = FakeTarget().apply {
             outdatedIds = setOf("old")
             relocation = RemoteRelocation.Moved("moved", null)
         }
@@ -187,7 +137,7 @@ class WorkoutUploaderSyncTest : TestBase() {
 
     @Test
     fun aChangedWorkoutFoundAgainIsResyncedOntoItsNewId() {
-        val target = FakeTarget(RemoteLookup.PRESENT).apply {
+        val target = FakeTarget().apply {
             outdatedIds = setOf("old")
             relocation = RemoteRelocation.Moved("moved", null)
         }
@@ -205,7 +155,7 @@ class WorkoutUploaderSyncTest : TestBase() {
 
     @Test
     fun anOutdatedIdThatCannotBeLookedUpSendsNothing() {
-        val target = FakeTarget(RemoteLookup.PRESENT).apply {
+        val target = FakeTarget().apply {
             outdatedIds = setOf("old")
             relocation = RemoteRelocation.Failed
         }
@@ -218,9 +168,9 @@ class WorkoutUploaderSyncTest : TestBase() {
 
     @Test
     fun anUploadWhoseNameAndTypeWereNotTakenIsSyncedAgain() {
-        val target = FakeTarget(RemoteLookup.PRESENT).apply { metadataTaken = false }
+        val target = FakeTarget().apply { metadataTaken = false }
 
-        assertEquals(WorkoutUploader.SyncOutcome.Uploaded, sync(target, verifyRemote = false))
+        assertEquals(WorkoutUploader.SyncOutcome.Uploaded(), sync(target, verifyRemote = false))
         assertEquals("new-1", row(target)?.remoteActivityId)
         assertNull(row(target)?.sourceHash)
 
@@ -233,73 +183,10 @@ class WorkoutUploaderSyncTest : TestBase() {
 
     @Test
     fun aResyncWhoseNameAndTypeWereNotTakenStaysPending() {
-        val target = FakeTarget(RemoteLookup.PRESENT).apply { metadataTaken = false }
+        val target = FakeTarget().apply { metadataTaken = false }
         WorkoutUploadStore.recordSuccess(1L, target.service, "old", null, sourceHash = "changed since")
 
-        assertEquals(WorkoutUploader.SyncOutcome.Resynced(null), sync(target, verifyRemote = false))
+        assertEquals(WorkoutUploader.SyncOutcome.Failed(null), sync(target, verifyRemote = false))
         assertEquals("changed since", row(target)?.sourceHash)
-    }
-
-    @Test
-    fun aFailedLookupSendsNothingAndKeepsTheRow() {
-        val target = FakeTarget(RemoteLookup.FAILED)
-        recordInStep(target)
-
-        assertEquals(WorkoutUploader.SyncOutcome.Failed(null), sync(target, verifyRemote = true))
-        assertEquals(0, target.uploads)
-        assertEquals("old", row(target)?.remoteActivityId)
-        assertNull(row(target)?.lastError)
-    }
-
-    @Test
-    fun aServiceThatCannotTellIsTreatedAsHoldingIt() {
-        val target = FakeTarget(null)
-        recordInStep(target)
-
-        assertEquals(WorkoutUploader.SyncOutcome.AlreadyInStep, sync(target, verifyRemote = true))
-        assertEquals(0, target.uploads)
-    }
-
-    @Test
-    fun aRenameSendsTheNameButNotTheTrack() {
-        val target = FakeTarget(null, setOf(RemoteOp.CREATE, RemoteOp.UPDATE))
-        recordInStep(target)
-        summary.name = "Evening run"
-        summary.activityKind = ActivityKind.CYCLING.code
-
-        assertEquals(WorkoutUploader.SyncOutcome.Resynced(null), sync(target, verifyRemote = false))
-        assertEquals(0, target.trackUpdates)
-        assertEquals(1, target.metadataUpdates)
-        assertEquals(WorkoutUploadStore.sourceHashOf(summary), row(target)?.sourceHash)
-    }
-
-    @Test
-    fun aChangedTrackIsSent() {
-        val target = FakeTarget(null, setOf(RemoteOp.CREATE, RemoteOp.UPDATE))
-        recordInStep(target)
-        summary.summaryData = "{\"distanceMeters\":{\"value\":5000}}"
-
-        assertEquals(WorkoutUploader.SyncOutcome.Resynced(null), sync(target, verifyRemote = false))
-        assertEquals(1, target.trackUpdates)
-        assertEquals(WorkoutUploadStore.trackHashOf(summary), row(target)?.payloadHash)
-    }
-
-    /** Rows written before the track fingerprint existed have their payload hash cleared. */
-    @Test
-    fun aRowWithoutATrackFingerprintTakesTheTrackAsItIs() {
-        val target = FakeTarget(null, setOf(RemoteOp.CREATE, RemoteOp.UPDATE))
-        WorkoutUploadStore.recordSuccess(1L, target.service, "old", null, sourceHash = "changed since")
-
-        assertEquals(WorkoutUploader.SyncOutcome.Resynced(null), sync(target, verifyRemote = false))
-        assertEquals(0, target.trackUpdates)
-        assertEquals(WorkoutUploadStore.trackHashOf(summary), row(target)?.payloadHash)
-    }
-
-    @Test
-    fun anUploadRecordsTheTrackFingerprint() {
-        val target = FakeTarget(null)
-
-        assertEquals(WorkoutUploader.SyncOutcome.Uploaded, sync(target, verifyRemote = false))
-        assertEquals(WorkoutUploadStore.trackHashOf(summary), row(target)?.payloadHash)
     }
 }

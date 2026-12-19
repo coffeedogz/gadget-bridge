@@ -45,7 +45,8 @@ enum class AuthStyle(
  *
  * Implementations are stateless singletons registered once in [ExternalServiceRegistry]; anything
  * they need to remember lives in the preferences [id] namespaces, or in an
- * [ExternalServiceTokenStore].
+ * [ExternalServiceTokenStore]. What a service can then be asked to *do* is a separate interface,
+ * so a service that is not an upload target does not have to answer for one.
  */
 interface ExternalService {
     /**
@@ -70,6 +71,13 @@ interface ExternalService {
     /** Preference holding whether workouts go to this service without being asked for. */
     val autoUploadPrefKey: String
         get() = "${id}_auto_upload_enabled"
+
+    /**
+     * Preference holding whether changes made to a workout after it was uploaded are sent on to
+     * this service. Only meaningful for a service that can change an activity it already holds.
+     */
+    val syncUpdatesPrefKey: String
+        get() = "${id}_sync_updates"
 
     /** Address of the user's instance, or null when they have not given one. */
     fun serverUrl(): String? =

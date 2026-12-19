@@ -112,7 +112,7 @@ public class GBDaoGenerator {
             outputDir.mkdirs();
         }
 
-        final Schema schema = new Schema(166, MAIN_PACKAGE + ".entities");
+        final Schema schema = new Schema(167, MAIN_PACKAGE + ".entities");
 
         final List<Entity> sampleProvidersToGenerate = new LinkedList<>();
         final List<Entity> batterySampleProvidersToGenerate = new LinkedList<>();
@@ -1999,6 +1999,9 @@ public class GBDaoGenerator {
         // Why the last attempt failed, in the user's language, or null once one succeeds. Set on a
         // failed re-sync too, where the row keeps the successful status of the upload it describes.
         upload.addStringProperty("lastError");
+        // Which account holds remoteActivityId, as the service names it (see
+        // WorkoutUploadTarget.accountKey), or null when it could not name one.
+        upload.addStringProperty("remoteAccount");
     }
 
     private static Entity addWorkoutTemplate(final Schema schema, final Entity device) {

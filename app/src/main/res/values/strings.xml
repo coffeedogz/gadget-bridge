@@ -6541,8 +6541,6 @@ The result is the average of all the measurements.</string>
     <string name="service_server_version">\nServer version: %1$s</string>
     <string name="service_logged_out">Logged out successfully</string>
     <string name="service_logged_out_unconfirmed">Logged out on this phone, but %1$s did not confirm the end of the session</string>
-    <string name="endurain_failed_to_open_browser">Failed to open browser: %1$s</string>
-    <string name="endurain_failed_to_connect_to_server">Failed to connect to server</string>
     <string name="endurain_server_upgrading">The Endurain server is finishing an update and is not available yet. Try again in a few minutes</string>
     <string name="prefs_online_fitness_trackers_title">Online fitness trackers</string>
     <string name="prefs_online_fitness_trackers_summary">Configure how to reach and use online fitness trackers</string>
@@ -6550,6 +6548,7 @@ The result is the average of all the measurements.</string>
     <string name="warning_network_required_summary">These integrations require network connectivity. Please install and enable the Internet Helper add-on app.</string>
     <string name="activity_detail_upload_to">Upload to…</string>
     <string name="activity_detail_upload_to_all">All services</string>
+    <!-- %1$s is the name of an online fitness tracker -->
     <string name="workout_upload_status_track_change_declined">The track changed, but replacing the activity on %1$s is turned off</string>
     <!-- %1$s in the pref_service_* strings is the name of an online fitness tracker -->
     <string name="pref_service_status_title">%1$s status</string>
@@ -6561,10 +6560,6 @@ The result is the average of all the measurements.</string>
     <string name="pref_service_auto_upload_title">Auto-upload to %1$s</string>
     <string name="pref_service_auto_upload_summary">Automatically upload newly synced workouts to %1$s</string>
     <string name="pref_service_log_out_summary">Tap here to log out. This will disable the integration.</string>
-    <string name="pref_info_endurain_status_title">Endurain status</string>
-    <string name="pref_endurain_log_in_title">Log in to Endurain</string>
-    <string name="pref_endurain_log_in_summary">Tap here to enter the Endurain server and log in</string>
-    <string name="pref_endurain_log_out_title">Log out of Endurain</string>
     <string name="no_gpx_track_in_activity_toast">No GPX track in this activity</string>
     <string name="no_activity_track_in_activity_toast">No activity track in this activity</string>
     <string name="unable_to_display_gpx_track_toast">Unable to display GPX track: %1$s</string>
@@ -6578,25 +6573,12 @@ The result is the average of all the measurements.</string>
     <string name="service_setup_missing_information">Please fill in both fields.</string>
     <string name="service_name_endurain" translatable="false">Endurain</string>
     <string name="service_name_wanderer" translatable="false">Wanderer</string>
-    <string name="endurain_uploading_started">Uploading to Endurain…</string>
-    <string name="endurain_successfully_uploaded_toast">Successfully uploaded to Endurain</string>
-    <string name="wanderer_unable_to_upload_gpx_file_toast">Unable to upload GPX file to Wanderer: %1$s</string>
-    <string name="pref_wanderer_status_title">Wanderer status</string>
-    <string name="pref_wanderer_enter_api_token_title">Enter Wanderer API token</string>
-    <string name="pref_wanderer_enter_api_token_summary">Tap here to enter the Wanderer server and API token</string>
-    <string name="pref_wanderer_log_out_title">Log out of Wanderer</string>
-    <string name="pref_category_endurain" translatable="false">Endurain</string>
-    <string name="pref_category_wanderer" translatable="false">Wanderer</string>
     <plurals name="select_at_least_option">
         <item quantity="one">Please select at least %1$d option</item>
         <item quantity="other">Please select at least %1$d options</item>
     </plurals>
 
     <!-- Auto-upload to online fitness trackers -->
-    <string name="pref_endurain_auto_upload_title">Auto-upload to Endurain</string>
-    <string name="pref_endurain_auto_upload_summary">Automatically upload newly synced workouts to Endurain</string>
-    <string name="pref_wanderer_auto_upload_title">Auto-upload to Wanderer</string>
-    <string name="pref_wanderer_auto_upload_summary">Automatically upload newly synced workouts with a GPS track to Wanderer</string>
     <string name="auto_upload_failed_notification_title">Workout upload failed</string>
     <string name="auto_upload_timed_out">Upload timed out</string>
     <string name="auto_upload_endurain_remote_merged">The workout changed, but the activity on Endurain also holds data from another source and was left untouched</string>
@@ -6604,6 +6586,8 @@ The result is the average of all the measurements.</string>
     <string name="workout_upload_status_uploaded">Uploaded</string>
     <string name="workout_upload_status_partial">Partly uploaded</string>
     <string name="workout_upload_status_pending">Waiting for upload</string>
+    <string name="workout_upload_status_awaiting_import">Uploaded, waiting for the server to import it</string>
+    <string name="workout_upload_status_changed">Uploaded, but the workout changed since</string>
     <string name="workout_upload_status_failed">Upload failed</string>
     <string name="workout_upload_status_not_uploaded">Not uploaded</string>
     <string name="workout_upload_status_no_track">Not uploaded, the workout has no GPS track</string>
@@ -6611,10 +6595,41 @@ The result is the average of all the measurements.</string>
     <string name="workout_upload_status_remote_id">Activity %1$s</string>
     <string name="workout_upload_status_open">View activity</string>
     <string name="workout_upload_toast_already_uploaded">%1$s already has this workout</string>
+    <string name="workout_upload_toast_awaiting_import">%1$s has this workout but has not imported it yet</string>
     <string name="workout_upload_toast_updated">Updated the activity on %1$s</string>
     <string name="workout_upload_toast_no_payload">Could not build the file to upload to %1$s</string>
-    <string name="pref_endurain_replace_on_track_change_title">Replace workouts when the track changes</string>
-    <string name="pref_endurain_replace_on_track_change_summary">Changing the track of an uploaded workout means deleting the activity and uploading it again, so it gets a new address. Activities you edited on Endurain are left untouched.</string>
+    <plurals name="workout_upload_batch_started">
+        <item quantity="one">Sending %d workout, this can take a while</item>
+        <item quantity="other">Sending %d workouts, this can take a while</item>
+    </plurals>
+    <string name="workout_upload_batch_busy">Workouts are already being sent, wait for the summary</string>
+    <string name="workout_upload_batch_title">Upload summary</string>
+    <string name="workout_upload_batch_line">%1$s: %2$s</string>
+    <string name="workout_upload_batch_done">Workout upload finished: %1$d of %2$d sent</string>
+    <plurals name="workout_upload_batch_uploaded">
+        <item quantity="one">%d uploaded</item>
+        <item quantity="other">%d uploaded</item>
+    </plurals>
+    <plurals name="workout_upload_batch_updated">
+        <item quantity="one">%d updated</item>
+        <item quantity="other">%d updated</item>
+    </plurals>
+    <plurals name="workout_upload_batch_in_step">
+        <item quantity="one">%d already up to date</item>
+        <item quantity="other">%d already up to date</item>
+    </plurals>
+    <plurals name="workout_upload_batch_awaiting_import">
+        <item quantity="one">%d not imported yet</item>
+        <item quantity="other">%d not imported yet</item>
+    </plurals>
+    <plurals name="workout_upload_batch_not_applicable">
+        <item quantity="one">%d not supported by this service</item>
+        <item quantity="other">%d not supported by this service</item>
+    </plurals>
+    <plurals name="workout_upload_batch_failed">
+        <item quantity="one">%d failed</item>
+        <item quantity="other">%d failed</item>
+    </plurals>
 
     <!-- Workout summary section headers -->
     <string name="goals">Goals</string>
@@ -7019,10 +7034,6 @@ The result is the average of all the measurements.</string>
     <string name="datestep_next_week">Next week</string>
     <string name="datestep_prev_month">Previous month</string>
     <string name="datestep_next_month">Next month</string>
-    <string name="service_setup_api_token_prefix_error">API token should start with %1$s</string>
-    <string name="service_setup_title">%1$s setup</string>
-    <string name="service_setup_server_hostname">Server hostname</string>
-    <string name="service_setup_api_token">API token</string>
 
     <string name="pref_itag_alert_level">Find-device alert level</string>
     <string name="pref_itag_alert_level_high">High (0x02)</string>
@@ -7101,4 +7112,13 @@ The result is the average of all the measurements.</string>
     <string name="service_remote_edited">The workout changed, but the activity on %1$s was edited there and was left untouched</string>
     <string name="external_service_signed_out_title">Signed out of %1$s</string>
     <string name="external_service_signed_out_text">Gadgetbridge now stores your credentials differently and could not keep the ones saved before. Sign in again to keep uploading workouts.</string>
+    <string name="service_remote_deleted">The activity was deleted on %1$s. Upload the workout again to restore it</string>
+    <string name="service_setup_api_token_prefix_error">API token should start with %1$s</string>
+    <string name="service_setup_title">%1$s setup</string>
+    <string name="service_setup_server_hostname">Server hostname</string>
+    <string name="service_setup_api_token">API token</string>
+    <string name="pref_service_sync_updates_title">Send later changes to %1$s</string>
+    <string name="pref_service_sync_updates_summary">A workout you rename, or attach a route or a photo to, is sent on to %1$s</string>
+    <string name="pref_service_sync_updates_destructive_summary">Changing the track of an uploaded workout means deleting the activity on %1$s and uploading it again, so it gets a new address.</string>
+    <string name="pref_service_sync_updates_remote_edits_kept">Activities you edited on %1$s are left untouched.</string>
 </resources>

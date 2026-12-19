@@ -41,6 +41,9 @@ object WorkoutUploadStore {
     // would start pointing at the wrong service. See WorkoutUploadTarget for what each supports.
     const val SERVICE_ENDURAIN = 0
     const val SERVICE_WANDERER = 1
+    const val SERVICE_RIDEHUB = 2
+    const val SERVICE_DREEVE = 3
+    const val SERVICE_FITTRACKEE = 4
 
     const val STATUS_SUCCESS = 1
     const val STATUS_FAILED = 2
@@ -136,9 +139,11 @@ object WorkoutUploadStore {
      * Records a successful upload of [summaryId] to [service], overwriting any prior row.
      * [photoHash] is the fingerprint (see [photoHashOf]) of the header photo that was uploaded,
      * so a later change can be detected; null when the workout had no photo. [photoMediaId] is
-     * the remote media entry that photo became, needed to delete it when it is replaced.
-     * [sourceHash], [payloadHash] and [hadTrack] drive the re-sync gate; see [sourceHashOf].
-     * [lastError] carries a part of the sync the service refused, and is cleared when omitted.
+     * the service's id for the media entry that photo became, needed to delete it when it is
+     * replaced. [sourceHash], [payloadHash] and [hadTrack] drive the re-sync gate; see
+     * [sourceHashOf]. [lastError] carries a part of the sync the service refused, and is cleared
+     * when omitted. [remoteAccount] is the account holding the activity; see
+     * [WorkoutUploadTarget.accountKey].
      */
     fun recordSuccess(
         summaryId: Long,
@@ -149,7 +154,8 @@ object WorkoutUploadStore {
         sourceHash: String? = null,
         payloadHash: String? = null,
         hadTrack: Boolean? = null,
-        lastError: String? = null
+        lastError: String? = null,
+        remoteAccount: String? = null
     ) {
         try {
             GBApplication.acquireDB().use { db ->
@@ -165,7 +171,8 @@ object WorkoutUploadStore {
                         sourceHash,
                         payloadHash,
                         hadTrack,
-                        lastError
+                        lastError,
+                        remoteAccount
                     )
                 )
             }
@@ -182,21 +189,32 @@ object WorkoutUploadStore {
      * does not un-upload the activity, and the row still has to drive the next re-sync attempt.
      * A first upload that fails has no such row, so it lands as [STATUS_FAILED] and does not stop
      * the workout being picked up again.
+     *
+     * A row another account left (see [WorkoutUploadTarget.accountKey]) is not touched: it still
+     * describes that account's activity, and [remoteAccount] failing says nothing about it.
      */
-    fun recordFailure(summaryId: Long, service: Int, reason: String?) {
+    @JvmOverloads
+    fun recordFailure(summaryId: Long, service: Int, reason: String?, remoteAccount: String? = null) {
         try {
             GBApplication.acquireDB().use { db ->
                 val dao = db.daoSession.workoutUploadDao
-                val row = dao.queryBuilder()
+                val existing = dao.queryBuilder()
                     .where(
                         WorkoutUploadDao.Properties.SummaryId.eq(summaryId),
                         WorkoutUploadDao.Properties.Service.eq(service)
                     )
                     .unique()
-                    ?: WorkoutUpload(
-                        summaryId, service, null, STATUS_FAILED,
-                        0L, null, null, null, null, null, null
-                    )
+                if (existing?.remoteAccount != null && remoteAccount != null &&
+                    existing.remoteAccount != remoteAccount
+                ) {
+                    LOG.info("Not recording the failure of summary {} on service {} over another account's row",
+                        summaryId, service)
+                    return
+                }
+                val row = existing ?: WorkoutUpload(
+                    summaryId, service, null, STATUS_FAILED,
+                    0L, null, null, null, null, null, null, remoteAccount
+                )
                 row.updatedAt = System.currentTimeMillis()
                 row.lastError = reason
                 dao.insertOrReplace(row)
@@ -233,23 +251,32 @@ object WorkoutUploadStore {
     }
 
     /**
-     * Fingerprint of what the remote activity's track was built from, as stored in `payloadHash`:
-     * the recorded track and the figures the exported file carries. The name and the type are
-     * left out although the exported file carries them too, so renaming a workout or changing its
-     * type does not read as a new track, which a service that can only replace a track answers by
-     * re-creating the activity or refusing.
+     * Fingerprint of what the remote activity was built from: the recorded track and the figures
+     * the exported file carries. The name and the type are left out, so renaming a workout does
+     * not read as a new track and cost the activity its address on a service that can only replace
+     * one. [withMetadata] puts them back in, for a service that reads them out of the file and
+     * offers no other way to change them; see [UploadCapabilities.metadataComesFromFile].
      *
      * The app version stays out of it: a workout whose recording did not change keeps its track
-     * across updates.
+     * across updates, since sending every track again would re-create every activity on a service
+     * that can only replace one.
      */
     @JvmOverloads
-    fun trackHashOf(summary: BaseActivitySummary, storedSummaryData: String? = null): String {
+    fun trackHashOf(
+        summary: BaseActivitySummary,
+        withMetadata: Boolean = false,
+        storedSummaryData: String? = null
+    ): String {
         val parts = listOf(
             fileStamp(summary.gpxTrack),
             fileStamp(summary.rawDetailsPath),
             storedSummaryData ?: storedSummaryDataOf(summary),
             summary.endTime.time.toString()
-        )
+        ) + if (withMetadata) {
+            listOf(summary.name ?: "", summary.activityKind.toString())
+        } else {
+            emptyList()
+        }
         return sha256Hex(parts.joinToString("\u0000").toByteArray())
     }
 

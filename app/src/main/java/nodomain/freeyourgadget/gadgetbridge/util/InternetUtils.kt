@@ -235,6 +235,7 @@ class InternetUtils {
             allowInsecure: Boolean = false,
             fileFieldName: String = "file",
             formFields: Map<String, String> = emptyMap(),
+            fileName: String = file.name,
             onHeaders: (headers: Map<String, String>) -> Unit = {},
             onComplete: (success: Boolean, statusCode: Int?, response: String?, reason: String?) -> Unit
         ) {
@@ -249,7 +250,6 @@ class InternetUtils {
                     LOG.error("File does not exist or cannot be read: ${file.path}")
                     reason = file.name
                 } else {
-                    val fileName = file.name
                     val mimeType = when (fileName.substringAfterLast('.', "").lowercase()) {
                         "gpx" -> "application/gpx+xml"
                         else -> "application/octet-stream"
